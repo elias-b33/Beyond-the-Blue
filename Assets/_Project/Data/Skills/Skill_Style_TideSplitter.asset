@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
   SkillId: skill_style_tidesplitter
   SkillName: Meridian Cleaver
-  Description: 
+  Description: Heavy 2-hit breaker (+1 Mettle). Coat with [Shift] Temper T2 to shred Phase Veil & Guard!
   TargetType: 0
   SkillElement: 5
   IsBasicAttack: 0

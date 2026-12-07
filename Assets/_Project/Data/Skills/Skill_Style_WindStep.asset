@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
   SkillId: skill_style_windstep
   SkillName: Tailwind Rend
-  Description: 
+  Description: 2-hit Gale combo that plants an [Echo Mark] (+45% bonus burst damage on the next hit).
   TargetType: 0
   SkillElement: 1
   IsBasicAttack: 0
@@ -24,7 +24,7 @@ MonoBehaviour:
   SpCost: 1
   EnergyGain: 30
   BasePoiseDamage: 22
-  CastArchetype: 0
+  CastArchetype: 1
   CastVfxSocket: 0
   VfxAccentColor: {r: 1, g: 1, b: 1, a: 1}
   CastDurationSeconds: 0.65

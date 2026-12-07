@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
   SkillId: skill_burst_horizoncleaver
   SkillName: Horizon Cleaver
-  Description: 
+  Description: Out-of-turn 3-hit sky-splitting finisher! Massive damage against Solidified or Guard-Broken foes.
   TargetType: 0
   SkillElement: 1
   IsBasicAttack: 0
@@ -24,7 +24,7 @@ MonoBehaviour:
   SpCost: 0
   EnergyGain: 0
   BasePoiseDamage: 34
-  CastArchetype: 0
+  CastArchetype: 5
   CastVfxSocket: 0
   VfxAccentColor: {r: 1, g: 1, b: 1, a: 1}
   CastDurationSeconds: 0.65

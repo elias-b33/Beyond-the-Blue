@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
   SkillId: skill_burst_deephorizon
   SkillName: Sanctuary Pulse
-  Description: 
+  Description: Out-of-turn emergency squad heal (+35% HP) and +25% Turn Order advance!
   TargetType: 4
   SkillElement: 2
   IsBasicAttack: 0
@@ -24,7 +24,7 @@ MonoBehaviour:
   SpCost: 0
   EnergyGain: 0
   BasePoiseDamage: 0
-  CastArchetype: 0
+  CastArchetype: 5
   CastVfxSocket: 0
   VfxAccentColor: {r: 1, g: 1, b: 1, a: 1}
   CastDurationSeconds: 0.65

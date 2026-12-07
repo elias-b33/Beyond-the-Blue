@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
   SkillId: skill_burst_shatterthegate
   SkillName: 'Decree: Gatebreaker'
-  Description: 
+  Description: Out-of-turn Unbitten Ultimate! Massive Iron nuke & 40 Guard shatter (coat with Temper to pierce Veil).
   TargetType: 0
   SkillElement: 5
   IsBasicAttack: 0

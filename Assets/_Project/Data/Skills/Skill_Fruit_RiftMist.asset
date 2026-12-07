@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
   SkillId: skill_fruit_riftmist
   SkillName: Abyss-Mist Shroud
-  Description: 
+  Description: 'Phase Fruit: Grants +2 Phase Veil stacks (cuts uncoated incoming damage by 80%!).'
   TargetType: 2
   SkillElement: 2
   IsBasicAttack: 0
@@ -24,7 +24,7 @@ MonoBehaviour:
   SpCost: 1
   EnergyGain: 25
   BasePoiseDamage: 0
-  CastArchetype: 0
+  CastArchetype: 4
   CastVfxSocket: 0
   VfxAccentColor: {r: 1, g: 1, b: 1, a: 1}
   CastDurationSeconds: 0.65

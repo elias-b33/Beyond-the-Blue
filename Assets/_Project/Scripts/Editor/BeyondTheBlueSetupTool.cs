@@ -74,11 +74,13 @@ namespace BeyondTheBlue.Editor
         {
             EnsureFolders();
 
-            // 1. Build Composable Skill Effects & Skills
+            // 1. Build Composable Skill Effects & Skills (with plain-English tooltips for zero-tutorial clarity)
             SkillDefinitionSO skillBasicBlade = CreateSkill("Skill_Basic_SkyBlade", "Sky-Edge Slash",
                 SkillTargetType.SingleEnemy, ElementType.Gale, isBasic: true, isBurst: false, isFruit: false, isNonContact: false,
                 spCost: 0, energyGain: 25, poise: 12,
-                new SkillEffectSO[] { CreateDamageEffect("Eff_BasicBlade_Dmg", 1.0f, 1) });
+                new SkillEffectSO[] { CreateDamageEffect("Eff_BasicBlade_Dmg", 1.0f, 1) },
+                CastArchetype.MeleeStrike,
+                "Quick Gale slash. Generates +1 Squad SP and builds personal Mettle.");
 
             SkillDefinitionSO skillRenStyle = CreateSkill("Skill_Style_WindStep", "Tailwind Rend",
                 SkillTargetType.SingleEnemy, ElementType.Gale, isBasic: false, isBurst: false, isFruit: false, isNonContact: false,
@@ -87,24 +89,31 @@ namespace BeyondTheBlue.Editor
                 {
                     CreateDamageEffect("Eff_WindStep_Dmg", 1.55f, 2),
                     CreateStatusEffect("Eff_WindStep_Echo", StatusType.EchoMark, 2)
-                });
+                },
+                CastArchetype.WeaponSweep,
+                "2-hit Gale combo that plants an [Echo Mark] (+45% bonus burst damage on the next hit).");
 
             SkillDefinitionSO skillRenBurst = CreateSkill("Skill_Burst_HorizonCleaver", "Horizon Cleaver",
                 SkillTargetType.SingleEnemy, ElementType.Gale, isBasic: false, isBurst: true, isFruit: false, isNonContact: false,
                 spCost: 0, energyGain: 0, poise: 34,
-                new SkillEffectSO[] { CreateDamageEffect("Eff_HorizonCleaver_Dmg", 2.85f, 3) });
+                new SkillEffectSO[] { CreateDamageEffect("Eff_HorizonCleaver_Dmg", 2.85f, 3) },
+                CastArchetype.UltimatePose,
+                "Out-of-turn 3-hit sky-splitting finisher! Massive damage against Solidified or Guard-Broken foes.");
 
             // Unbitten Soraia Kael (Pure Unbitten Halberd Breaker)
             SkillDefinitionSO skillBasicHalberd = CreateSkill("Skill_Basic_BrineHalberd", "Iron-Keel Thrust",
                 SkillTargetType.SingleEnemy, ElementType.Iron, isBasic: true, isBurst: false, isFruit: false, isNonContact: false,
                 spCost: 0, energyGain: 25, poise: 15,
-                new SkillEffectSO[] { CreateDamageEffect("Eff_BasicHalberd_Dmg", 1.05f, 1) });
+                new SkillEffectSO[] { CreateDamageEffect("Eff_BasicHalberd_Dmg", 1.05f, 1) },
+                CastArchetype.MeleeStrike,
+                "Heavy Iron thrust. Unbitten passive grants +1 Squad SP and +2 Mettle pips!");
 
             SkillDefinitionSO skillSoraiaStyle = CreateSkill("Skill_Style_TideSplitter", "Meridian Cleaver",
                 SkillTargetType.SingleEnemy, ElementType.Iron, isBasic: false, isBurst: false, isFruit: false, isNonContact: false,
                 spCost: 1, energyGain: 35, poise: 28,
                 new SkillEffectSO[] { CreateDamageEffect("Eff_TideSplitter_Dmg", 1.80f, 2) },
-                CastArchetype.WeaponSweep);
+                CastArchetype.WeaponSweep,
+                "Heavy 2-hit breaker (+1 Mettle). Coat with [Shift] Temper T2 to shred Phase Veil & Guard!");
 
             SkillDefinitionSO skillSoraiaOath = CreateSkill("Skill_Oath_NullBrinePin", "Null-Brine Seal",
                 SkillTargetType.SingleEnemy, ElementType.Iron, isBasic: false, isBurst: false, isFruit: false, isNonContact: false,
@@ -114,13 +123,15 @@ namespace BeyondTheBlue.Editor
                     CreateDamageEffect("Eff_NullBrine_Dmg", 1.35f, 1),
                     CreateStatusEffect("Eff_NullBrine_Silence", StatusType.SilencedFruit, 2)
                 },
-                CastArchetype.ChannelCast);
+                CastArchetype.ChannelCast,
+                "Unbitten Oath: Inflicts [Fruit Silenced] (2T), locking the Boss's Phase Veil & Fruit AoE!");
 
             SkillDefinitionSO skillSoraiaBurst = CreateSkill("Skill_Burst_ShatterTheGate", "Decree: Gatebreaker",
                 SkillTargetType.SingleEnemy, ElementType.Iron, isBasic: false, isBurst: true, isFruit: false, isNonContact: false,
                 spCost: 0, energyGain: 0, poise: 40,
                 new SkillEffectSO[] { CreateDamageEffect("Eff_Gatebreaker_Dmg", 3.10f, 1) },
-                CastArchetype.UltimatePose);
+                CastArchetype.UltimatePose,
+                "Out-of-turn Unbitten Ultimate! Massive Iron nuke & 40 Guard shatter (coat with Temper to pierce Veil).");
 
             // Unbitten Support Caelum Orin
             SkillDefinitionSO skillCaelumStyle = CreateSkill("Skill_Style_AbyssalMending", "Pressure-Dome Mend",
@@ -130,12 +141,16 @@ namespace BeyondTheBlue.Editor
                 {
                     CreateHealEffect("Eff_DomeMend_Heal", 0.25f, 180),
                     CreateStatusEffect("Eff_DomeMend_AtkUp", StatusType.AtkUp, 2)
-                });
+                },
+                CastArchetype.ChannelCast,
+                "Heals the entire squad and boosts ATK +25% for 2 turns (+1 Unbitten Mettle).");
 
             SkillDefinitionSO skillCaelumOath = CreateSkill("Skill_Oath_GlimpseAdvance", "Glimpse Rally",
                 SkillTargetType.AllAllies, ElementType.Abyss, isBasic: false, isBurst: false, isFruit: false, isNonContact: true,
                 spCost: 1, energyGain: 30, poise: 0,
-                new SkillEffectSO[] { CreateModifyAVEffect("Eff_GlimpseRally_AV", 0.30f) });
+                new SkillEffectSO[] { CreateModifyAVEffect("Eff_GlimpseRally_AV", 0.30f) },
+                CastArchetype.ChannelCast,
+                "Unbitten Oath: Pulls the whole squad +30% forward on the Turn Order bar!");
 
             SkillDefinitionSO skillCaelumBurst = CreateSkill("Skill_Burst_DeepHorizon", "Sanctuary Pulse",
                 SkillTargetType.AllAllies, ElementType.Abyss, isBasic: false, isBurst: true, isFruit: false, isNonContact: true,
@@ -144,7 +159,9 @@ namespace BeyondTheBlue.Editor
                 {
                     CreateHealEffect("Eff_Sanctuary_Heal", 0.35f, 220),
                     CreateModifyAVEffect("Eff_Sanctuary_AV", 0.25f)
-                });
+                },
+                CastArchetype.UltimatePose,
+                "Out-of-turn emergency squad heal (+35% HP) and +25% Turn Order advance!");
 
             // 3 Driftfruit Active Skills (Paradox, Shift, Phase)
             SkillDefinitionSO skillFruitPrism = CreateSkill("Skill_Fruit_PrismShatter", "Prism Unravel",
@@ -155,7 +172,9 @@ namespace BeyondTheBlue.Editor
                     CreateStatusEffect("Eff_Prism_DefShred", StatusType.DefShred, 2),
                     CreateModifyAVEffect("Eff_Prism_Delay", -0.20f),
                     CreateStatusEffect("Eff_Prism_Echo", StatusType.EchoMark, 2)
-                });
+                },
+                CastArchetype.ChannelCast,
+                "Paradox Fruit (No Backlash): Shreds DEF -30%, delays Boss 20%, and applies [Echo Mark]!");
 
             SkillDefinitionSO skillFruitRaptor = CreateSkill("Skill_Fruit_ObsidianRaptor", "Raptor Shift",
                 SkillTargetType.Self, ElementType.Gale, isBasic: false, isBurst: false, isFruit: true, isNonContact: true,
@@ -164,18 +183,24 @@ namespace BeyondTheBlue.Editor
                 {
                     CreateStatusEffect("Eff_Raptor_Stance", StatusType.ShiftStance, 2),
                     CreateModifyAVEffect("Eff_Raptor_Advance", 0.25f)
-                });
+                },
+                CastArchetype.SelfBuffStance,
+                "Shift Fruit (0 SP): Sprouts obsidian wing-blades (+30% ATK, +20% SPD for 2T) & advances own turn +25%!");
 
             SkillDefinitionSO skillFruitMist = CreateSkill("Skill_Fruit_RiftMist", "Abyss-Mist Shroud",
                 SkillTargetType.Self, ElementType.Abyss, isBasic: false, isBurst: false, isFruit: true, isNonContact: true,
                 spCost: 1, energyGain: 25, poise: 0,
-                new SkillEffectSO[] { CreateRestorePhaseEffect("Eff_Mist_Restore", 2, 3) });
+                new SkillEffectSO[] { CreateRestorePhaseEffect("Eff_Mist_Restore", 2, 3) },
+                CastArchetype.SelfBuffStance,
+                "Phase Fruit: Grants +2 Phase Veil stacks (cuts uncoated incoming damage by 80%!).");
 
             // Boss Skills (Warden Veyr — Rift-Mist Tyrant)
             SkillDefinitionSO skillBossBasic = CreateSkill("Skill_Boss_MistLash", "Rift-Mist Lash",
                 SkillTargetType.SingleEnemy, ElementType.Abyss, isBasic: true, isBurst: false, isFruit: false, isNonContact: false,
                 spCost: 0, energyGain: 20, poise: 0,
-                new SkillEffectSO[] { CreateDamageEffect("Eff_BossLash_Dmg", 1.05f, 1) });
+                new SkillEffectSO[] { CreateDamageEffect("Eff_BossLash_Dmg", 1.05f, 1) },
+                CastArchetype.MeleeStrike,
+                "Whips compressed Abyssal mist at a single hero.");
 
             SkillDefinitionSO skillBossHeavy = CreateSkill("Skill_Boss_AbyssalTide", "Meridian Flood (AoE)",
                 SkillTargetType.AllEnemies, ElementType.Abyss, isBasic: false, isBurst: false, isFruit: true, isNonContact: false,
@@ -184,7 +209,9 @@ namespace BeyondTheBlue.Editor
                 {
                     CreateDamageEffect("Eff_BossFlood_Dmg", 0.92f, 2),
                     CreateStatusEffect("Eff_BossFlood_Silence", StatusType.SilencedFruit, 1)
-                });
+                },
+                CastArchetype.ChannelCast,
+                "Floods the arena in Null-Brine mist, hitting all heroes and silencing Driftfruit powers for 1 turn (Unbitten heroes are immune!).");
 
             // 2. Build 3 Starter Driftfruits
             DriftfruitSO fruitPrism = CreateFruit("Fruit_PrismShatter", "fruit_prism_shatter", "Prism-Shatter Fruit",
@@ -408,6 +435,32 @@ namespace BeyondTheBlue.Editor
             DamageResolution bossHit = CombatMath.ResolveAttack(boss, hero, 1.0f, 0f, ElementType.Abyss, temperTier: 0, random01Provider: () => 0.99f);
             AssertTrue(bossHit.GuardDamage == 0, "Player units have no Guard Bar.");
 
+            // 1b. Verify Milestone 1A CombatMath.PreviewSkillImpact (uncoated Phase warning + T2 Veil shatter preview)
+            boss.RemoveStatus(StatusType.Solidified);
+            boss.AddPhaseStacks(2, 2);
+            hero.GainMettle(2);
+            var previewSkill = ScriptableObject.CreateInstance<SkillDefinitionSO>();
+            previewSkill.SkillName = "Test Strike";
+            previewSkill.BasePoiseDamage = 20;
+            previewSkill.SkillElement = ElementType.Iron;
+            var previewDmg = ScriptableObject.CreateInstance<DamageEffectSO>();
+            previewDmg.AttackMultiplier = 1.2f;
+            previewDmg.HitCount = 2;
+            previewSkill.Effects = new List<SkillEffectSO> { previewDmg };
+
+            SkillImpactPreview pvUncoated = CombatMath.PreviewSkillImpact(hero, previewSkill, boss, temperTier: 0);
+            AssertTrue(pvUncoated.DealsDamage && pvUncoated.IsPhasedWarning && pvUncoated.PhaseStacksStripped == 0 && !pvUncoated.WillSolidify,
+                "PreviewSkillImpact must warn when attacking a Phased boss without Temper.");
+
+            SkillImpactPreview pvT2 = CombatMath.PreviewSkillImpact(hero, previewSkill, boss, temperTier: 2);
+            AssertTrue(pvT2.DealsDamage && !pvT2.IsPhasedWarning && pvT2.PhaseStacksStripped == 2 && pvT2.WillSolidify,
+                $"PreviewSkillImpact T2 must predict stripping 2 stacks & Solidify, got stripped={pvT2.PhaseStacksStripped}, solidify={pvT2.WillSolidify}.");
+            AssertTrue(pvT2.EstimatedDamage > pvUncoated.EstimatedDamage * 4,
+                "PreviewSkillImpact T2 damage must vastly exceed phased uncoated preview.");
+
+            UnityEngine.Object.DestroyImmediate(previewDmg);
+            UnityEngine.Object.DestroyImmediate(previewSkill);
+
             // 2. Verify Model-C GachaEngine: Dual-Track Independent Pity + Zero Duplicate Fruits!
             var engine = new GachaEngine(seed: 42);
             var save = new PlayerSaveData { Gems = 160 * 500 };
@@ -452,6 +505,7 @@ namespace BeyondTheBlue.Editor
             {
                 var sk = AssetDatabase.LoadAssetAtPath<SkillDefinitionSO>(AssetDatabase.GUIDToAssetPath(guid));
                 AssertTrue(sk != null && sk.Effects != null && sk.Effects.Count > 0, $"Skill {guid} missing Effects!");
+                AssertTrue(!string.IsNullOrEmpty(sk.Description), $"Skill {sk.SkillName} missing plain-English Description tooltip!");
                 foreach (var eff in sk.Effects)
                     AssertTrue(eff != null, $"Skill {sk.SkillName} has a NULL Effect reference (broken MonoScript)!");
             }
@@ -827,11 +881,13 @@ namespace BeyondTheBlue.Editor
             string assetName, string displayName, SkillTargetType target, ElementType elem,
             bool isBasic, bool isBurst, bool isFruit, bool isNonContact,
             int spCost, int energyGain, int poise, SkillEffectSO[] effects,
-            CastArchetype archetype = CastArchetype.MeleeStrike)
+            CastArchetype archetype = CastArchetype.MeleeStrike,
+            string description = "")
         {
             var s = LoadOrCreateAsset<SkillDefinitionSO>($"{DataRoot}/Skills/{assetName}.asset");
             s.SkillId = assetName.ToLowerInvariant();
             s.SkillName = displayName;
+            s.Description = description;
             s.TargetType = target;
             s.SkillElement = elem;
             s.IsBasicAttack = isBasic;

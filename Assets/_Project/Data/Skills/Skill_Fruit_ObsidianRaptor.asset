@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
   SkillId: skill_fruit_obsidianraptor
   SkillName: Raptor Shift
-  Description: 
+  Description: 'Shift Fruit (0 SP): Sprouts obsidian wing-blades (+30% ATK, +20% SPD for 2T) & advances own turn +25%!'
   TargetType: 2
   SkillElement: 1
   IsBasicAttack: 0
@@ -24,7 +24,7 @@ MonoBehaviour:
   SpCost: 0
   EnergyGain: 25
   BasePoiseDamage: 0
-  CastArchetype: 0
+  CastArchetype: 4
   CastVfxSocket: 0
   VfxAccentColor: {r: 1, g: 1, b: 1, a: 1}
   CastDurationSeconds: 0.65

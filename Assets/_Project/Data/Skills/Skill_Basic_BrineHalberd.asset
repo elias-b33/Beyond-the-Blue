@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
   SkillId: skill_basic_brinehalberd
   SkillName: Iron-Keel Thrust
-  Description: 
+  Description: Heavy Iron thrust. Unbitten passive grants +1 Squad SP and +2 Mettle pips!
   TargetType: 0
   SkillElement: 5
   IsBasicAttack: 1

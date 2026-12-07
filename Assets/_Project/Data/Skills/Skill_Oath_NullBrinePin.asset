@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
   SkillId: skill_oath_nullbrinepin
   SkillName: Null-Brine Seal
-  Description: 
+  Description: 'Unbitten Oath: Inflicts [Fruit Silenced] (2T), locking the Boss''s Phase Veil & Fruit AoE!'
   TargetType: 0
   SkillElement: 5
   IsBasicAttack: 0

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
   SkillId: skill_boss_mistlash
   SkillName: Rift-Mist Lash
-  Description: 
+  Description: Whips compressed Abyssal mist at a single hero.
   TargetType: 0
   SkillElement: 2
   IsBasicAttack: 1

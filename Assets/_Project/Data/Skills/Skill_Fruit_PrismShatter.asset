@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
   SkillId: skill_fruit_prismshatter
   SkillName: Prism Unravel
-  Description: 
+  Description: 'Paradox Fruit (No Backlash): Shreds DEF -30%, delays Boss 20%, and applies [Echo Mark]!'
   TargetType: 0
   SkillElement: 3
   IsBasicAttack: 0
@@ -24,7 +24,7 @@ MonoBehaviour:
   SpCost: 1
   EnergyGain: 30
   BasePoiseDamage: 15
-  CastArchetype: 0
+  CastArchetype: 2
   CastVfxSocket: 0
   VfxAccentColor: {r: 1, g: 1, b: 1, a: 1}
   CastDurationSeconds: 0.65

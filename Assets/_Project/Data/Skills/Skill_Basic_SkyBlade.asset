@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
   SkillId: skill_basic_skyblade
   SkillName: Sky-Edge Slash
-  Description: 
+  Description: Quick Gale slash. Generates +1 Squad SP and builds personal Mettle.
   TargetType: 0
   SkillElement: 1
   IsBasicAttack: 1

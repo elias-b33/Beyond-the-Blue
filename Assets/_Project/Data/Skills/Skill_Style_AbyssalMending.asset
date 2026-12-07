@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
   SkillId: skill_style_abyssalmending
   SkillName: Pressure-Dome Mend
-  Description: 
+  Description: Heals the entire squad and boosts ATK +25% for 2 turns (+1 Unbitten Mettle).
   TargetType: 4
   SkillElement: 2
   IsBasicAttack: 0
@@ -24,7 +24,7 @@ MonoBehaviour:
   SpCost: 1
   EnergyGain: 30
   BasePoiseDamage: 0
-  CastArchetype: 0
+  CastArchetype: 2
   CastVfxSocket: 0
   VfxAccentColor: {r: 1, g: 1, b: 1, a: 1}
   CastDurationSeconds: 0.65

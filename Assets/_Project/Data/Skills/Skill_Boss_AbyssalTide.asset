@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
   SkillId: skill_boss_abyssaltide
   SkillName: Meridian Flood (AoE)
-  Description: 
+  Description: Floods the arena in Null-Brine mist, hitting all heroes and silencing Driftfruit powers for 1 turn (Unbitten heroes are immune!).
   TargetType: 1
   SkillElement: 2
   IsBasicAttack: 0
@@ -24,7 +24,7 @@ MonoBehaviour:
   SpCost: 0
   EnergyGain: 25
   BasePoiseDamage: 0
-  CastArchetype: 0
+  CastArchetype: 2
   CastVfxSocket: 0
   VfxAccentColor: {r: 1, g: 1, b: 1, a: 1}
   CastDurationSeconds: 0.65
