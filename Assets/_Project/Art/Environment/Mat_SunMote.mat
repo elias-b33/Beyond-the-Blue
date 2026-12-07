@@ -30,6 +30,9 @@ Material:
     m_Ints: []
     m_Floats:
     - _Alpha: 0.78
+    - _DstBlend: 10
+    - _SoftDepth: 0
+    - _SrcBlend: 5
     - _SweepProgress: 1.5
     - _SweepTail: -0.5
     - _UseSweep: 0

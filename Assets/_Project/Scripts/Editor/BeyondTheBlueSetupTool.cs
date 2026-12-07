@@ -860,25 +860,34 @@ namespace BeyondTheBlue.Editor
             Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
 
-            // Luminous Genshin Celestia / Honkai: Star Rail Sunlit Key Light (rich sculpted depth, zero white blowout!)
+            // Luminous Genshin Celestia / Honkai: Star Rail Sunlit Key Light (rich sculpted warm key vs deep cobalt shadows!)
             var sunGo = new GameObject("SunLight");
             Light sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.intensity = 1.42f;
-            sun.color = new Color(1.00f, 0.95f, 0.85f);
+            sun.intensity = 1.56f;
+            sun.color = new Color(1.00f, 0.94f, 0.82f);
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.80f;
-            sun.shadowBias = 0.02f;
-            sun.shadowNormalBias = 0.16f;
+            sun.shadowStrength = 0.88f;
             sunGo.AddComponent<UniversalAdditionalLightData>();
             sunGo.transform.rotation = Quaternion.Euler(34f, -44f, 0f);
             Vector3 sunDir = -sunGo.transform.forward;
+            RenderSettings.sun = sun;
 
-            // Airy Luminous Sky-Cerulean Hemisphere Ambient (vibrant colorful anime shadows, zero muddy darkness!)
+            // Subtle Cool Sky Back-Rim / Bounce Fill Light (unshadowed, opposite SunLight -> sculpts shaded backs without flattening shadows!)
+            var fillGo = new GameObject("SkyFillLight");
+            Light skyFill = fillGo.AddComponent<Light>();
+            skyFill.type = LightType.Directional;
+            skyFill.intensity = 0.14f;
+            skyFill.color = new Color(0.52f, 0.80f, 1.00f);
+            skyFill.shadows = LightShadows.None;
+            fillGo.AddComponent<UniversalAdditionalLightData>();
+            fillGo.transform.rotation = Quaternion.Euler(20f, 136f, 0f);
+
+            // Rich Honkai Amphoreus Sky-Cerulean Hemisphere Ambient (vibrant cobalt-periwinkle shadows, zero washed-out milkiness!)
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.28f, 0.48f, 0.84f);
-            RenderSettings.ambientEquatorColor = new Color(0.38f, 0.50f, 0.70f);
-            RenderSettings.ambientGroundColor = new Color(0.16f, 0.24f, 0.42f);
+            RenderSettings.ambientSkyColor = new Color(0.30f, 0.52f, 0.88f);
+            RenderSettings.ambientEquatorColor = new Color(0.40f, 0.54f, 0.76f);
+            RenderSettings.ambientGroundColor = new Color(0.16f, 0.24f, 0.44f);
             RenderSettings.fog = false;
             Shader.SetGlobalFloat("_BTB_DomainDim", 0f);
 
@@ -902,6 +911,9 @@ namespace BeyondTheBlue.Editor
             Texture2D gachaMarbleNorm = ConfigureEnvTexture($"{gachaTexDir}/Arch_GachaMarble_Normal.png", isNormal: true,  srgb: false, clampV: false, maxSize: 1024);
             Texture2D gachaMarbleArm  = ConfigureEnvTexture($"{gachaTexDir}/Arch_GachaMarble_ARM.png",    isNormal: false, srgb: false, clampV: false, maxSize: 1024);
 
+            Texture2D goldBrushedNorm = ConfigureEnvTexture($"{gachaTexDir}/Gold_Brushed_Normal.png",     isNormal: true,  srgb: false, clampV: false, maxSize: 512);
+            Texture2D goldBrushedArm  = ConfigureEnvTexture($"{gachaTexDir}/Gold_Brushed_ARM.png",        isNormal: false, srgb: false, clampV: false, maxSize: 512);
+
             Texture2D gachaCliffDiff  = ConfigureEnvTexture($"{gachaTexDir}/Cliff_GachaRock_Albedo.png",  isNormal: false, srgb: true,  clampV: false, maxSize: 1024);
             Texture2D gachaCliffNorm  = ConfigureEnvTexture($"{gachaTexDir}/Cliff_GachaRock_Normal.png",  isNormal: true,  srgb: false, clampV: false, maxSize: 1024);
             Texture2D gachaCliffArm   = ConfigureEnvTexture($"{gachaTexDir}/Cliff_GachaRock_ARM.png",     isNormal: false, srgb: false, clampV: false, maxSize: 1024);
@@ -913,14 +925,14 @@ namespace BeyondTheBlue.Editor
             Texture2D leafTex  = ConfigureEnvTexture($"{gachaTexDir}/Foliage_GachaLeaves.png", isNormal: false, srgb: true, clampV: true, maxSize: 1024, alphaTransparency: true, clampU: true);
             Texture2D grassTex = ConfigureEnvTexture($"{gachaTexDir}/Grass_GachaTuft.png",     isNormal: false, srgb: true, clampV: true, maxSize: 512,  alphaTransparency: true, clampU: true);
 
-            // Blender 5.3 Cycles 3D-Sculpted Makoto Shinkai Anime Cumulus Sky Panorama + Reflection Cubemap (sRGB PNG!)
+            // Blender 5.3 Cycles 3D-Sculpted Makoto Shinkai Anime Cumulus Sky Panorama + Specular-Convolved Aligned IBL Cubemap!
             Texture2D animeSkyPano = ConfigureHdriPanorama($"{gachaTexDir}/Sky_HighBlue_Painted2K.png", maxSize: 2048, isSrgb: true);
             Cubemap   animeIblCube = ConfigureHdriCubemap($"{gachaTexDir}/Sky_HighBlue_IBL.png",        maxSize: 512,  isSrgb: true);
             if (animeIblCube != null)
             {
                 RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
                 RenderSettings.customReflectionTexture = animeIblCube;
-                RenderSettings.reflectionIntensity = 0.82f;
+                RenderSettings.reflectionIntensity = 0.92f;
             }
             else
             {
@@ -938,24 +950,26 @@ namespace BeyondTheBlue.Editor
                 {
                     skyMat.SetTexture("_HdriTex", animeSkyPano);
                     skyMat.SetFloat("_UseHdriTex", 1f);
-                    skyMat.SetFloat("_HdriExposure", 0.94f);
-                    skyMat.SetFloat("_HdriRotation", 242f);
-                    skyMat.SetColor("_SkyTint", new Color(0.84f, 0.93f, 1.08f, 1f));
+                    skyMat.SetFloat("_HdriExposure", 1.02f);
+                    // Aligned 1:1 with SunLight (34 deg, -44 deg) -> single crisp sun halo with zero competing dual-sun!
+                    skyMat.SetFloat("_HdriRotation", 100f);
+                    skyMat.SetColor("_SkyTint", new Color(0.94f, 0.97f, 1.04f, 1f));
                 }
                 else
                 {
                     skyMat.SetFloat("_UseHdriTex", 0f);
                 }
-                skyMat.SetColor("_ZenithColor", new Color(0.04f, 0.20f, 0.68f, 1f));
-                skyMat.SetColor("_MidSkyColor", new Color(0.16f, 0.50f, 0.94f, 1f));
-                skyMat.SetColor("_HorizonColor", new Color(0.72f, 0.92f, 1.00f, 1f));
-                skyMat.SetColor("_SunHorizonGlow", new Color(1.10f, 0.92f, 0.66f, 1f));
-                skyMat.SetColor("_BelowHorizonColor", new Color(0.54f, 0.80f, 0.98f, 1f));
-                skyMat.SetColor("_CloudColor", new Color(1.00f, 0.99f, 0.95f, 1f));
-                skyMat.SetColor("_CloudShadowColor", new Color(0.40f, 0.58f, 0.88f, 1f));
+                skyMat.SetColor("_ZenithColor", new Color(0.05f, 0.24f, 0.72f, 1f));
+                skyMat.SetColor("_MidSkyColor", new Color(0.18f, 0.54f, 0.96f, 1f));
+                skyMat.SetColor("_HorizonColor", new Color(0.66f, 0.88f, 1.00f, 1f));
+                skyMat.SetColor("_SunHorizonGlow", new Color(1.12f, 0.90f, 0.58f, 1f));
+                skyMat.SetColor("_BelowHorizonColor", new Color(0.28f, 0.56f, 0.88f, 1f));
+                skyMat.SetColor("_CloudColor", new Color(1.00f, 0.98f, 0.92f, 1f));
+                skyMat.SetColor("_CloudShadowColor", new Color(0.36f, 0.56f, 0.88f, 1f));
                 EditorUtility.SetDirty(skyMat);
                 RenderSettings.skybox = skyMat;
             }
+            DynamicGI.UpdateEnvironment();
 
             Shader cloudShader = Shader.Find("BeyondTheBlue/StylizedCloudSea");
             Material cloudMatUpper = LoadOrCreateMaterial($"{envDir}/Mat_StylizedCloudSea.mat", cloudShader ?? lit);
@@ -963,14 +977,15 @@ namespace BeyondTheBlue.Editor
             {
                 if (cloudSeaTex != null) cloudMatUpper.SetTexture("_CloudHeightMap", cloudSeaTex);
                 cloudMatUpper.SetFloat("_DomainDim", 0f);
-                cloudMatUpper.SetColor("_CloudLitColor", new Color(0.88f, 0.95f, 1.00f, 1f));
-                cloudMatUpper.SetColor("_CloudMidColor", new Color(0.48f, 0.76f, 0.98f, 1f));
-                cloudMatUpper.SetColor("_CloudShadowColor", new Color(0.24f, 0.50f, 0.86f, 1f));
-                cloudMatUpper.SetFloat("_CloudScale", 0.014f);
-                cloudMatUpper.SetVector("_ScrollSpeed", new Vector4(0.011f, 0.006f, 0f, 0f));
-                cloudMatUpper.SetFloat("_FadeRadius", 230f);
+                cloudMatUpper.SetColor("_CloudLitColor", new Color(1.00f, 0.97f, 0.90f, 1f));
+                cloudMatUpper.SetColor("_CloudMidColor", new Color(0.62f, 0.80f, 0.98f, 1f));
+                cloudMatUpper.SetColor("_CloudShadowColor", new Color(0.28f, 0.48f, 0.82f, 1f));
+                cloudMatUpper.SetFloat("_CloudScale", 0.0085f);
+                cloudMatUpper.SetVector("_ScrollSpeed", new Vector4(0.007f, 0.004f, 0f, 0f));
+                cloudMatUpper.SetFloat("_FadeRadius", 260f);
                 cloudMatUpper.SetFloat("_SoftIntersectDepth", 4.5f);
-                cloudMatUpper.SetFloat("_Opacity", 0.92f);
+                cloudMatUpper.SetFloat("_Opacity", 0.94f);
+                cloudMatUpper.renderQueue = 2880;
                 EditorUtility.SetDirty(cloudMatUpper);
             }
 
@@ -979,14 +994,15 @@ namespace BeyondTheBlue.Editor
             {
                 if (cloudSeaTex != null) cloudMatLower.SetTexture("_CloudHeightMap", cloudSeaTex);
                 cloudMatLower.SetFloat("_DomainDim", 0f);
-                cloudMatLower.SetColor("_CloudLitColor", new Color(0.88f, 0.94f, 1.00f, 1f));
-                cloudMatLower.SetColor("_CloudMidColor", new Color(0.58f, 0.79f, 0.98f, 1f));
-                cloudMatLower.SetColor("_CloudShadowColor", new Color(0.34f, 0.56f, 0.86f, 1f));
-                cloudMatLower.SetFloat("_CloudScale", 0.009f);
-                cloudMatLower.SetVector("_ScrollSpeed", new Vector4(-0.007f, 0.004f, 0f, 0f));
-                cloudMatLower.SetFloat("_FadeRadius", 310f);
+                cloudMatLower.SetColor("_CloudLitColor", new Color(0.92f, 0.95f, 1.00f, 1f));
+                cloudMatLower.SetColor("_CloudMidColor", new Color(0.48f, 0.70f, 0.94f, 1f));
+                cloudMatLower.SetColor("_CloudShadowColor", new Color(0.22f, 0.42f, 0.78f, 1f));
+                cloudMatLower.SetFloat("_CloudScale", 0.0055f);
+                cloudMatLower.SetVector("_ScrollSpeed", new Vector4(-0.005f, 0.003f, 0f, 0f));
+                cloudMatLower.SetFloat("_FadeRadius", 340f);
                 cloudMatLower.SetFloat("_SoftIntersectDepth", 5.5f);
-                cloudMatLower.SetFloat("_Opacity", 0.96f);
+                cloudMatLower.SetFloat("_Opacity", 0.98f);
+                cloudMatLower.renderQueue = 2860;
                 EditorUtility.SetDirty(cloudMatLower);
             }
 
@@ -1034,12 +1050,12 @@ namespace BeyondTheBlue.Editor
 
             Material goldMat = LoadOrCreateMaterial($"{envDir}/Mat_Sanctuary_Gold.mat", archShader);
             ConfigureArchMaterial(goldMat,
-                gachaMarbleDiff, gachaMarbleNorm, gachaMarbleArm,
-                baseColor: new Color(0.98f, 0.80f, 0.34f, 1f), bumpScale: 0.25f,
-                metallicScale: 0.92f, smoothnessScale: 0.82f,
-                shadowTint: new Color(0.46f, 0.34f, 0.20f, 1f), shadowFloor: 0.28f,
-                mossStrength: 0.0f, edgeWear: 0.16f, rimStrength: 0.45f, aerial: 0.55f, heightFog: 0.50f,
-                useArmPacking: true, envReflect: 1.35f);
+                null, goldBrushedNorm != null ? goldBrushedNorm : gachaMarbleNorm, goldBrushedArm != null ? goldBrushedArm : gachaMarbleArm,
+                baseColor: new Color(0.98f, 0.78f, 0.30f, 1f), bumpScale: 0.38f,
+                metallicScale: 0.94f, smoothnessScale: 0.84f,
+                shadowTint: new Color(0.42f, 0.28f, 0.18f, 1f), shadowFloor: 0.26f,
+                mossStrength: 0.0f, edgeWear: 0.18f, rimStrength: 0.52f, aerial: 0.48f, heightFog: 0.45f,
+                useArmPacking: true, envReflect: 1.48f);
 
             Material cliffMat = LoadOrCreateMaterial($"{envDir}/Mat_Sanctuary_Cliff.mat", archShader);
             ConfigureArchMaterial(cliffMat,
@@ -1141,57 +1157,93 @@ namespace BeyondTheBlue.Editor
             var distantMatMap = new Dictionary<string, Material>(envMatMap);
             distantMatMap["Mat_Sanctuary_Cliff"] = distantIsleMat;
 
-            // Sky Camera + URP Camera Data (Post-Processing + FXAA enabled! Far clip 460m for 3D horizon clouds!)
+            // Sky Camera + URP Camera Data (Crisp SMAA + Dithering + Post-Processing! Far clip 480m for 3D horizon clouds!)
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
             Camera cam = camGo.AddComponent<Camera>();
             cam.clearFlags = skyShader != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.26f, 0.62f, 0.95f);
             cam.fieldOfView = 52f;
-            cam.nearClipPlane = 0.08f;
-            cam.farClipPlane = 460f;
+            cam.nearClipPlane = 0.22f;
+            cam.farClipPlane = 480f;
             var camData = camGo.AddComponent<UniversalAdditionalCameraData>();
             camData.renderPostProcessing = true;
-            camData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+            camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            camData.antialiasingQuality = AntialiasingQuality.High;
+            camData.dithering = true;
             camGo.AddComponent<AudioListener>();
             camGo.transform.position = new Vector3(0.3f, 3.6f, -9.2f);
             camGo.transform.LookAt(new Vector3(0f, 1.9f, 2.2f));
             BattleCameraController camCtrl = camGo.AddComponent<BattleCameraController>();
 
-            // WuWa / HSR ACES Filmic Post-Processing Volume (HDR ACES + Controlled Bloom + Sapphire/Champagne Split Toning!)
+            // Persistent HSR / Genshin Anime Post-Processing Volume (Neutral Tonemapping + SplitToning + LiftGammaGain + HQ Bloom!)
+            // CRITICAL: Every sub-component MUST be persisted via AssetDatabase.AddObjectToAsset(comp, profile)!
             var volGo = new GameObject("GlobalPostProcessVolume");
             Volume vol = volGo.AddComponent<Volume>();
             vol.isGlobal = true;
             VolumeProfile profile = LoadOrCreateAsset<VolumeProfile>($"{DataRoot}/SkyArena_VolumeProfile.asset");
-            if (!profile.TryGet(out Bloom bloom)) bloom = profile.Add<Bloom>(true);
+            if (profile.components != null) profile.components.RemoveAll(c => c == null);
+
+            T EnsurePersistentOverride<T>() where T : VolumeComponent
+            {
+                if (!profile.TryGet(out T comp) || comp == null)
+                {
+                    comp = profile.Add<T>(true);
+                }
+                comp.hideFlags = HideFlags.HideInHierarchy;
+                if (!AssetDatabase.Contains(comp))
+                    AssetDatabase.AddObjectToAsset(comp, profile);
+                return comp;
+            }
+
+            Bloom bloom = EnsurePersistentOverride<Bloom>();
             bloom.active = true;
             bloom.threshold.overrideState = true; bloom.threshold.value = 1.12f;
             bloom.intensity.overrideState = true; bloom.intensity.value = 0.36f;
-            bloom.scatter.overrideState = true; bloom.scatter.value = 0.72f;
+            bloom.scatter.overrideState = true; bloom.scatter.value = 0.68f;
+            bloom.clamp.overrideState = true; bloom.clamp.value = 8.0f;
+            bloom.highQualityFiltering.overrideState = true; bloom.highQualityFiltering.value = true;
+            bloom.tint.overrideState = true; bloom.tint.value = new Color(0.98f, 0.98f, 1.00f);
 
-            if (!profile.TryGet(out Tonemapping tone)) tone = profile.Add<Tonemapping>(true);
+            Tonemapping tone = EnsurePersistentOverride<Tonemapping>();
             tone.active = true;
             tone.mode.overrideState = true; tone.mode.value = TonemappingMode.ACES;
 
-            if (!profile.TryGet(out SplitToning split)) split = profile.Add<SplitToning>(true);
+            SplitToning split = EnsurePersistentOverride<SplitToning>();
             split.active = true;
-            split.shadows.overrideState = true; split.shadows.value = new Color(0.62f, 0.78f, 1.00f);
-            split.highlights.overrideState = true; split.highlights.value = new Color(1.00f, 0.96f, 0.86f);
-            split.balance.overrideState = true; split.balance.value = -4f;
+            split.shadows.overrideState = true; split.shadows.value = new Color(0.52f, 0.70f, 1.00f);
+            split.highlights.overrideState = true; split.highlights.value = new Color(1.00f, 0.95f, 0.84f);
+            split.balance.overrideState = true; split.balance.value = -6f;
 
-            if (!profile.TryGet(out ColorAdjustments colorAdj)) colorAdj = profile.Add<ColorAdjustments>(true);
+            ColorAdjustments colorAdj = EnsurePersistentOverride<ColorAdjustments>();
             colorAdj.active = true;
-            colorAdj.postExposure.overrideState = true; colorAdj.postExposure.value = -0.02f;
-            colorAdj.contrast.overrideState = true; colorAdj.contrast.value = 12f;
-            colorAdj.saturation.overrideState = true; colorAdj.saturation.value = 18f;
+            colorAdj.postExposure.overrideState = true; colorAdj.postExposure.value = 0.08f;
+            colorAdj.contrast.overrideState = true; colorAdj.contrast.value = 10f;
+            colorAdj.saturation.overrideState = true; colorAdj.saturation.value = 14f;
 
-            if (!profile.TryGet(out Vignette vig)) vig = profile.Add<Vignette>(true);
+            LiftGammaGain lgg = EnsurePersistentOverride<LiftGammaGain>();
+            lgg.active = true;
+            lgg.lift.overrideState = true; lgg.lift.value = new Vector4(0.98f, 0.99f, 1.02f, 0.0f);
+            lgg.gamma.overrideState = true; lgg.gamma.value = new Vector4(1.00f, 1.00f, 1.00f, 0.0f);
+            lgg.gain.overrideState = true; lgg.gain.value = new Vector4(1.02f, 1.00f, 0.96f, 0.02f);
+
+            Vignette vig = EnsurePersistentOverride<Vignette>();
             vig.active = true;
-            vig.color.overrideState = true; vig.color.value = new Color(0.08f, 0.16f, 0.36f);
-            vig.intensity.overrideState = true; vig.intensity.value = 0.14f;
-            vig.smoothness.overrideState = true; vig.smoothness.value = 0.58f;
+            vig.color.overrideState = true; vig.color.value = new Color(0.06f, 0.14f, 0.34f);
+            vig.intensity.overrideState = true; vig.intensity.value = 0.12f;
+            vig.smoothness.overrideState = true; vig.smoothness.value = 0.60f;
+
+            // Pre-persist impact pulse overrides cleanly so SkyArenaAtmosphereController never creates orphaned sub-assets!
+            ChromaticAberration chrom = EnsurePersistentOverride<ChromaticAberration>();
+            chrom.active = false;
+            chrom.intensity.overrideState = true; chrom.intensity.value = 0f;
+
+            LensDistortion lensDist = EnsurePersistentOverride<LensDistortion>();
+            lensDist.active = false;
+            lensDist.intensity.overrideState = true; lensDist.intensity.value = 0f;
 
             EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
             vol.sharedProfile = profile;
 
             // Floating High-Blue Sky Sanctuary Environment Root
@@ -1296,14 +1348,18 @@ namespace BeyondTheBlue.Editor
                 new Vector3(-6.28f, -0.02f, 5.95f), new Vector3(1.0f, 1.45f, 1.0f), envMatMap,
                 Quaternion.Euler(0f, -42f, 0f));
 
-            // 7. Subtle Volumetric Sun-Beam God Ray Shafts streaming diagonally through the Meridian Gate Arch!
+            // 7. Volumetric Sun-Beam God Ray Shafts aligned 1:1 to SunLight across Meridian Gate, Triumphal Arch & Starlight Fountain!
             var raysRoot = new GameObject("Volumetric_GodRays").transform;
             raysRoot.SetParent(envRoot.transform, false);
-            Quaternion sunRayRot = Quaternion.Euler(27f, -48f, -14f);
+            Quaternion sunRayRot = Quaternion.Euler(34f, -44f, 0f);
             InstantiateEnvMesh($"{envDir}/GodRayCone.fbx", "GodRay_GateCenter", raysRoot,
-                new Vector3(0.8f, -0.8f, 4.6f), new Vector3(1.20f, 1.05f, 1.20f), envMatMap, sunRayRot);
+                new Vector3(0.8f, -0.8f, 4.6f), new Vector3(1.25f, 1.10f, 1.25f), envMatMap, sunRayRot);
             InstantiateEnvMesh($"{envDir}/GodRayCone.fbx", "GodRay_GateWest", raysRoot,
-                new Vector3(-2.5f, -0.5f, 5.4f), new Vector3(0.88f, 0.98f, 0.88f), envMatMap, sunRayRot);
+                new Vector3(-2.5f, -0.5f, 5.4f), new Vector3(0.92f, 1.02f, 0.92f), envMatMap, sunRayRot);
+            InstantiateEnvMesh($"{envDir}/GodRayCone.fbx", "GodRay_TriumphalArch", raysRoot,
+                new Vector3(0.5f, -2.6f, -20.2f), new Vector3(1.35f, 1.15f, 1.35f), envMatMap, sunRayRot);
+            InstantiateEnvMesh($"{envDir}/GodRayCone.fbx", "GodRay_PlazaFountain", raysRoot,
+                new Vector3(0.2f, -2.6f, -33.6f), new Vector3(1.45f, 1.15f, 1.45f), envMatMap, sunRayRot);
 
             // 8. Distant Atmospheric Floating Sky-Mountain Islands (pushed cleanly into deep cerulean horizon haze!)
             (string fbx, Vector3 pos, Vector3 scale, float yaw)[] distantIslets =
@@ -1343,10 +1399,10 @@ namespace BeyondTheBlue.Editor
             // 11. Ambient Drifting Golden Sun-Motes & Sanctuary Breeze Petals
             CreateAmbientSunMotes(envRoot.transform, Shader.Find("BeyondTheBlue/LuminousVFX") ?? unlit);
 
-            // Wire Atmosphere Controller (drives global _BTB_DomainDim across sky, 3D clouds, dual sea, god rays, braziers & Impact Post-Processing!)
+            // Wire Atmosphere Controller (drives global _BTB_DomainDim across sky, fill light, IBL, dual sea, god rays & Impact Post-Processing!)
             var atmoCtrl = envRoot.AddComponent<SkyArenaAtmosphereController>();
             atmoCtrl.Configure(sun, skyMat, cloudMatUpper, keystoneRenderer, floaters,
-                new List<Material> { cloudMatLower, horizonCloudMat }, vol);
+                new List<Material> { cloudMatLower, horizonCloudMat }, vol, skyFill);
 
             // Spawn Markers
             var spawnsRoot = new GameObject("BattleSpawnPoints");
@@ -1626,20 +1682,25 @@ namespace BeyondTheBlue.Editor
             toonMat.SetFloat("_UseORMMap", ormTex != null ? 1f : 0f);
             toonMat.SetFloat("_UseILMMap", 0f);
             toonMat.SetFloat("_UseRampTex", rampLut != null ? 1f : 0f);
-            toonMat.SetFloat("_RampRow", 0.14f);
+            toonMat.SetFloat("_RampRow", 0.30f); // Crisp Hero Cloth/Armor row (with ORM metallic driving gold sheen!)
             toonMat.SetFloat("_FaceMode", 0f);
+            toonMat.SetFloat("_HairMode", 0f);
             toonMat.SetFloat("_Cull", 2f);
-            toonMat.SetFloat("_MatCapIntensity", 0.65f);
-            toonMat.SetFloat("_EnvReflectStrength", 1.18f);
-            toonMat.SetFloat("_DepthRimWidth", 1.8f);
-            toonMat.SetFloat("_DepthRimIntensity", 0.72f);
-            toonMat.SetFloat("_OutlineAlbedoTint", 0.72f);
-            toonMat.SetFloat("_OutlineWidth", 0.0018f);
-            toonMat.SetFloat("_BumpScale", 0.24f);
-            toonMat.SetFloat("_AmbientLift", 0.14f);
-            toonMat.SetFloat("_ShadowFloor", 0.22f);
-            toonMat.SetFloat("_SpecIntensity", 0.72f);
-            toonMat.SetColor("_ShadowColor", new Color(0.46f, 0.46f, 0.68f, 1f));
+            toonMat.SetFloat("_UseBakedSmoothNormals", 0f); // Clear stale un-skinned object-space flag!
+            toonMat.SetFloat("_MatCapIntensity", 0.72f);
+            toonMat.SetFloat("_EnvReflectStrength", 1.05f);
+            toonMat.SetFloat("_DepthRimWidth", 1.55f);
+            toonMat.SetFloat("_DepthRimIntensity", 0.56f);
+            toonMat.SetFloat("_TerminatorBlush", 0.42f);
+            toonMat.SetFloat("_SkyFillIntensity", 0.24f);
+            toonMat.SetFloat("_OutlineAlbedoTint", 0.76f);
+            toonMat.SetFloat("_OutlineWidth", 0.0017f);
+            toonMat.SetFloat("_OutlineZOffset", 0.0018f);
+            toonMat.SetFloat("_BumpScale", 0.22f);
+            toonMat.SetFloat("_AmbientLift", 0.16f);
+            toonMat.SetFloat("_ShadowFloor", 0.28f);
+            toonMat.SetFloat("_SpecIntensity", 0.65f);
+            toonMat.SetColor("_ShadowColor", new Color(0.50f, 0.52f, 0.74f, 1f));
             EditorUtility.SetDirty(toonMat);
 
             // Build AC_CombatMaster + AOC_SoraiaKael from zero-credit Kael_StarterAnims.fbx
@@ -1792,37 +1853,65 @@ namespace BeyondTheBlue.Editor
                         m.SetFloat("_UseORMMap", 0f);
                         m.SetFloat("_UseILMMap", 0f);
                         m.SetFloat("_UseRampTex", rampLut != null ? 1f : 0f);
-                        m.SetFloat("_RampRow", entry.isSkin ? 0.12f : (entry.isHair ? 0.34f : (entry.isBossSeraph ? 0.56f : 0.26f)));
-                        m.SetFloat("_FaceMode", entry.faceMode ? 1f : 0f);
-                        m.SetFloat("_BumpScale", 0f);
-
-                        // Luminous Anime Gacha shading + bespoke brushed gold & HDR cyan crystal regalia support!
+                        // Luminous Anime Gacha shading + bespoke brushed gold, eye catchlight & anisotropic hair angel-ring!
                         bool isCustomGold    = entry.name.IndexOf("Gold", StringComparison.OrdinalIgnoreCase) >= 0;
                         bool isCustomCrystal = entry.name.IndexOf("Crystal", StringComparison.OrdinalIgnoreCase) >= 0;
+                        bool isEyeHighlight  = entry.name.IndexOf("EyeHighlight", StringComparison.OrdinalIgnoreCase) >= 0;
+                        bool isEyeIris       = entry.name.IndexOf("EyeIris", StringComparison.OrdinalIgnoreCase) >= 0;
+                        bool isEyeWhite      = entry.name.IndexOf("EyeWhite", StringComparison.OrdinalIgnoreCase) >= 0;
 
-                        m.SetColor("_ShadowColor", entry.isSkin ? new Color(0.76f, 0.62f, 0.72f, 1f) : (isCustomGold ? new Color(0.56f, 0.42f, 0.24f, 1f) : new Color(0.46f, 0.52f, 0.76f, 1f)));
-                        m.SetFloat("_ShadowThreshold", entry.faceMode ? -0.06f : 0.05f);
-                        m.SetFloat("_ShadowSmooth", entry.faceMode ? 0.14f : 0.075f);
-                        m.SetFloat("_AmbientLift", entry.faceMode ? 0.24f : 0.16f);
-                        m.SetFloat("_ShadowFloor", entry.faceMode ? 0.42f : 0.28f);
+                        // Exact 5-Row ToonRamp_MultiRow_LUT indexing: Skin=0.10, Cloth=0.30, Hair=0.50, Gold=0.70, Seraph/Armor=0.90!
+                        float rampRow = entry.isSkin ? 0.10f
+                            : (isCustomGold ? 0.70f
+                            : (entry.isHair ? 0.50f
+                            : (entry.isBossSeraph ? 0.90f : 0.30f)));
+                        m.SetFloat("_RampRow", rampRow);
+                        m.SetFloat("_FaceMode", entry.faceMode ? 1f : 0f);
+                        m.SetFloat("_HairMode", entry.isHair ? 1f : 0f);
+                        m.SetFloat("_HairShift", -0.14f);
+                        m.SetFloat("_HairSpecPower", 88f);
+                        m.SetFloat("_HairSpecIntensity", entry.isHair ? 0.48f : 0f);
+                        m.SetFloat("_BumpScale", 0f);
 
-                        m.SetFloat("_EnvReflectStrength", isCustomGold ? 1.48f : (entry.isBossSeraph ? 0.95f : (entry.isHair ? 0.52f : (entry.isSkin ? 0.15f : 0.45f))));
-                        m.SetFloat("_MetallicOverride", isCustomGold ? 0.88f : (entry.isBossSeraph ? 0.26f : 0.0f));
-                        m.SetFloat("_SmoothnessOverride", isCustomGold ? 0.84f : (entry.isBossSeraph ? 0.66f : (entry.isHair ? 0.58f : (entry.isSkin ? 0.18f : 0.40f))));
-                        m.SetFloat("_MatCapIntensity", isCustomGold ? 0.85f : (entry.isBossSeraph ? 0.68f : 0.35f));
-                        m.SetFloat("_SpecIntensity", isCustomGold ? 1.15f : (entry.isBossSeraph ? 0.85f : (entry.isHair ? 0.62f : (entry.isSkin ? 0.10f : 0.40f))));
-                        m.SetFloat("_SpecPower", isCustomGold ? 64f : (entry.isHair ? 32f : 48f));
+                        m.SetColor("_ShadowColor", entry.isSkin ? new Color(0.78f, 0.62f, 0.70f, 1f)
+                            : (isCustomGold ? new Color(0.52f, 0.36f, 0.24f, 1f)
+                            : (entry.isHair ? new Color(0.52f, 0.48f, 0.74f, 1f) : new Color(0.46f, 0.54f, 0.78f, 1f))));
+                        m.SetFloat("_ShadowThreshold", entry.faceMode ? -0.05f : 0.04f);
+                        m.SetFloat("_ShadowSmooth", entry.faceMode ? 0.14f : 0.07f);
+                        m.SetFloat("_AmbientLift", isEyeWhite ? 0.46f : (entry.faceMode ? 0.26f : 0.16f));
+                        m.SetFloat("_ShadowFloor", isEyeWhite ? 0.72f : (entry.faceMode ? 0.46f : 0.28f));
+                        m.SetFloat("_TerminatorBlush", entry.isSkin ? 0.62f : (entry.isHair ? 0.34f : (isCustomGold ? 0.15f : 0.24f)));
+                        m.SetFloat("_SkyFillIntensity", entry.faceMode ? 0.14f : 0.26f);
 
-                        m.SetFloat("_RimIntensity", entry.faceMode ? 0.25f : (entry.isBossSeraph || isCustomGold ? 0.88f : 0.62f));
-                        m.SetFloat("_DepthRimWidth", entry.faceMode ? 0f : 1.6f);
-                        m.SetFloat("_DepthRimIntensity", entry.faceMode ? 0f : (entry.isBossSeraph ? 0.90f : 0.66f));
-                        m.SetFloat("_OutlineWidth", entry.noOutline ? 0f : Mathf.Max(0.0012f, entry.outlineWidth));
-                        m.SetFloat("_OutlineAlbedoTint", 0.74f);
+                        // Crisp material separation: gleaming metal vs silky hair vs clean matte cloth (kills vinyl latex blobs!)
+                        m.SetFloat("_EnvReflectStrength", isCustomGold ? 1.48f : (entry.isBossSeraph ? 0.92f : (entry.isHair ? 0.38f : (entry.isSkin ? 0.10f : 0.20f))));
+                        m.SetFloat("_MetallicOverride", isCustomGold ? 0.90f : (entry.isBossSeraph ? 0.28f : 0.0f));
+                        m.SetFloat("_SmoothnessOverride", isCustomGold ? 0.85f : (entry.isBossSeraph ? 0.68f : (entry.isHair ? 0.56f : (entry.isSkin ? 0.12f : 0.14f))));
+                        m.SetFloat("_MatCapIntensity", isCustomGold ? 0.92f : (entry.isBossSeraph ? 0.62f : 0.12f));
+                        m.SetFloat("_SpecIntensity", isCustomGold ? 1.25f : (entry.isBossSeraph ? 0.80f : (entry.isHair ? 0.66f : (entry.isSkin ? 0.06f : 0.08f))));
+                        m.SetFloat("_SpecPower", isCustomGold ? 68f : (entry.isHair ? 42f : 36f));
+
+                        m.SetFloat("_RimIntensity", entry.faceMode ? 0.18f : (entry.isBossSeraph || isCustomGold ? 0.82f : 0.48f));
+                        m.SetFloat("_DepthRimWidth", entry.faceMode ? 0f : 1.55f);
+                        m.SetFloat("_DepthRimIntensity", entry.faceMode ? 0f : (entry.isBossSeraph ? 0.76f : 0.52f));
+                        m.SetFloat("_OutlineWidth", entry.noOutline ? 0f : Mathf.Max(0.0011f, entry.outlineWidth));
+                        m.SetFloat("_OutlineZOffset", entry.isHair ? 0.0045f : 0.0018f);
+                        m.SetFloat("_OutlineAlbedoTint", 0.78f);
                         m.SetFloat("_UseBakedSmoothNormals", 0f);
                         if (isCustomCrystal)
                         {
                             if (baseTex != null) m.SetTexture("_EmissionMap", baseTex);
                             m.SetColor("_EmissionMapColor", new Color(0.32f, 1.45f, 1.95f, 1f));
+                        }
+                        else if (isEyeHighlight)
+                        {
+                            if (baseTex != null) m.SetTexture("_EmissionMap", baseTex);
+                            m.SetColor("_EmissionMapColor", new Color(0.85f, 0.90f, 1.00f, 1f));
+                        }
+                        else if (isEyeIris)
+                        {
+                            if (baseTex != null) m.SetTexture("_EmissionMap", baseTex);
+                            m.SetColor("_EmissionMapColor", new Color(0.18f, 0.20f, 0.24f, 1f));
                         }
                         else
                         {
@@ -2040,13 +2129,28 @@ namespace BeyondTheBlue.Editor
             else metalMat.shader = toonShader;
 
             Texture2D hTex = AssetDatabase.LoadAssetAtPath<Texture2D>(halberdTexPath);
+            Texture2D hRamp = ConfigureSharedToonMap("Assets/_Project/Art/Characters/Shared/ToonRamp_MultiRow_LUT.png", isRamp: true);
+            Texture2D hMatCap = ConfigureSharedToonMap("Assets/_Project/Art/Characters/Shared/AnimeMetal_MatCap.png", isRamp: false);
             if (hTex != null) metalMat.SetTexture("_BaseMap", hTex);
+            if (hRamp != null) metalMat.SetTexture("_RampTex", hRamp);
+            if (hMatCap != null) metalMat.SetTexture("_MetalMatCapTex", hMatCap);
+            metalMat.SetFloat("_UseRampTex", hRamp != null ? 1f : 0f);
+            metalMat.SetFloat("_RampRow", 0.70f);
+            metalMat.SetFloat("_UseORMMap", 0f);
+            metalMat.SetFloat("_UseILMMap", 0f);
+            metalMat.SetFloat("_MetallicOverride", 0.88f);
+            metalMat.SetFloat("_SmoothnessOverride", 0.84f);
+            metalMat.SetFloat("_MatCapIntensity", 0.92f);
+            metalMat.SetFloat("_EnvReflectStrength", 1.38f);
             metalMat.SetFloat("_BumpScale", 0.0f);
-            metalMat.SetFloat("_AmbientLift", 0.36f);
-            metalMat.SetFloat("_SpecIntensity", 0.72f);
-            metalMat.SetFloat("_OutlineWidth", 0.0026f);
-            metalMat.SetFloat("_UseBakedSmoothNormals", 1f);
-            metalMat.SetColor("_ShadowColor", new Color(0.76f, 0.74f, 0.84f, 1f));
+            metalMat.SetFloat("_AmbientLift", 0.14f);
+            metalMat.SetFloat("_ShadowFloor", 0.24f);
+            metalMat.SetFloat("_SpecIntensity", 1.15f);
+            metalMat.SetFloat("_SpecPower", 68f);
+            metalMat.SetFloat("_OutlineWidth", 0.0018f);
+            metalMat.SetFloat("_OutlineZOffset", 0.0018f);
+            metalMat.SetFloat("_UseBakedSmoothNormals", 0f);
+            metalMat.SetColor("_ShadowColor", new Color(0.38f, 0.44f, 0.64f, 1f));
             EditorUtility.SetDirty(metalMat);
 
             Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
@@ -2437,11 +2541,13 @@ namespace BeyondTheBlue.Editor
                 Camera pCam = studioCamGo.AddComponent<Camera>();
                 pCam.clearFlags = CameraClearFlags.SolidColor;
                 pCam.fieldOfView = 30f;
-                pCam.nearClipPlane = 0.05f;
+                pCam.nearClipPlane = 0.10f;
                 pCam.farClipPlane = 30f;
                 var camData = studioCamGo.AddComponent<UniversalAdditionalCameraData>();
                 camData.renderPostProcessing = true;
-                camData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+                camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                camData.antialiasingQuality = AntialiasingQuality.High;
+                camData.dithering = true;
 
                 var rt = new RenderTexture(512, 512, 24, RenderTextureFormat.ARGB32);
                 rt.Create();
@@ -2549,15 +2655,17 @@ namespace BeyondTheBlue.Editor
                                 backdropGo.transform.localScale = new Vector3(9f, 9f, 1f);
 
                                 pCam.targetTexture = rt;
+                                pCam.Render(); // Warm up URP Forward+ / SSAO / RenderGraph buffers cleanly on first render!
                                 pCam.Render();
                                 RenderTexture.active = rt;
                                 var tex = new Texture2D(512, 512, TextureFormat.RGB24, false);
                                 tex.ReadPixels(new Rect(0, 0, 512, 512), 0, 0);
                                 tex.Apply();
+                                Color centerPx = tex.GetPixel(256, 256);
                                 byte[] pngBytes = tex.EncodeToPNG();
                                 File.WriteAllBytes(absPngPath, pngBytes);
                                 UnityEngine.Object.DestroyImmediate(tex);
-                                Debug.Log($"[BeyondTheBlue] Captured URP Portrait: {fileName} ({pngBytes.Length} bytes, headY={bustY - stageOrigin.y:F2}, smrs={smrs.Length})");
+                                Debug.Log($"[BeyondTheBlue] Captured URP Portrait: {fileName} ({pngBytes.Length} bytes, headY={bustY - stageOrigin.y:F2}, smrs={smrs.Length}, centerRGB=({centerPx.r:F2},{centerPx.g:F2},{centerPx.b:F2}))");
                             }
                             finally
                             {
@@ -2889,7 +2997,7 @@ namespace BeyondTheBlue.Editor
                 if (ti.maxTextureSize != maxSize) { ti.maxTextureSize = maxSize; dirty = true; }
                 if (ti.wrapModeU != TextureWrapMode.Repeat) { ti.wrapModeU = TextureWrapMode.Repeat; dirty = true; }
                 if (ti.wrapModeV != TextureWrapMode.Clamp) { ti.wrapModeV = TextureWrapMode.Clamp; dirty = true; }
-                if (ti.mipmapEnabled) { ti.mipmapEnabled = false; dirty = true; }
+                if (!ti.mipmapEnabled) { ti.mipmapEnabled = true; dirty = true; }
                 if (ti.textureCompression != TextureImporterCompression.Uncompressed) { ti.textureCompression = TextureImporterCompression.Uncompressed; dirty = true; }
                 if (dirty) ti.SaveAndReimport();
             }
@@ -2907,6 +3015,19 @@ namespace BeyondTheBlue.Editor
                 if (ti.textureType != TextureImporterType.Default) { ti.textureType = TextureImporterType.Default; dirty = true; }
                 if (ti.textureShape != TextureImporterShape.TextureCube) { ti.textureShape = TextureImporterShape.TextureCube; dirty = true; }
                 if (ti.generateCubemap != TextureImporterGenerateCubemap.Cylindrical) { ti.generateCubemap = TextureImporterGenerateCubemap.Cylindrical; dirty = true; }
+                var settings = new TextureImporterSettings();
+                ti.ReadTextureSettings(settings);
+                if (settings.cubemapConvolution != TextureImporterCubemapConvolution.Specular)
+                {
+                    settings.cubemapConvolution = TextureImporterCubemapConvolution.Specular;
+                    dirty = true;
+                }
+                if (!settings.seamlessCubemap)
+                {
+                    settings.seamlessCubemap = true;
+                    dirty = true;
+                }
+                if (dirty) ti.SetTextureSettings(settings);
                 if (ti.sRGBTexture != isSrgb) { ti.sRGBTexture = isSrgb; dirty = true; }
                 if (ti.maxTextureSize != maxSize) { ti.maxTextureSize = maxSize; dirty = true; }
                 if (!ti.mipmapEnabled) { ti.mipmapEnabled = true; dirty = true; }

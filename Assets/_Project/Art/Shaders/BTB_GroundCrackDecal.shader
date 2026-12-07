@@ -30,8 +30,10 @@ Shader "BeyondTheBlue/GroundCrackDecal"
             Offset -2, -2
 
             HLSLPROGRAM
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
@@ -40,6 +42,7 @@ Shader "BeyondTheBlue/GroundCrackDecal"
                 float4 positionOS : POSITION;
                 float2 uv         : TEXCOORD0;
                 half4  color      : COLOR;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
@@ -47,6 +50,8 @@ Shader "BeyondTheBlue/GroundCrackDecal"
                 float4 positionCS : SV_POSITION;
                 float2 uv         : TEXCOORD0;
                 half4  color      : COLOR;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
             };
 
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
@@ -63,7 +68,11 @@ Shader "BeyondTheBlue/GroundCrackDecal"
 
             Varyings vert(Attributes IN)
             {
-                Varyings OUT;
+                Varyings OUT = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
+
                 OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
                 OUT.uv = TRANSFORM_TEX(IN.uv, _MainTex);
                 OUT.color = IN.color;
@@ -72,6 +81,9 @@ Shader "BeyondTheBlue/GroundCrackDecal"
 
             half4 frag(Varyings IN) : SV_Target
             {
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
+
                 half4 m = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, IN.uv);
                 float2 centered = (IN.uv - 0.5) * 2.0;
                 half rad = length(centered);
@@ -88,6 +100,7 @@ Shader "BeyondTheBlue/GroundCrackDecal"
                 half3 col = _ScorchColor.rgb;
                 col = lerp(col, _CrackGlowColor.rgb * _GlowIntensity * pulse, saturate(moltenMask * 1.15h));
                 col = lerp(col, _CoreColor.rgb * _GlowIntensity, smoothstep(0.76h, 0.96h, m.g) * expandMask);
+                col *= IN.color.rgb;
 
                 half alpha = saturate(max(crackMask * 0.98h, scorchMask)) * m.a * _Alpha * IN.color.a;
                 clip(alpha - 0.01h);

@@ -19,43 +19,8 @@ Shader "BeyondTheBlue/SkyStoneArena"
     {
         Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" "Queue"="Geometry" }
 
-        Pass
-        {
-            Name "SkyStoneArenaForward"
-            Tags { "LightMode"="UniversalForward" }
-            Cull Back
-
-            HLSLPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
-            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
-            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
-
+        HLSLINCLUDE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-            #include "BTB_Atmosphere.hlsl"
-
-            struct Attributes
-            {
-                float4 positionOS : POSITION;
-                float3 normalOS   : NORMAL;
-                float4 tangentOS  : TANGENT;
-                float2 uv         : TEXCOORD0;
-            };
-
-            struct Varyings
-            {
-                float4 positionCS  : SV_POSITION;
-                float3 positionWS  : TEXCOORD0;
-                float3 normalWS    : TEXCOORD1;
-                float4 tangentWS   : TEXCOORD2;
-                float4 shadowCoord : TEXCOORD3;
-                float2 uv          : TEXCOORD4;
-            };
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
@@ -72,35 +37,81 @@ Shader "BeyondTheBlue/SkyStoneArena"
                 half   _RunePulse;
                 half   _EnvReflectStrength;
             CBUFFER_END
+        ENDHLSL
+
+        Pass
+        {
+            Name "SkyStoneArenaForward"
+            Tags { "LightMode"="UniversalForward" }
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_instancing
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "BTB_Atmosphere.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float4 tangentOS  : TANGENT;
+                float2 uv         : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                float3 normalWS   : TEXCOORD1;
+                float4 tangentWS  : TEXCOORD2;
+                float2 uv         : TEXCOORD3;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
 
             Varyings vert(Attributes IN)
             {
                 Varyings OUT;
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 VertexPositionInputs pos = GetVertexPositionInputs(IN.positionOS.xyz);
                 VertexNormalInputs nrm = GetVertexNormalInputs(IN.normalOS, IN.tangentOS);
                 OUT.positionCS = pos.positionCS;
                 OUT.positionWS = pos.positionWS;
                 OUT.normalWS = nrm.normalWS;
-                OUT.tangentWS = float4(nrm.tangentWS, IN.tangentOS.w);
-                OUT.shadowCoord = GetShadowCoord(pos);
+                OUT.tangentWS = float4(nrm.tangentWS, IN.tangentOS.w * GetOddNegativeScale());
                 OUT.uv = TRANSFORM_TEX(IN.uv, _BaseMap);
                 return OUT;
             }
 
             half4 frag(Varyings IN) : SV_Target
             {
-                half3 N = normalize(IN.normalWS);
-                half3 V = normalize(GetWorldSpaceViewDir(IN.positionWS));
+                UNITY_SETUP_INSTANCE_ID(IN);
+
+                half3 geoN = SafeNormalize(IN.normalWS);
+                half3 V = SafeNormalize(GetWorldSpaceViewDir(IN.positionWS));
                 float r = length(IN.positionWS.xz);
 
-                // Sample our 2K Hand-Painted Celestial Sanctuary Medallion directly via planar deck UVs!
+                // Sample 2K Hand-Painted Celestial Sanctuary Medallion directly via planar deck UVs
                 half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv).rgb * _BaseTint.rgb;
                 half4 mask   = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, IN.uv);
                 half3 tN     = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, IN.uv), _BumpScale);
 
-                half3 T = normalize(IN.tangentWS.xyz);
-                half3 B = cross(N, T) * IN.tangentWS.w;
-                N = normalize(T * tN.x + B * tN.y + N * tN.z);
+                half3 T = SafeNormalize(IN.tangentWS.xyz);
+                half3 B = cross(geoN, T) * IN.tangentWS.w;
+                half3 N = SafeNormalize(T * tN.x + B * tN.y + geoN * tN.z);
 
                 half texAO      = lerp(0.55h, 1.0h, mask.r);
                 half roughness  = saturate(mask.g);
@@ -108,54 +119,55 @@ Shader "BeyondTheBlue/SkyStoneArena"
                 half runeMask   = saturate(mask.a);
                 half smoothness = 1.0h - roughness;
 
-                // Real URP SSAO + Cast Shadows (grounds every hero boot, statue & gate column!)
+                // Separated direct vs indirect URP SSAO (crisp hero & column grounding without sunlit mud!)
                 float2 screenUV = GetNormalizedScreenSpaceUV(IN.positionCS);
-                half ssao = 1.0h;
+                AmbientOcclusionFactor aoFactor;
+                aoFactor.indirectAmbientOcclusion = 1.0h;
+                aoFactor.directAmbientOcclusion = 1.0h;
                 #if defined(_SCREEN_SPACE_OCCLUSION)
-                    AmbientOcclusionFactor aoFactor = GetScreenSpaceAmbientOcclusion(screenUV);
-                    ssao = aoFactor.indirectAmbientOcclusion;
+                    aoFactor = GetScreenSpaceAmbientOcclusion(screenUV);
                 #endif
-                half ao = texAO * lerp(0.48h, 1.0h, ssao);
+                half indirectAO = texAO * aoFactor.indirectAmbientOcclusion;
+                half directAO   = lerp(0.76h, 1.0h, texAO) * aoFactor.directAmbientOcclusion;
 
-                Light mainLight = GetMainLight(IN.shadowCoord);
+                // Per-pixel 4-cascade shadow sampling with smooth distance fade
+                float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
+                Light mainLight = GetMainLight(shadowCoord, IN.positionWS, half4(1.0h, 1.0h, 1.0h, 1.0h));
                 half3 L = normalize(mainLight.direction);
                 half ndotl = saturate(dot(N, L));
                 half litShadow = smoothstep(0.06h, 0.52h, ndotl) * mainLight.shadowAttenuation;
 
-                // Crisp luminous Genshin / Honkai: Star Rail sapphire-periwinkle cast shadows!
+                // Crisp luminous Genshin / Honkai: Star Rail sapphire-periwinkle cast shadows
                 half3 shadowCol = lerp(_StoneShadowColor.rgb, _StoneShadowColor.rgb * 0.42h, saturate(_BTB_DomainDim));
-                half3 lightTerm = lerp(shadowCol, mainLight.color * 0.96h, litShadow);
-                half3 col = albedo * (1.0h - metallic * 0.58h) * (lightTerm + SampleSH(N) * 0.24h) * ao;
+                half3 directDiffuse = lerp(shadowCol * indirectAO, mainLight.color * 0.96h * directAO, litShadow);
+                half3 ambient = SampleSH(N) * 0.25h * indirectAO;
+                half3 col = albedo * (1.0h - metallic * 0.58h) * (directDiffuse + ambient);
 
-                // Anime Sky IBL Specular Reflections across Polished Lapis, Alabaster & Antique Gold (HDR-clamped!)
+                // Forward+ 5-arg Skybox/Probe IBL across Polished Lapis, Alabaster & Antique Gold (un-crushed!)
                 half3 R = reflect(-V, N);
-                half3 envSpec = GlossyEnvironmentReflection(R, roughness, ao);
-                envSpec = min(envSpec / (1.0h + envSpec * 0.65h), half3(1.45h, 1.45h, 1.55h));
+                half3 envSpec = GlossyEnvironmentReflection(R, IN.positionWS, roughness, indirectAO, screenUV);
+                envSpec = min(envSpec, half3(2.8h, 2.8h, 3.0h));
+                half envLum = dot(envSpec, half3(0.28h, 0.58h, 0.14h));
+                half3 metalEnv = lerp(envSpec, half3(envLum, envLum, envLum) * half3(1.16h, 1.04h, 0.84h), metallic * 0.74h);
                 half fresnel = pow(1.0h - saturate(dot(N, V)), 4.0h);
-                half3 F0 = lerp(half3(0.04h, 0.05h, 0.07h), _GoldTrimColor.rgb, metallic);
-                col += envSpec * lerp(F0, half3(0.95h, 0.98h, 1.0h), fresnel * smoothness) * _EnvReflectStrength * lerp(0.45h, 1.35h, metallic);
+                half3 F0 = lerp(half3(0.04h, 0.05h, 0.07h), _GoldTrimColor.rgb * 1.15h, metallic);
+                col += metalEnv * lerp(F0, lerp(half3(0.96h, 0.99h, 1.0h), _GoldTrimColor.rgb * 1.25h, metallic * 0.75h), fresnel * smoothness) * _EnvReflectStrength * lerp(0.48h, 1.22h, metallic);
 
-                // Direct Sun Specular Gleam on Inlaid Gold Compass Star & Rings
-                half3 H = normalize(L + V);
-                half spec = pow(saturate(dot(N, H)), lerp(28.0h, 92.0h, metallic)) * lerp(0.16h, 1.45h, metallic) * litShadow;
-                col += mainLight.color * lerp(half3(1.0h, 0.98h, 0.92h), _GoldTrimColor.rgb, metallic) * spec;
+                // Subtle cool-sky Fresnel sheen across polished alabaster marble deck
+                half3 skySheenCol = lerp(half3(0.42h, 0.72h, 1.00h), half3(0.12h, 0.22h, 0.50h), saturate(_BTB_DomainDim));
+                half marbleSheen = fresnel * smoothness * (1.0h - metallic) * indirectAO;
+                col += skySheenCol * marbleSheen * 0.26h;
 
-                // Forward+ Additional Lights (Crystal Braziers & Combat VFX!)
-                InputData inputData = (InputData)0;
-                inputData.positionWS = IN.positionWS;
-                inputData.normalWS = N;
-                inputData.viewDirectionWS = V;
-                inputData.normalizedScreenSpaceUV = screenUV;
-                #if defined(_ADDITIONAL_LIGHTS)
-                    uint pixelLightCount = GetAdditionalLightsCount();
-                    #if USE_CLUSTER_LIGHT_LOOP
-                    LIGHT_LOOP_BEGIN(pixelLightCount)
-                        Light addLight = GetAdditionalLight(lightIndex, IN.positionWS, half4(1,1,1,1));
-                        half addNdotL = smoothstep(0.02h, 0.35h, dot(N, addLight.direction));
-                        col += albedo * addLight.color * (addLight.distanceAttenuation * addLight.shadowAttenuation * addNdotL * 0.85h);
-                    LIGHT_LOOP_END
-                    #endif
-                #endif
+                // Crisp Direct Sun Specular + Stylized Warm-Gold Metallic Sheen on Inlaid Compass Star & Rings
+                half3 H = SafeNormalize(L + V);
+                half ndoth = saturate(dot(N, H));
+                half coreSpec = pow(ndoth, lerp(28.0h, 96.0h, smoothness)) * lerp(0.20h, 1.48h, metallic);
+                half goldBroadLobe = smoothstep(0.72h, 0.94h, ndoth) * 0.45h * metallic * (0.55h + 0.45h * smoothness);
+                half3 specTint = lerp(half3(1.0h, 0.98h, 0.92h), _GoldTrimColor.rgb, metallic);
+                col += mainLight.color * specTint * (coreSpec + goldBroadLobe) * litShadow * directAO;
+
+                // Forward+ & Classic Forward Additional Cel Lights (Crystal Braziers & Combat VFX)
+                col += BTB_ComputeAdditionalCelLights(IN.positionWS, N, V, screenUV, albedo * (1.0h - metallic * 0.45h), smoothness) * directAO;
 
                 // Pulsing Aqua-Cyan Meridian Energy Conduits
                 half pulse = (0.76h + 0.24h * sin(_Time.y * 2.4 - r * 0.55)) * _RunePulse * (1.0h + _BTB_DomainDim * 0.85h);
@@ -171,24 +183,56 @@ Shader "BeyondTheBlue/SkyStoneArena"
         {
             Name "ShadowCaster"
             Tags { "LightMode"="ShadowCaster" }
-            ZWrite On ZTest LEqual ColorMask 0 Cull Back
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull Back
+
             HLSLPROGRAM
             #pragma vertex ShadowVert
             #pragma fragment ShadowFrag
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #pragma multi_compile_instancing
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+
             float3 _LightDirection;
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
-            struct Varyings { float4 positionCS : SV_POSITION; };
+            float3 _LightPosition;
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
             Varyings ShadowVert(Attributes IN)
             {
                 Varyings OUT;
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
                 float3 normWS = TransformObjectToWorldNormal(IN.normalOS);
-                OUT.positionCS = TransformWorldToHClip(ApplyShadowBias(posWS, normWS, _LightDirection));
+                #if _CASTING_PUNCTUAL_LIGHT_SHADOW
+                    float3 lightDirWS = normalize(_LightPosition - posWS);
+                #else
+                    float3 lightDirWS = _LightDirection;
+                #endif
+                OUT.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(posWS, normWS, lightDirWS)));
                 return OUT;
             }
-            half4 ShadowFrag(Varyings IN) : SV_Target { return 0; }
+
+            half4 ShadowFrag(Varyings IN) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(IN);
+                return 0;
+            }
             ENDHLSL
         }
 
@@ -196,15 +240,41 @@ Shader "BeyondTheBlue/SkyStoneArena"
         {
             Name "DepthOnly"
             Tags { "LightMode"="DepthOnly" }
-            ZWrite On ColorMask R Cull Back
+            ZWrite On
+            ColorMask R
+            Cull Back
+
             HLSLPROGRAM
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            struct Attributes { float4 positionOS : POSITION; };
-            struct Varyings { float4 positionCS : SV_POSITION; };
-            Varyings DepthVert(Attributes IN) { Varyings OUT; OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz); return OUT; }
-            half DepthFrag(Varyings IN) : SV_Target { return IN.positionCS.z; }
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings DepthVert(Attributes IN)
+            {
+                Varyings OUT;
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
+                OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
+                return OUT;
+            }
+
+            half DepthFrag(Varyings IN) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(IN);
+                return IN.positionCS.z;
+            }
             ENDHLSL
         }
 
@@ -212,21 +282,77 @@ Shader "BeyondTheBlue/SkyStoneArena"
         {
             Name "DepthNormals"
             Tags { "LightMode"="DepthNormals" }
-            ZWrite On Cull Back
+            ZWrite On
+            Cull Back
+
             HLSLPROGRAM
             #pragma vertex DNVert
             #pragma fragment DNFrag
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; };
+            #pragma multi_compile_instancing
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float4 tangentOS  : TANGENT;
+                float2 uv         : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv         : TEXCOORD0;
+                float3 normalWS   : TEXCOORD1;
+                float4 tangentWS  : TEXCOORD2;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
             Varyings DNVert(Attributes IN)
             {
                 Varyings OUT;
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
+                VertexNormalInputs nrm = GetVertexNormalInputs(IN.normalOS, IN.tangentOS);
                 OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
-                OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
+                OUT.uv = TRANSFORM_TEX(IN.uv, _BaseMap);
+                OUT.normalWS = nrm.normalWS;
+                OUT.tangentWS = float4(nrm.tangentWS, IN.tangentOS.w * GetOddNegativeScale());
                 return OUT;
             }
-            half4 DNFrag(Varyings IN) : SV_Target { return half4(normalize(IN.normalWS), 0.0h); }
+
+            void DNFrag(
+                Varyings IN,
+                half facing : VFACE,
+                out half4 outNormalWS : SV_Target0
+            #ifdef _WRITE_RENDERING_LAYERS
+                , out uint outRenderingLayers : SV_Target1
+            #endif
+            )
+            {
+                UNITY_SETUP_INSTANCE_ID(IN);
+                half faceSign = facing >= 0.0h ? 1.0h : -1.0h;
+                half3 geoN = SafeNormalize(IN.normalWS);
+                half3 T = SafeNormalize(IN.tangentWS.xyz);
+                half3 B = cross(geoN, T) * IN.tangentWS.w;
+                half3 tN = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, IN.uv), _BumpScale);
+                float3 normalWS = SafeNormalize(T * tN.x + B * tN.y + geoN * tN.z) * faceSign;
+
+                #if defined(_GBUFFER_NORMALS_OCT)
+                    float2 octNormalWS = PackNormalOctQuadEncode(normalWS);
+                    float2 remappedOctNormalWS = saturate(octNormalWS * 0.5 + 0.5);
+                    half3 packedNormalWS = PackFloat2To888(remappedOctNormalWS);
+                    outNormalWS = half4(packedNormalWS, 0.0h);
+                #else
+                    outNormalWS = half4(NormalizeNormalPerPixel(normalWS), 0.0h);
+                #endif
+
+                #ifdef _WRITE_RENDERING_LAYERS
+                    outRenderingLayers = EncodeMeshRenderingLayer();
+                #endif
+            }
             ENDHLSL
         }
     }

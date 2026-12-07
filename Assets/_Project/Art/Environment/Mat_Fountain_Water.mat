@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Mat_Fountain_Water
-  m_Shader: {fileID: 4800000, guid: 97088d85fec657947b897e44da733c99, type: 3}
+  m_Shader: {fileID: 4800000, guid: a1d725d3b40a474488d3444a7836c3e3, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -39,20 +39,30 @@ Material:
     m_Floats:
     - _AerialStrength: 0.48
     - _BumpScale: 0
+    - _CausticScale: 1.35
     - _Cull: 0
+    - _DepthFade: 1.4
     - _EdgeWearStrength: 0
     - _EnvReflectStrength: 1.35
+    - _FlowSpeed: 0.42
+    - _FresnelPower: 3.2
     - _HeightFogStrength: 0.4
     - _MetallicScale: 0.12
     - _MossStrength: 0
+    - _RefractionStrength: 0.018
     - _RimStrength: 0.48
+    - _RippleScale: 2.8
     - _ShadowFloor: 0.55
     - _SmoothnessScale: 0.88
     - _UseArmPacking: 0
     m_Colors:
     - _BaseColor: {r: 0.76, g: 0.98, b: 1.08, a: 1}
+    - _CausticColor: {r: 0.78, g: 1, b: 1, a: 1}
+    - _DeepColor: {r: 0.06, g: 0.38, b: 0.8, a: 0.94}
     - _EdgeWearColor: {r: 1, g: 0.95, b: 0.85, a: 1}
+    - _FoamColor: {r: 1, g: 0.99, b: 0.96, a: 1}
     - _MossColor: {r: 0.21999997, g: 0.45999992, b: 0.27999997, a: 1}
     - _ShadowTint: {r: 0.24, g: 0.64, b: 0.92, a: 1}
+    - _ShallowColor: {r: 0.18, g: 0.84, b: 0.92, a: 0.84}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -43,8 +43,10 @@ Shader "BeyondTheBlue/ErosionSlashVFX"
             Cull Off
 
             HLSLPROGRAM
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
@@ -54,15 +56,17 @@ Shader "BeyondTheBlue/ErosionSlashVFX"
                 float4 positionOS : POSITION;
                 float2 uv         : TEXCOORD0;
                 half4  color      : COLOR;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
                 float2 uvMain     : TEXCOORD0;
-                float4 screenPos  : TEXCOORD1;
-                float  viewDepth  : TEXCOORD2;
+                float  viewDepth  : TEXCOORD1;
                 half4  color      : COLOR;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
             };
 
             TEXTURE2D(_MainTex);  SAMPLER(sampler_MainTex);
@@ -90,11 +94,14 @@ Shader "BeyondTheBlue/ErosionSlashVFX"
 
             Varyings vert(Attributes IN)
             {
-                Varyings OUT;
+                Varyings OUT = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
+
                 VertexPositionInputs pos = GetVertexPositionInputs(IN.positionOS.xyz);
                 OUT.positionCS = pos.positionCS;
                 OUT.uvMain = TRANSFORM_TEX(IN.uv, _MainTex);
-                OUT.screenPos = ComputeScreenPos(pos.positionCS);
                 OUT.viewDepth = -pos.positionVS.z;
                 OUT.color = IN.color;
                 return OUT;
@@ -102,6 +109,9 @@ Shader "BeyondTheBlue/ErosionSlashVFX"
 
             half4 frag(Varyings IN) : SV_Target
             {
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
+
                 float t = _Time.y;
                 float2 noiseUV = IN.uvMain * _NoiseTiling.xy + _ScrollSpeed.xy * t;
                 half4 noiseSample = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, noiseUV);
@@ -129,36 +139,41 @@ Shader "BeyondTheBlue/ErosionSlashVFX"
                 half erodeField = lerp(noiseSample.r, noiseSample.g, 0.42h) * 0.72h + noiseFine.b * 0.28h;
                 half energyVal = shape * (0.48h + 0.76h * erodeField);
 
-                // Ultra-crisp cel-eroded anime silhouette cutout!
+                // Ultra-crisp cel-eroded anime silhouette cutout with non-overlapping rim vs molten burn bands!
                 half sharp = max(0.015h, _ErosionSharpness);
-                half alpha = smoothstep(_ErosionAmount, _ErosionAmount + sharp, energyVal);
+                half edgeDelta = energyVal - _ErosionAmount;
+                half alpha = smoothstep(0.0h, sharp, edgeDelta);
 
-                // Molten glowing burn border right along the Voronoi dissolution frontier!
-                half burnBand = smoothstep(_ErosionAmount, _ErosionAmount + sharp, energyVal)
-                              * (1.0h - smoothstep(_ErosionAmount + sharp, _ErosionAmount + sharp + _BurnWidth, energyVal));
+                // Tight deep chromatic ink silhouette strictly on outer edge [0, sharp * 1.35] for crisp daylight contrast
+                half rimBand = smoothstep(0.0h, sharp * 0.55h, edgeDelta)
+                             * (1.0h - smoothstep(sharp * 0.85h, sharp * 1.35h, edgeDelta));
 
-                // Deep chromatic ink rim around the outer edge so VFX pops razor-sharp against bright sunlit sky!
-                half rimBand = smoothstep(_ErosionAmount, _ErosionAmount + sharp * 1.8h, energyVal)
-                             * (1.0h - smoothstep(_ErosionAmount + sharp * 1.4h, _ErosionAmount + sharp * 3.8h, energyVal));
+                // Blazing HDR molten burn frontier sitting cleanly inside the ink rim [sharp * 1.05, sharp * 1.05 + _BurnWidth]
+                half burnW = max(0.02h, _BurnWidth);
+                half burnStart = sharp * 1.05h;
+                half burnBand = smoothstep(burnStart * 0.78h, burnStart, edgeDelta)
+                              * (1.0h - smoothstep(burnStart + burnW * 0.40h, burnStart + burnW, edgeDelta));
 
-                // Multi-band anime energy ramp: Deep Chromatic Rim -> Vibrant HDR Outer -> White-Hot Spine Core!
+                // Multi-band anime energy ramp: Deep Chromatic Rim -> Molten HDR Burn -> Vibrant HDR Outer -> White-Hot Core!
                 half coreMask = saturate(maskSample.g * 1.18h + maskSample.b * 0.85h + leadingTipBoost * 0.75h);
                 coreMask = smoothstep(0.28h, 0.76h, coreMask * (0.65h + 0.55h * erodeField));
 
-                half3 col = lerp(_RimDarkColor.rgb, _OuterColor.rgb, smoothstep(0.08h, 0.46h, energyVal - _ErosionAmount));
-                col = lerp(col, _BurnEdgeColor.rgb, saturate(burnBand * 0.85h));
+                half3 col = lerp(_RimDarkColor.rgb, _OuterColor.rgb, smoothstep(sharp * 0.95h, sharp * 0.95h + 0.34h, edgeDelta));
+                col = lerp(col, _BurnEdgeColor.rgb, saturate(burnBand * 0.92h));
                 col = lerp(col, _CoreColor.rgb, coreMask);
-                // Re-inject subtle deep outline punch right on the outermost rim silhouette for daylight readability!
-                col = lerp(col, _RimDarkColor.rgb * 1.15h, rimBand * 0.45h * (1.0h - coreMask));
+                col = lerp(col, _RimDarkColor.rgb * 1.15h, saturate(rimBand * 0.78h) * (1.0h - coreMask));
 
-                // Soft scene-depth fade so ground/pillar intersections never hard-clip!
+                // Soft scene-depth fade guarded cleanly against unbound/invalid depth textures!
                 half depthFade = 1.0h;
                 if (_SoftDepth > 0.01h)
                 {
-                    float2 screenUV = IN.screenPos.xy / max(IN.screenPos.w, 1e-5);
+                    float2 screenUV = GetNormalizedScreenSpaceUV(IN.positionCS);
                     float rawDepth = SampleSceneDepth(screenUV);
                     float sceneEye = LinearEyeDepth(rawDepth, _ZBufferParams);
-                    depthFade = saturate((sceneEye - IN.viewDepth) / _SoftDepth);
+                    if (sceneEye > 0.05 && sceneEye < (_ProjectionParams.z * 0.999))
+                    {
+                        depthFade = saturate((sceneEye - IN.viewDepth) / _SoftDepth);
+                    }
                 }
 
                 half finalAlpha = saturate(alpha * _Alpha * depthFade);

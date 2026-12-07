@@ -54,35 +54,42 @@ Material:
     m_Ints: []
     m_Floats:
     - _AlphaClip: 0
-    - _AmbientLift: 0.14
-    - _BumpScale: 0.24
+    - _AmbientLift: 0.16
+    - _BumpScale: 0.22
     - _Cull: 2
     - _Cutoff: 0.45
-    - _DepthRimIntensity: 0.72
+    - _DepthRimIntensity: 0.56
     - _DepthRimThreshold: 0.12
-    - _DepthRimWidth: 1.8
-    - _EnvReflectStrength: 1.18
+    - _DepthRimWidth: 1.55
+    - _EnvReflectStrength: 1.05
     - _FaceMode: 0
+    - _HairMode: 0
     - _HairRingStrength: 0
+    - _HairShift: -0.12
+    - _HairSpecIntensity: 0.72
+    - _HairSpecPower: 42
     - _HitEffectBlend: 0
-    - _MatCapIntensity: 0.65
+    - _MatCapIntensity: 0.72
     - _MetallicOverride: 0.1
-    - _OutlineAlbedoTint: 0.72
-    - _OutlineWidth: 0.0018
-    - _RampRow: 0.14
+    - _OutlineAlbedoTint: 0.76
+    - _OutlineWidth: 0.0017
+    - _OutlineZOffset: 0.0018
+    - _RampRow: 0.3
     - _RimIntensity: 0.65
     - _RimPower: 3.2
     - _RimThreshold: 0.68
     - _ShadowFeather: 0.055
-    - _ShadowFloor: 0.22
+    - _ShadowFloor: 0.28
     - _ShadowSmooth: 0.075
     - _ShadowThreshold: 0.04
+    - _SkyFillIntensity: 0.24
     - _SmoothnessOverride: 0.42
-    - _SpecIntensity: 0.72
+    - _SpecIntensity: 0.65
     - _SpecPower: 42
     - _SpecThreshold: 0.88
     - _TemperAmount: 0
-    - _UseBakedSmoothNormals: 1
+    - _TerminatorBlush: 0.42
+    - _UseBakedSmoothNormals: 0
     - _UseILMMap: 0
     - _UseORMMap: 1
     - _UseRampTex: 1
@@ -94,8 +101,9 @@ Material:
     - _HitEffectColor: {r: 2.4, g: 2.2, b: 1.9, a: 1}
     - _OutlineColor: {r: 0.15999997, g: 0.089999996, b: 0.13999996, a: 1}
     - _RimColor: {r: 0.78, g: 0.9, b: 1, a: 1}
-    - _ShadowColor: {r: 0.46, g: 0.46, b: 0.68, a: 1}
+    - _ShadowColor: {r: 0.5, g: 0.52, b: 0.74, a: 1}
     - _SpecColor: {r: 1, g: 0.94, b: 0.82, a: 1}
     - _TemperColor: {r: 1.5, g: 0.75, b: 0.15, a: 1}
+    - _TerminatorBlushColor: {r: 1, g: 0.47999996, b: 0.33999997, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

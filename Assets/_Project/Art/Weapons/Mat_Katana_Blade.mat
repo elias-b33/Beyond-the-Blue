@@ -62,21 +62,28 @@ Material:
     - _DepthRimWidth: 1.7
     - _EnvReflectStrength: 1.35
     - _FaceMode: 0
+    - _HairMode: 0
+    - _HairShift: -0.12
+    - _HairSpecIntensity: 0.72
+    - _HairSpecPower: 42
     - _HitEffectBlend: 0
     - _MatCapIntensity: 0.55
     - _MetallicOverride: 0.72
     - _OutlineAlbedoTint: 0.72
     - _OutlineWidth: 0.0014
+    - _OutlineZOffset: 0.0018
     - _RampRow: 0.28
     - _RimIntensity: 0.62
     - _RimPower: 3.2
     - _ShadowFloor: 0.28
     - _ShadowSmooth: 0.075
     - _ShadowThreshold: 0.06
+    - _SkyFillIntensity: 0.24
     - _SmoothnessOverride: 0.88
     - _SpecIntensity: 0.62
     - _SpecPower: 42
     - _TemperAmount: 0
+    - _TerminatorBlush: 0.45
     - _UseBakedSmoothNormals: 0
     - _UseILMMap: 0
     - _UseORMMap: 0
@@ -91,5 +98,6 @@ Material:
     - _ShadowColor: {r: 0.43999997, g: 0.47999996, b: 0.68, a: 1}
     - _SpecColor: {r: 1, g: 0.96, b: 0.88, a: 1}
     - _TemperColor: {r: 2.2, g: 1.3, b: 0.35, a: 1}
+    - _TerminatorBlushColor: {r: 1, g: 0.47999996, b: 0.33999997, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -65,13 +65,32 @@ namespace BeyondTheBlue.Editor
                 mossStrength: 0.0f, edgeWear: 0.12f, rimStrength: 0.24f, aerial: 0.52f, heightFog: 0.45f,
                 useArmPacking: true, envReflect: 0.72f);
 
-            Material gardenLawnMat = LoadOrCreateMaterial($"{envDir}/Mat_Garden_Lawn.mat", archShader);
-            ConfigureArchMaterial(gardenLawnMat, null, gachaMarbleNorm, gachaMarbleArm,
-                baseColor: new Color(0.32f, 0.72f, 0.36f, 1f), bumpScale: 0.42f,
-                metallicScale: 0.0f, smoothnessScale: 0.14f,
-                shadowTint: new Color(0.18f, 0.44f, 0.56f, 1f), shadowFloor: 0.34f,
-                mossStrength: 0.48f, edgeWear: 0.12f, rimStrength: 0.28f, aerial: 0.58f, heightFog: 0.48f,
-                useArmPacking: true, envReflect: 0.22f);
+            // Dedicated Painterly Anime Grass Meadow Shader for Whispering Blossom Garden (zero marble brick seams!)
+            Shader grassGroundShader = Shader.Find("BeyondTheBlue/StylizedGrassGround") ?? archShader;
+            Material gardenLawnMat = LoadOrCreateMaterial($"{envDir}/Mat_Garden_Lawn.mat", grassGroundShader);
+            if (grassGroundShader != null && grassGroundShader.name == "BeyondTheBlue/StylizedGrassGround")
+            {
+                gardenLawnMat.SetTexture("_BaseMap", null);
+                gardenLawnMat.SetTexture("_BumpMap", null);
+                gardenLawnMat.SetColor("_SunlitColor",      new Color(0.68f, 0.89f, 0.54f, 1f));
+                gardenLawnMat.SetColor("_EmeraldColor",     new Color(0.40f, 0.74f, 0.52f, 1f));
+                gardenLawnMat.SetColor("_GrassShadowColor", new Color(0.32f, 0.56f, 0.72f, 1f));
+                gardenLawnMat.SetColor("_PetalColor",       new Color(1.00f, 0.74f, 0.86f, 1f));
+                gardenLawnMat.SetFloat("_PetalDensity", 0.46f);
+                gardenLawnMat.SetFloat("_WindSpeed", 1.25f);
+                gardenLawnMat.SetFloat("_WindSheenStrength", 0.34f);
+                gardenLawnMat.SetFloat("_RimStrength", 0.34f);
+                EditorUtility.SetDirty(gardenLawnMat);
+            }
+            else
+            {
+                ConfigureArchMaterial(gardenLawnMat, null, gachaMarbleNorm, gachaMarbleArm,
+                    baseColor: new Color(0.32f, 0.72f, 0.36f, 1f), bumpScale: 0.42f,
+                    metallicScale: 0.0f, smoothnessScale: 0.14f,
+                    shadowTint: new Color(0.18f, 0.44f, 0.56f, 1f), shadowFloor: 0.34f,
+                    mossStrength: 0.48f, edgeWear: 0.12f, rimStrength: 0.28f, aerial: 0.58f, heightFog: 0.48f,
+                    useArmPacking: true, envReflect: 0.22f);
+            }
 
             Material blossomLeafMat = LoadOrCreateMaterial($"{envDir}/Mat_BlossomFoliage.mat", foliageShader);
             if (leafTex != null && blossomLeafMat.HasProperty("_BaseMap")) blossomLeafMat.SetTexture("_BaseMap", leafTex);
@@ -85,13 +104,33 @@ namespace BeyondTheBlue.Editor
             if (blossomLeafMat.HasProperty("_ColorReplace")) blossomLeafMat.SetFloat("_ColorReplace", 0.92f);
             EditorUtility.SetDirty(blossomLeafMat);
 
-            Material fountainWaterMat = LoadOrCreateMaterial($"{envDir}/Mat_Fountain_Water.mat", archShader);
-            ConfigureArchMaterial(fountainWaterMat, waterDiff, null, null,
-                baseColor: new Color(0.76f, 0.98f, 1.08f, 1f), bumpScale: 0.0f,
-                metallicScale: 0.12f, smoothnessScale: 0.88f,
-                shadowTint: new Color(0.24f, 0.64f, 0.92f, 1f), shadowFloor: 0.55f,
-                mossStrength: 0.0f, edgeWear: 0.0f, rimStrength: 0.48f, aerial: 0.48f, heightFog: 0.40f,
-                useArmPacking: false, envReflect: 1.35f, cullMode: 0f);
+            // Dedicated Animated Translucent Anime Water Shader for the Astrolabe Fountain!
+            Shader waterShader = Shader.Find("BeyondTheBlue/StylizedWater") ?? archShader;
+            Material fountainWaterMat = LoadOrCreateMaterial($"{envDir}/Mat_Fountain_Water.mat", waterShader);
+            if (waterShader != null && waterShader.name == "BeyondTheBlue/StylizedWater")
+            {
+                if (waterDiff != null) fountainWaterMat.SetTexture("_BaseMap", waterDiff);
+                fountainWaterMat.SetColor("_ShallowColor", new Color(0.18f, 0.84f, 0.92f, 0.84f));
+                fountainWaterMat.SetColor("_DeepColor",    new Color(0.06f, 0.38f, 0.80f, 0.94f));
+                fountainWaterMat.SetColor("_CausticColor", new Color(0.78f, 1.00f, 1.00f, 1.00f));
+                fountainWaterMat.SetColor("_FoamColor",    new Color(1.00f, 0.99f, 0.96f, 1.00f));
+                fountainWaterMat.SetFloat("_FlowSpeed", 0.42f);
+                fountainWaterMat.SetFloat("_CausticScale", 1.35f);
+                fountainWaterMat.SetFloat("_RippleScale", 2.8f);
+                fountainWaterMat.SetFloat("_FresnelPower", 3.2f);
+                fountainWaterMat.SetFloat("_DepthFade", 1.4f);
+                fountainWaterMat.SetFloat("_RefractionStrength", 0.018f);
+                EditorUtility.SetDirty(fountainWaterMat);
+            }
+            else
+            {
+                ConfigureArchMaterial(fountainWaterMat, waterDiff, null, null,
+                    baseColor: new Color(0.76f, 0.98f, 1.08f, 1f), bumpScale: 0.0f,
+                    metallicScale: 0.12f, smoothnessScale: 0.88f,
+                    shadowTint: new Color(0.24f, 0.64f, 0.92f, 1f), shadowFloor: 0.55f,
+                    mossStrength: 0.0f, edgeWear: 0.0f, rimStrength: 0.48f, aerial: 0.48f, heightFog: 0.40f,
+                    useArmPacking: false, envReflect: 1.35f, cullMode: 0f);
+            }
 
             Material chestMat = LoadOrCreateMaterial($"{envDir}/Mat_Chest_GoldBlue.mat", archShader);
             ConfigureArchMaterial(chestMat, chestDiff, chestNorm, chestArm,

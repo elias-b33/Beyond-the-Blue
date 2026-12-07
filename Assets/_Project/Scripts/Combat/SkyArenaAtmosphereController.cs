@@ -20,6 +20,7 @@ namespace BeyondTheBlue.Combat
         private static readonly int PropEmissionColor = Shader.PropertyToID("_EmissionColor");
 
         [SerializeField] private Light mainSunLight;
+        [SerializeField] private Light skyFillLight;
         [SerializeField] private Material skyboxMaterial;
         [SerializeField] private Material cloudSeaMaterial;
         [SerializeField] private List<Material> extraDimMaterials = new List<Material>();
@@ -28,11 +29,13 @@ namespace BeyondTheBlue.Combat
         [SerializeField] private Volume globalPostVolume;
 
         private readonly List<Vector3> _basePositions = new List<Vector3>();
-        private float _baseSunIntensity = 1.38f;
-        private Color _baseSunColor = new Color(1.0f, 0.96f, 0.87f);
-        private Color _baseAmbientSky = new Color(0.42f, 0.68f, 0.98f);
-        private Color _baseAmbientEquator = new Color(0.66f, 0.78f, 0.94f);
-        private Color _baseAmbientGround = new Color(0.30f, 0.40f, 0.60f);
+        private float _baseSunIntensity = 1.48f;
+        private float _baseFillIntensity = 0.28f;
+        private float _baseReflectionIntensity = 0.90f;
+        private Color _baseSunColor = new Color(1.0f, 0.94f, 0.82f);
+        private Color _baseAmbientSky = new Color(0.44f, 0.68f, 0.96f);
+        private Color _baseAmbientEquator = new Color(0.64f, 0.76f, 0.90f);
+        private Color _baseAmbientGround = new Color(0.28f, 0.38f, 0.56f);
         private float _currentDim;
         private Material _keystoneCoreMatInstance;
         private Color _defaultKeystoneColor = new Color(0.32f, 1.95f, 2.75f, 1f);
@@ -41,7 +44,7 @@ namespace BeyondTheBlue.Combat
         private ChromaticAberration _chromatic;
         private LensDistortion _lensDistortion;
         private ColorAdjustments _colorAdj;
-        private float _basePostExposure = -0.02f;
+        private float _basePostExposure = 0.05f;
         private float _pulseElapsed;
         private float _pulseDuration;
         private float _pulsePeakChromatic;
@@ -56,7 +59,8 @@ namespace BeyondTheBlue.Combat
             Renderer keystoneRenderer,
             List<Transform> floaters,
             List<Material> additionalDimMaterials = null,
-            Volume postVolume = null)
+            Volume postVolume = null,
+            Light fillLight = null)
         {
             if (gateKeystoneRenderer != keystoneRenderer && _keystoneCoreMatInstance != null)
             {
@@ -65,6 +69,7 @@ namespace BeyondTheBlue.Combat
                 _keystoneCoreMatInstance = null;
             }
             mainSunLight = sun;
+            skyFillLight = fillLight;
             skyboxMaterial = skyMat;
             cloudSeaMaterial = cloudMat;
             extraDimMaterials = additionalDimMaterials ?? new List<Material>();
@@ -103,9 +108,14 @@ namespace BeyondTheBlue.Combat
         {
             if (mainSunLight != null)
             {
-                _baseSunIntensity = mainSunLight.intensity > 0.05f ? mainSunLight.intensity : 1.38f;
+                _baseSunIntensity = mainSunLight.intensity > 0.05f ? mainSunLight.intensity : 1.48f;
                 _baseSunColor = mainSunLight.color;
             }
+            if (skyFillLight != null)
+            {
+                _baseFillIntensity = skyFillLight.intensity > 0.02f ? skyFillLight.intensity : 0.28f;
+            }
+            _baseReflectionIntensity = RenderSettings.reflectionIntensity > 0.05f ? RenderSettings.reflectionIntensity : 0.90f;
             _baseAmbientSky = RenderSettings.ambientSkyColor;
             _baseAmbientEquator = RenderSettings.ambientEquatorColor;
             _baseAmbientGround = RenderSettings.ambientGroundColor;
@@ -133,14 +143,17 @@ namespace BeyondTheBlue.Combat
                 globalPostVolume = FindAnyObjectByType<Volume>();
             if (globalPostVolume == null || globalPostVolume.sharedProfile == null) return;
 
-            VolumeProfile prof = globalPostVolume.sharedProfile;
-            if (!prof.TryGet(out _chromatic))
+            // Use the runtime profile instance in PlayMode so we NEVER mutate or corrupt the shared asset on disk!
+            VolumeProfile prof = Application.isPlaying ? globalPostVolume.profile : globalPostVolume.sharedProfile;
+            if (prof == null) return;
+
+            if (!prof.TryGet(out _chromatic) && Application.isPlaying)
             {
                 _chromatic = prof.Add<ChromaticAberration>(true);
                 _chromatic.intensity.overrideState = true;
                 _chromatic.intensity.value = 0f;
             }
-            if (!prof.TryGet(out _lensDistortion))
+            if (!prof.TryGet(out _lensDistortion) && Application.isPlaying)
             {
                 _lensDistortion = prof.Add<LensDistortion>(true);
                 _lensDistortion.intensity.overrideState = true;
@@ -148,7 +161,7 @@ namespace BeyondTheBlue.Combat
             }
             if (prof.TryGet(out _colorAdj))
             {
-                _basePostExposure = _colorAdj.postExposure.overrideState ? _colorAdj.postExposure.value : -0.02f;
+                _basePostExposure = _colorAdj.postExposure.overrideState ? _colorAdj.postExposure.value : 0.05f;
             }
         }
 
@@ -264,7 +277,12 @@ namespace BeyondTheBlue.Combat
                 mainSunLight.intensity = Mathf.Lerp(_baseSunIntensity, _baseSunIntensity * 0.28f, _currentDim);
                 mainSunLight.color = Color.Lerp(_baseSunColor, new Color(0.54f, 0.62f, 1.0f), _currentDim);
             }
+            if (skyFillLight != null)
+            {
+                skyFillLight.intensity = Mathf.Lerp(_baseFillIntensity, _baseFillIntensity * 0.35f, _currentDim);
+            }
 
+            RenderSettings.reflectionIntensity = Mathf.Lerp(_baseReflectionIntensity, 0.22f, _currentDim);
             RenderSettings.ambientSkyColor = Color.Lerp(_baseAmbientSky, new Color(0.14f, 0.18f, 0.44f), _currentDim);
             RenderSettings.ambientEquatorColor = Color.Lerp(_baseAmbientEquator, new Color(0.20f, 0.17f, 0.36f), _currentDim);
             RenderSettings.ambientGroundColor = Color.Lerp(_baseAmbientGround, new Color(0.08f, 0.09f, 0.20f), _currentDim);

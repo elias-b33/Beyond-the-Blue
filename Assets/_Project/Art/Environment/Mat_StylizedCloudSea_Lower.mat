@@ -16,7 +16,7 @@ Material:
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
+  m_CustomRenderQueue: 2860
   stringTagMap: {}
   disabledShaderPasses: []
   m_LockedProperties: 
@@ -29,15 +29,15 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _CloudScale: 0.009
+    - _CloudScale: 0.0055
     - _DomainDim: 0
-    - _FadeRadius: 310
-    - _Opacity: 0.96
+    - _FadeRadius: 340
+    - _Opacity: 0.98
     - _SoftIntersectDepth: 5.5
     m_Colors:
-    - _CloudLitColor: {r: 0.88, g: 0.94, b: 1, a: 1}
-    - _CloudMidColor: {r: 0.58, g: 0.79, b: 0.98, a: 1}
-    - _CloudShadowColor: {r: 0.34, g: 0.56, b: 0.86, a: 1}
-    - _ScrollSpeed: {r: -0.007, g: 0.004, b: 0, a: 0}
+    - _CloudLitColor: {r: 0.92, g: 0.95, b: 1, a: 1}
+    - _CloudMidColor: {r: 0.48, g: 0.7, b: 0.94, a: 1}
+    - _CloudShadowColor: {r: 0.22, g: 0.42, b: 0.78, a: 1}
+    - _ScrollSpeed: {r: -0.005, g: 0.003, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

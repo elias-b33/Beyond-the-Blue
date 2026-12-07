@@ -32,6 +32,8 @@ namespace BeyondTheBlue.VFX
         private static readonly int PropSweepTail = Shader.PropertyToID("_SweepTail");
         private static readonly int PropUseSweep = Shader.PropertyToID("_UseSweep");
         private static readonly int PropSoftDepth = Shader.PropertyToID("_SoftDepth");
+        private static readonly int PropSrcBlend = Shader.PropertyToID("_SrcBlend");
+        private static readonly int PropDstBlend = Shader.PropertyToID("_DstBlend");
 
         // Ground Crack Decal properties
         private static readonly int PropScorchColor = Shader.PropertyToID("_ScorchColor");
@@ -579,7 +581,7 @@ namespace BeyondTheBlue.VFX
             float baseScale = meshGroundCrackDisc != null ? radiusScale : radiusScale * 6.4f;
 
             var go = new GameObject("VFX_GroundCracks_Molten", typeof(MeshFilter), typeof(MeshRenderer));
-            go.transform.position = new Vector3(groundPos.x, 0.028f, groundPos.z);
+            go.transform.position = new Vector3(groundPos.x, groundPos.y + 0.028f, groundPos.z);
             go.transform.rotation = rot;
             go.transform.localScale = Vector3.one * baseScale;
 
@@ -1222,6 +1224,8 @@ namespace BeyondTheBlue.VFX
             if (mat.HasProperty(PropCoreColor)) mat.SetColor(PropCoreColor, coreColor);
             if (mat.HasProperty(PropAlpha)) mat.SetFloat(PropAlpha, 1f);
             if (mat.HasProperty(PropUseSweep)) mat.SetFloat(PropUseSweep, 0f);
+            if (mat.HasProperty(PropSrcBlend)) mat.SetFloat(PropSrcBlend, (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mat.HasProperty(PropDstBlend)) mat.SetFloat(PropDstBlend, (float)UnityEngine.Rendering.BlendMode.One);
             psr.sharedMaterial = mat;
 
             ps.Play();
