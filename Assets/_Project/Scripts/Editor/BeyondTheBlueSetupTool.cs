@@ -9,6 +9,7 @@ using BeyondTheBlue.Data;
 using BeyondTheBlue.Gacha;
 using BeyondTheBlue.UI;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
@@ -102,7 +103,8 @@ namespace BeyondTheBlue.Editor
             SkillDefinitionSO skillSoraiaStyle = CreateSkill("Skill_Style_TideSplitter", "Meridian Cleaver",
                 SkillTargetType.SingleEnemy, ElementType.Iron, isBasic: false, isBurst: false, isFruit: false, isNonContact: false,
                 spCost: 1, energyGain: 35, poise: 28,
-                new SkillEffectSO[] { CreateDamageEffect("Eff_TideSplitter_Dmg", 1.80f, 2) });
+                new SkillEffectSO[] { CreateDamageEffect("Eff_TideSplitter_Dmg", 1.80f, 2) },
+                CastArchetype.WeaponSweep);
 
             SkillDefinitionSO skillSoraiaOath = CreateSkill("Skill_Oath_NullBrinePin", "Null-Brine Seal",
                 SkillTargetType.SingleEnemy, ElementType.Iron, isBasic: false, isBurst: false, isFruit: false, isNonContact: false,
@@ -111,12 +113,14 @@ namespace BeyondTheBlue.Editor
                 {
                     CreateDamageEffect("Eff_NullBrine_Dmg", 1.35f, 1),
                     CreateStatusEffect("Eff_NullBrine_Silence", StatusType.SilencedFruit, 2)
-                });
+                },
+                CastArchetype.ChannelCast);
 
             SkillDefinitionSO skillSoraiaBurst = CreateSkill("Skill_Burst_ShatterTheGate", "Decree: Gatebreaker",
                 SkillTargetType.SingleEnemy, ElementType.Iron, isBasic: false, isBurst: true, isFruit: false, isNonContact: false,
                 spCost: 0, energyGain: 0, poise: 40,
-                new SkillEffectSO[] { CreateDamageEffect("Eff_Gatebreaker_Dmg", 3.10f, 1) });
+                new SkillEffectSO[] { CreateDamageEffect("Eff_Gatebreaker_Dmg", 3.10f, 1) },
+                CastArchetype.UltimatePose);
 
             // Unbitten Support Caelum Orin
             SkillDefinitionSO skillCaelumStyle = CreateSkill("Skill_Style_AbyssalMending", "Pressure-Dome Mend",
@@ -521,15 +525,28 @@ namespace BeyondTheBlue.Editor
             if (baseTex != null) toonMat.SetTexture("_BaseMap", baseTex);
             if (normTex != null) toonMat.SetTexture("_BumpMap", normTex);
             if (ormTex != null) toonMat.SetTexture("_ORMMap", ormTex);
+            toonMat.SetFloat("_BumpScale", 0.08f);
+            toonMat.SetFloat("_AmbientLift", 0.34f);
+            toonMat.SetColor("_ShadowColor", new Color(0.84f, 0.72f, 0.78f, 1f));
             EditorUtility.SetDirty(toonMat);
+
+            // Build AC_CombatMaster + AOC_SoraiaKael from zero-credit Kael_StarterAnims.fbx
+            AnimatorOverrideController kaelOverride = BuildCombatMasterAndKaelAnimator(fbxPath);
 
             GameObject fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
             if (fbxAsset == null) return null;
 
-            if (!Directory.Exists(prefabDir)) Directory.CreateDirectory(prefabDir);
+            EnsureFolderPath(prefabDir);
 
             GameObject tempRoot = (GameObject)PrefabUtility.InstantiatePrefab(fbxAsset);
             tempRoot.name = "Prefab_SoraiaKael";
+
+            Animator rootAnim = tempRoot.GetComponentInChildren<Animator>();
+            if (rootAnim != null && kaelOverride != null)
+            {
+                rootAnim.runtimeAnimatorController = kaelOverride;
+                rootAnim.applyRootMotion = false;
+            }
 
             SkinnedMeshRenderer smr = tempRoot.GetComponentInChildren<SkinnedMeshRenderer>();
             if (smr != null)
@@ -568,8 +585,161 @@ namespace BeyondTheBlue.Editor
 
             GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(tempRoot, prefabPath);
             UnityEngine.Object.DestroyImmediate(tempRoot);
-            Debug.Log("[BeyondTheBlue] Built Humanoid Prefab_SoraiaKael with BTB_AnimeToon shader!");
+            Debug.Log("[BeyondTheBlue] Built Humanoid Prefab_SoraiaKael with BTB_AnimeToon shader & AC_CombatMaster!");
             return savedPrefab;
+        }
+
+        private static AnimatorOverrideController BuildCombatMasterAndKaelAnimator(string kaelFbxPath)
+        {
+            const string animFbxPath = "Assets/_Project/Art/Characters/Kael/Kael_StarterAnims.fbx";
+            const string animDir = "Assets/_Project/Art/Animations";
+            const string masterPath = animDir + "/AC_CombatMaster.controller";
+            const string overridePath = animDir + "/AOC_SoraiaKael.overrideController";
+
+            if (!File.Exists(animFbxPath)) return null;
+            EnsureFolderPath(animDir);
+
+            var animImp = AssetImporter.GetAtPath(animFbxPath) as ModelImporter;
+            if (animImp != null)
+            {
+                bool changed = false;
+                if (animImp.animationType != ModelImporterAnimationType.Human)
+                {
+                    animImp.animationType = ModelImporterAnimationType.Human;
+                    changed = true;
+                }
+                if (animImp.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel || animImp.sourceAvatar != null)
+                {
+                    animImp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                    animImp.sourceAvatar = null;
+                    changed = true;
+                }
+
+                // Ensure BTB_Idle & BTB_DashForward loop cleanly!
+                var clips = animImp.defaultClipAnimations;
+                if (clips != null && clips.Length > 0)
+                {
+                    foreach (ModelImporterClipAnimation c in clips)
+                    {
+                        if (c.name.Contains("BTB_Idle") || c.name.Contains("BTB_DashForward"))
+                        {
+                            c.loopTime = true;
+                            changed = true;
+                        }
+                    }
+                    animImp.clipAnimations = clips;
+                }
+
+                if (changed) animImp.SaveAndReimport();
+            }
+
+            var loadedClips = AssetDatabase.LoadAllAssetsAtPath(animFbxPath)
+                .OfType<AnimationClip>()
+                .Where(c => !c.name.StartsWith("__preview__"))
+                .ToList();
+
+            AnimationClip FindClip(string token) =>
+                loadedClips.FirstOrDefault(c => c.name.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0);
+
+            AnimationClip idleClip = FindClip("BTB_Idle");
+            AnimationClip dashClip = FindClip("BTB_DashForward");
+            AnimationClip meleeClip = FindClip("BTB_Cast_MeleeStrike");
+            AnimationClip sweepClip = FindClip("BTB_Cast_WeaponSweep");
+            AnimationClip channelClip = FindClip("BTB_Cast_ChannelCast");
+            AnimationClip ultClip = FindClip("BTB_Cast_UltimatePose");
+            AnimationClip hitClip = FindClip("BTB_HitReact");
+            AnimationClip downedClip = FindClip("BTB_Downed");
+
+            if (idleClip == null)
+            {
+                Debug.LogWarning("[BeyondTheBlue] BTB_Idle clip not found in Kael_StarterAnims.fbx.");
+                return null;
+            }
+
+            // Build fresh clean AC_CombatMaster.controller (O(N+M) shared contract!)
+            if (AssetDatabase.LoadAssetAtPath<AnimatorController>(masterPath) != null)
+                AssetDatabase.DeleteAsset(masterPath);
+
+            AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(masterPath);
+            controller.AddParameter("IsDashing", AnimatorControllerParameterType.Bool);
+            controller.AddParameter("IsDead", AnimatorControllerParameterType.Bool);
+            controller.AddParameter("Cast_MeleeStrike", AnimatorControllerParameterType.Trigger);
+            controller.AddParameter("Cast_WeaponSweep", AnimatorControllerParameterType.Trigger);
+            controller.AddParameter("Cast_ChannelCast", AnimatorControllerParameterType.Trigger);
+            controller.AddParameter("Cast_UltimatePose", AnimatorControllerParameterType.Trigger);
+            controller.AddParameter("HitReact", AnimatorControllerParameterType.Trigger);
+
+            AnimatorStateMachine sm = controller.layers[0].stateMachine;
+            AnimatorState stIdle = sm.AddState("Idle");
+            stIdle.motion = idleClip;
+            sm.defaultState = stIdle;
+
+            AnimatorState stDash = sm.AddState("DashForward");
+            stDash.motion = dashClip != null ? dashClip : idleClip;
+
+            var toDash = stIdle.AddTransition(stDash);
+            toDash.hasExitTime = false;
+            toDash.duration = 0.08f;
+            toDash.AddCondition(AnimatorConditionMode.If, 0f, "IsDashing");
+
+            var fromDash = stDash.AddTransition(stIdle);
+            fromDash.hasExitTime = false;
+            fromDash.duration = 0.10f;
+            fromDash.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsDashing");
+
+            void AddOneShotTriggerState(string stateName, string triggerParam, AnimationClip clip)
+            {
+                AnimatorState st = sm.AddState(stateName);
+                st.motion = clip != null ? clip : idleClip;
+
+                var anyT = sm.AddAnyStateTransition(st);
+                anyT.hasExitTime = false;
+                anyT.duration = 0.06f;
+                anyT.canTransitionToSelf = false;
+                anyT.AddCondition(AnimatorConditionMode.If, 0f, triggerParam);
+
+                var back = st.AddTransition(stIdle);
+                back.hasExitTime = true;
+                back.exitTime = 0.90f;
+                back.duration = 0.12f;
+            }
+
+            AddOneShotTriggerState("Cast_MeleeStrike", "Cast_MeleeStrike", meleeClip);
+            AddOneShotTriggerState("Cast_WeaponSweep", "Cast_WeaponSweep", sweepClip);
+            AddOneShotTriggerState("Cast_ChannelCast", "Cast_ChannelCast", channelClip);
+            AddOneShotTriggerState("Cast_UltimatePose", "Cast_UltimatePose", ultClip);
+            AddOneShotTriggerState("HitReact", "HitReact", hitClip);
+
+            AnimatorState stDowned = sm.AddState("Downed");
+            stDowned.motion = downedClip != null ? downedClip : idleClip;
+            var toDead = sm.AddAnyStateTransition(stDowned);
+            toDead.hasExitTime = false;
+            toDead.duration = 0.12f;
+            toDead.canTransitionToSelf = false;
+            toDead.AddCondition(AnimatorConditionMode.If, 0f, "IsDead");
+
+            var fromDead = stDowned.AddTransition(stIdle);
+            fromDead.hasExitTime = false;
+            fromDead.duration = 0.15f;
+            fromDead.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsDead");
+
+            EditorUtility.SetDirty(controller);
+
+            // Create character-specific AnimatorOverrideController (ready for 1-drag Mixamo replacements!)
+            AnimatorOverrideController aoc = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>(overridePath);
+            if (aoc == null)
+            {
+                aoc = new AnimatorOverrideController(controller);
+                AssetDatabase.CreateAsset(aoc, overridePath);
+            }
+            else
+            {
+                aoc.runtimeAnimatorController = controller;
+            }
+            EditorUtility.SetDirty(aoc);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[BeyondTheBlue] Wired AC_CombatMaster + AOC_SoraiaKael with {loadedClips.Count} zero-credit Humanoid clips!");
+            return aoc;
         }
 
         private static void EnsureFolders()
@@ -656,7 +826,8 @@ namespace BeyondTheBlue.Editor
         private static SkillDefinitionSO CreateSkill(
             string assetName, string displayName, SkillTargetType target, ElementType elem,
             bool isBasic, bool isBurst, bool isFruit, bool isNonContact,
-            int spCost, int energyGain, int poise, SkillEffectSO[] effects)
+            int spCost, int energyGain, int poise, SkillEffectSO[] effects,
+            CastArchetype archetype = CastArchetype.MeleeStrike)
         {
             var s = LoadOrCreateAsset<SkillDefinitionSO>($"{DataRoot}/Skills/{assetName}.asset");
             s.SkillId = assetName.ToLowerInvariant();
@@ -670,6 +841,7 @@ namespace BeyondTheBlue.Editor
             s.SpCost = spCost;
             s.EnergyGain = energyGain;
             s.BasePoiseDamage = poise;
+            s.CastArchetype = archetype;
             s.Effects = new List<SkillEffectSO>(effects);
             EditorUtility.SetDirty(s);
             return s;

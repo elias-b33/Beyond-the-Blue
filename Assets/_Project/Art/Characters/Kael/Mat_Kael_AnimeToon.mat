@@ -37,8 +37,8 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _AmbientLift: 0.22
-    - _BumpScale: 0.65
+    - _AmbientLift: 0.34
+    - _BumpScale: 0.08
     - _OutlineWidth: 0.0032
     - _RimIntensity: 0.65
     - _RimThreshold: 0.68
@@ -53,7 +53,7 @@ Material:
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _OutlineColor: {r: 0.15999997, g: 0.089999996, b: 0.13999996, a: 1}
     - _RimColor: {r: 0.78, g: 0.9, b: 1, a: 1}
-    - _ShadowColor: {r: 0.74, g: 0.62, b: 0.72, a: 1}
+    - _ShadowColor: {r: 0.84, g: 0.72, b: 0.78, a: 1}
     - _SpecColor: {r: 1, g: 0.94, b: 0.82, a: 1}
     - _TemperColor: {r: 1.5, g: 0.75, b: 0.15, a: 1}
   m_BuildTextureStacks: []

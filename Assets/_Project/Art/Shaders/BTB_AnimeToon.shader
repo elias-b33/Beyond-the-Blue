@@ -5,14 +5,14 @@ Shader "BeyondTheBlue/AnimeToon"
         [MainTexture] _BaseMap ("Base Map", 2D) = "white" {}
         [MainColor] _BaseColor ("Base Color", Color) = (1, 1, 1, 1)
         _BumpMap ("Normal Map", 2D) = "bump" {}
-        _BumpScale ("Normal Scale", Range(0, 2)) = 0.65
+        _BumpScale ("Normal Scale", Range(0, 2)) = 0.08
         _ORMMap ("ORM Map (R:AO G:Rough B:Metal)", 2D) = "white" {}
 
         [Header(Cel Shading)]
-        _ShadowColor ("Warm Shadow Tint", Color) = (0.74, 0.62, 0.72, 1)
-        _ShadowThreshold ("Shadow Threshold", Range(-0.5, 0.5)) = 0.04
-        _ShadowFeather ("Shadow Softness", Range(0.005, 0.25)) = 0.055
-        _AmbientLift ("Anime Ambient Lift", Range(0, 0.6)) = 0.22
+        _ShadowColor ("Warm Shadow Tint", Color) = (0.84, 0.72, 0.78, 1)
+        _ShadowThreshold ("Shadow Threshold", Range(-0.5, 0.5)) = 0.02
+        _ShadowFeather ("Shadow Softness", Range(0.005, 0.25)) = 0.045
+        _AmbientLift ("Anime Ambient Lift", Range(0, 0.6)) = 0.34
 
         [Header(Anime Rim and Specular)]
         _RimColor ("Rim Color", Color) = (0.78, 0.90, 1.0, 1)
@@ -125,7 +125,7 @@ Shader "BeyondTheBlue/AnimeToon"
                 half4 baseSample = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv);
                 half3 albedo = baseSample.rgb * _BaseColor.rgb;
                 half3 orm = SAMPLE_TEXTURE2D(_ORMMap, sampler_ORMMap, IN.uv).rgb;
-                half ao = lerp(1.0h, orm.r, 0.55h);
+                half ao = lerp(1.0h, orm.r, 0.18h);
                 half roughness = orm.g;
                 half metallic = orm.b;
 

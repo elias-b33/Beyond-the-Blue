@@ -24,7 +24,7 @@ MonoBehaviour:
   SpCost: 1
   EnergyGain: 35
   BasePoiseDamage: 28
-  CastArchetype: 0
+  CastArchetype: 1
   CastVfxSocket: 0
   VfxAccentColor: {r: 1, g: 1, b: 1, a: 1}
   CastDurationSeconds: 0.65

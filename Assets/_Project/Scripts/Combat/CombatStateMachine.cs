@@ -491,6 +491,7 @@ namespace BeyondTheBlue.Combat
             if (isInterruptBurst && battleCamera != null)
             {
                 Log($"*** ULTIMATE CUT-IN: {caster.DisplayName} unleashes {skill.SkillName}! ***");
+                if (caster.Visuals != null) caster.Visuals.TriggerCastAnimation(CastArchetype.UltimatePose);
                 await battleCamera.PlayUltimateCutInAsync(caster, focusTarget, ct);
             }
 
@@ -501,6 +502,12 @@ namespace BeyondTheBlue.Combat
                     skill.CastDurationSeconds,
                     skill.IsNonContact,
                     ct);
+            }
+
+            if (!isInterruptBurst && caster.Visuals != null)
+            {
+                caster.Visuals.TriggerCastAnimation(skill.CastArchetype);
+                await Awaitable.WaitForSecondsAsync(0.22f, ct);
             }
 
             var ctx = new SkillExecutionContext

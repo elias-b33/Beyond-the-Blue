@@ -33,6 +33,7 @@ namespace BeyondTheBlue.Combat
         private Vector3 _originalScale = Vector3.one;
         private Material _bodyMatInstance;
         private Material _weaponMatInstance;
+        private Animator _animator;
         private Color _originalBodyColor = Color.white;
         private Color _originalBodyEmission = Color.black;
         private Color _originalWeaponColor = Color.gray;
@@ -108,16 +109,43 @@ namespace BeyondTheBlue.Combat
 
         private void AutoBindHumanoidSockets()
         {
-            Animator anim = GetComponentInChildren<Animator>();
-            if (anim != null && anim.isHuman)
+            _animator = GetComponentInChildren<Animator>();
+            if (_animator != null && _animator.isHuman)
             {
-                if (rightHandSocket == null) rightHandSocket = anim.GetBoneTransform(HumanBodyBones.RightHand);
-                if (leftHandSocket == null) leftHandSocket = anim.GetBoneTransform(HumanBodyBones.LeftHand);
-                if (chestCoreSocket == null) chestCoreSocket = anim.GetBoneTransform(HumanBodyBones.UpperChest);
-                if (headAuraSocket == null) headAuraSocket = anim.GetBoneTransform(HumanBodyBones.Head);
+                if (rightHandSocket == null) rightHandSocket = _animator.GetBoneTransform(HumanBodyBones.RightHand);
+                if (leftHandSocket == null) leftHandSocket = _animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                if (chestCoreSocket == null) chestCoreSocket = _animator.GetBoneTransform(HumanBodyBones.UpperChest);
+                if (headAuraSocket == null) headAuraSocket = _animator.GetBoneTransform(HumanBodyBones.Head);
             }
             if (feetGroundSocket == null) feetGroundSocket = transform;
             if (weaponTipSocket == null) weaponTipSocket = rightHandSocket != null ? rightHandSocket : transform;
+        }
+
+        public void TriggerCastAnimation(CastArchetype archetype)
+        {
+            if (_animator == null || _animator.runtimeAnimatorController == null) return;
+            string trigger = archetype switch
+            {
+                CastArchetype.WeaponSweep => "Cast_WeaponSweep",
+                CastArchetype.ChannelCast => "Cast_ChannelCast",
+                CastArchetype.GroundSlam => "Cast_WeaponSweep",
+                CastArchetype.SelfBuffStance => "Cast_ChannelCast",
+                CastArchetype.UltimatePose => "Cast_UltimatePose",
+                _ => "Cast_MeleeStrike"
+            };
+            _animator.SetTrigger(trigger);
+        }
+
+        public void SetDashing(bool dashing)
+        {
+            if (_animator != null && _animator.runtimeAnimatorController != null)
+                _animator.SetBool("IsDashing", dashing);
+        }
+
+        public void TriggerHitReactAnim()
+        {
+            if (_animator != null && _animator.runtimeAnimatorController != null)
+                _animator.SetTrigger("HitReact");
         }
 
         private void CacheMaterialsRuntime()
@@ -199,12 +227,18 @@ namespace BeyondTheBlue.Combat
 
             if (!unit.IsAlive)
             {
-                transform.localScale = new Vector3(_originalScale.x, _originalScale.y * 0.25f, _originalScale.z);
+                if (_animator != null && _animator.runtimeAnimatorController != null)
+                    _animator.SetBool("IsDead", true);
+                else
+                    transform.localScale = new Vector3(_originalScale.x, _originalScale.y * 0.25f, _originalScale.z);
+
                 if (selectionRingObject != null) selectionRingObject.SetActive(false);
                 SetTemperCoating(0);
             }
             else
             {
+                if (_animator != null && _animator.runtimeAnimatorController != null)
+                    _animator.SetBool("IsDead", false);
                 transform.localScale = _originalScale;
             }
         }
@@ -220,7 +254,9 @@ namespace BeyondTheBlue.Combat
                 : targetPosition - (dir.normalized * 1.8f);
 
             float half = Mathf.Max(0.12f, durationSeconds * 0.35f);
+            SetDashing(true);
             await LerpPositionAsync(start, dest, half, ct);
+            SetDashing(false);
         }
 
         public async Awaitable ReturnHomeAsync(float durationSeconds, CancellationToken ct)
@@ -238,6 +274,7 @@ namespace BeyondTheBlue.Combat
 
             try
             {
+                TriggerHitReactAnim();
                 Vector3 offset = -transform.forward * (wasPhased ? 0.15f : 0.45f);
                 if (_bodyMatInstance != null)
                 {
