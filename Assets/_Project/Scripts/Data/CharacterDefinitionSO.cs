@@ -22,6 +22,7 @@ namespace BeyondTheBlue.Data
         public GameObject CharacterPrefab;
         public AnimatorOverrideController BaseOverrides;
         public Sprite PortraitSprite;
+        public Sprite SplashCutoutSprite;
 
         [Header("Base Combat Stats (Lv. 80 Reference)")]
         public int Level = 80;

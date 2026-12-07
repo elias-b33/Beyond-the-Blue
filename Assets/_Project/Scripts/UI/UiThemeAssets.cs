@@ -12,9 +12,10 @@ namespace BeyondTheBlue.UI
     public class UiThemeAssets : ScriptableObject
     {
         [Header("OFL Anime Typography (GPU SDF)")]
-        public TMP_FontAsset DisplayFont; // CinzelDecorative-Bold (Regal Headers, Ult Decree, Boss Names)
-        public TMP_FontAsset BodyFont;    // Poppins-SemiBold / Bold (Clean Anime RPG UI & Dialogue)
-        public TMP_FontAsset NumericFont; // Rajdhani-Bold (HP, Guard, AV, Gems, Pity Counters)
+        public TMP_FontAsset DisplayFont;   // CinzelDecorative-Bold (Regal Headers, Ult Decree, Boss Names)
+        public TMP_FontAsset SubheaderFont; // Marcellus-Regular (Refined Serif Subheaders, Titles, Landmarks)
+        public TMP_FontAsset BodyFont;      // Poppins-SemiBold / Bold (Clean Anime RPG UI & Dialogue)
+        public TMP_FontAsset NumericFont;   // Rajdhani-Bold (HP, Guard, AV, Gems, Pity Counters)
 
         [Header("Celestial Glass & 2.5D Holo Materials")]
         public Material CelestialGlassMat;
@@ -30,6 +31,13 @@ namespace BeyondTheBlue.UI
         public Sprite IconPrismShatter;
         public Sprite IconObsidianRaptor;
         public Sprite IconHorizonScroll;
+
+        public TMP_FontAsset ResolveSubheaderFont()
+        {
+            if (SubheaderFont != null) return SubheaderFont;
+            if (BodyFont != null) return BodyFont;
+            return DisplayFont;
+        }
 
         public Sprite ResolveRelicIcon(string itemId)
         {

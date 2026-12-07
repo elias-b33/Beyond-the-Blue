@@ -1707,15 +1707,15 @@ namespace BeyondTheBlue.VFX
             Texture2D slashTex = texSlashBrush != null ? texSlashBrush : _tex.SlashRibbon;
             Texture2D ringTex = texAstrolabeRing != null ? texAstrolabeRing : _tex.ShockRing;
 
-            // Giant Twin Crossed 3D 270° Prismatic Iridescent Breakthrough Blades!
+            // Giant Twin Crossed 3D 270° Prismatic Iridescent Breakthrough Blades (Alpha-Blended so Gold / Rose-Magenta / Cyan never sum to flat white!)
             Quaternion slashRotA = Quaternion.LookRotation(Vector3.back, Vector3.up) * Quaternion.Euler(86f, 0f, -38f);
             SpawnErosionVfxObject("VFX_PullUnbittenSlashA", meshSlash270 != null ? meshSlash270 : _fallbackArcMesh, slashTex,
                 gateCenter - Vector3.forward * 1.15f, slashRotA, ColRubyWineEdge, primaryColor, ColWhiteHotCore, roseMagenta, 0.84f,
                 Vector3.one * 1.95f, Vector3.one * 3.15f, isSweep: true, billboard: false,
                 erosionStart: 0.04f, erosionEnd: 0.92f, scrollSpeed: new Vector4(-2.5f, 0.2f, 0f, 0f),
                 noiseTiling: new Vector2(2.8f, 1.4f), softDepth: 0.35f, spin: new Vector3(0f, -34f, 0f),
-                respectTimeScale: false, midColor: ColTangerineMid, coreThreshold: 0.82f, coreScale: 0.64f,
-                iridescentStrength: 0.85f, additive: true, renderQueueOverride: 3066);
+                respectTimeScale: false, midColor: ColTangerineMid, coreThreshold: 0.84f, coreScale: 0.58f,
+                iridescentStrength: 0.92f, additive: false, renderQueueOverride: 3066);
 
             Quaternion slashRotB = Quaternion.LookRotation(Vector3.back, Vector3.up) * Quaternion.Euler(82f, 0f, 36f);
             SpawnErosionVfxObject("VFX_PullUnbittenSlashB", meshSlash270 != null ? meshSlash270 : _fallbackArcMesh, slashTex,
@@ -1723,8 +1723,8 @@ namespace BeyondTheBlue.VFX
                 Vector3.one * 1.72f, Vector3.one * 2.88f, isSweep: true, billboard: false,
                 erosionStart: 0.06f, erosionEnd: 0.92f, scrollSpeed: new Vector4(2.5f, -0.2f, 0f, 0f),
                 noiseTiling: new Vector2(2.8f, 1.4f), softDepth: 0.35f, spin: new Vector3(0f, 40f, 0f),
-                respectTimeScale: false, midColor: ColElectricCyan, coreThreshold: 0.82f, coreScale: 0.64f,
-                iridescentStrength: 0.85f, additive: true, renderQueueOverride: 3067);
+                respectTimeScale: false, midColor: ColElectricCyan, coreThreshold: 0.84f, coreScale: 0.58f,
+                iridescentStrength: 0.92f, additive: false, renderQueueOverride: 3067);
 
             // Air-shatter distortion wave across the Meridian Gate
             SpawnSlashDistortion(gateCenter - Vector3.forward * 0.95f, slashRotA, scale: 2.65f);

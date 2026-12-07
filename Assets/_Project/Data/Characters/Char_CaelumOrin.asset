@@ -21,6 +21,7 @@ MonoBehaviour:
   CharacterPrefab: {fileID: 8508339725454074947, guid: bdbf5698d4ce52b41ad8bc54b5d37916, type: 3}
   BaseOverrides: {fileID: 0}
   PortraitSprite: {fileID: 21300000, guid: 7ea1a38cfdef63e40ab319d13cfc4bf0, type: 3}
+  SplashCutoutSprite: {fileID: 21300000, guid: 17a0439047e9bcd4b9750473f753e174, type: 3}
   Level: 80
   MaxHP: 2500
   BaseAttack: 560

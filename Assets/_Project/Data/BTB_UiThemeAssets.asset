@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: BTB_UiThemeAssets
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.UI.UiThemeAssets
   DisplayFont: {fileID: 11400000, guid: c8f2a8bf36269f548bb30c2bd2733f6e, type: 2}
+  SubheaderFont: {fileID: 11400000, guid: e2c8df0441179ee4987e964a703b13fd, type: 2}
   BodyFont: {fileID: 11400000, guid: 1f61c93965817b640bee1ec6218ad0b8, type: 2}
   NumericFont: {fileID: 11400000, guid: 880daddbc3c177248a269ea4e402f970, type: 2}
   CelestialGlassMat: {fileID: 2100000, guid: eef9754cb18d93e42a51cfe1bcb0bcd2, type: 2}

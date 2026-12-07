@@ -103,12 +103,26 @@ namespace BeyondTheBlue.Editor
                 GameObject owActorsLegacyHide = GameObject.Find("Overworld_CitadelActors");
                 if (owActorsLegacyHide != null) owActorsLegacyHide.SetActive(false);
                 battle.SetupEditorPreviewSnapshot(temperTier: 0, addEchoMark: true);
+                foreach (var pu in battle.PlayerUnits)
+                {
+                    if (pu?.InstanceRoot == null) continue;
+                    var pAn = pu.InstanceRoot.GetComponentInChildren<Animator>();
+                    if (pAn != null) { pAn.Rebind(); pAn.Play("Idle", 0, 0.25f); pAn.Update(0f); pAn.Update(0.016f); }
+                    pu.InstanceRoot.GetComponent<HeroIdentityController>()?.ApplyPreviewStancePose(pAn);
+                }
                 hud.InitializeForPreviewCapture();
 
                 CaptureCanvasView(cam, hud.HudCanvas, 1024, 458, Path.Combine(outDir, "hud_preview_1024x458.png"));
                 CaptureCanvasView(cam, hud.HudCanvas, 1280, 720, Path.Combine(outDir, "hud_preview_1280x720.png"));
 
                 battle.SetupEditorPreviewSnapshot(temperTier: 2, addEchoMark: true);
+                foreach (var pu in battle.PlayerUnits)
+                {
+                    if (pu?.InstanceRoot == null) continue;
+                    var pAn = pu.InstanceRoot.GetComponentInChildren<Animator>();
+                    if (pAn != null) { pAn.Rebind(); pAn.Play("Idle", 0, 0.25f); pAn.Update(0f); pAn.Update(0.016f); }
+                    pu.InstanceRoot.GetComponent<HeroIdentityController>()?.ApplyPreviewStancePose(pAn);
+                }
                 hud.InitializeForPreviewCapture();
                 CaptureCanvasView(cam, hud.HudCanvas, 1024, 458, Path.Combine(outDir, "hud_preview_1024x458_t2.png"));
 
@@ -419,8 +433,11 @@ namespace BeyondTheBlue.Editor
                     CaptureCanvasView(cam, hubCtrl.HubCanvas, 1280, 720, Path.Combine(outDir, "hub_m4_sanctuary.png"));
                     CaptureCanvasView(cam, hubCtrl.HubCanvas, 1024, 458, Path.Combine(outDir, "hub_m4_sanctuary_1024x458.png"));
 
-                    // 2. Squad & Driftfruit Loadout Screen (select Slot 0 Ren Vance to verify all Driftfruit cards!)
-                    atmoHub?.SetDecreeDomainDim(0.18f);
+                    // 2. Squad & Driftfruit Loadout Screen (HSR open-left 3D squad showcase + right-48% obsidian loadout panel!)
+                    atmoHub?.SetDecreeDomainDim(0.14f);
+                    cam.fieldOfView = 46f;
+                    cam.transform.position = new Vector3(1.55f, 1.92f, -5.25f);
+                    cam.transform.LookAt(new Vector3(1.15f, 1.48f, 1.40f));
                     hubCtrl.ShowPreviewView(SkyHubView.SquadLoadout, previewSlot: 0);
                     CaptureCanvasView(cam, hubCtrl.HubCanvas, 1280, 720, Path.Combine(outDir, "hub_m4_squad_loadout.png"));
 
@@ -431,26 +448,59 @@ namespace BeyondTheBlue.Editor
                         if (hb.bakedMesh != null) UnityEngine.Object.DestroyImmediate(hb.bakedMesh);
                     }
 
-                    // 3. Horizon Gate Banner View (framing the live 3D Meridian Gate!)
-                    battle.SetHubSquadVisible(false);
-                    Vector3 gateC = atmoHub != null ? atmoHub.GetMeridianGateCenter() : new Vector3(0f, 5.4f, 7.2f);
-                    atmoHub?.SetDecreeDomainDim(0.28f);
+                    // 3. Full-Bleed Live-3D Horizon Gate Banner (Soraia Kael heroic 38 deg cinema framing on Meridian Gate dais!)
+                    CharacterDefinitionSO featuredBannerHero = hubCtrl.ResolveStoryCharacterById("char_soraia_kael");
+                    GameObject bannerHeroRig = featuredBannerHero != null ? battle.SpawnBannerShowcaseHero(featuredBannerHero) : null;
+                    var bannerBaked = new List<(SkinnedMeshRenderer smr, GameObject bakedGo, Mesh bakedMesh)>();
+                    if (bannerHeroRig != null)
+                    {
+                        var ban = bannerHeroRig.GetComponentInChildren<Animator>();
+                        if (ban != null && ban.runtimeAnimatorController != null)
+                        {
+                            ban.enabled = true;
+                            ban.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                            ban.Rebind();
+                            ban.Play("Idle", 0, 0.18f);
+                            ban.Update(0f);
+                            ban.Update(0.016f);
+                            bannerHeroRig.GetComponent<HeroIdentityController>()?.ApplyPreviewStancePose(ban);
+                        }
+                        foreach (var s in bannerHeroRig.GetComponentsInChildren<SkinnedMeshRenderer>())
+                        {
+                            if (s == null) continue;
+                            var bm = new Mesh();
+                            s.BakeMesh(bm, true);
+                            var bg = new GameObject("TempBakedBannerHero_" + s.name, typeof(MeshFilter), typeof(MeshRenderer));
+                            bg.transform.SetPositionAndRotation(s.transform.position, s.transform.rotation);
+                            bg.GetComponent<MeshFilter>().sharedMesh = bm;
+                            bg.GetComponent<MeshRenderer>().sharedMaterials = s.sharedMaterials;
+                            s.enabled = false;
+                            bannerBaked.Add((s, bg, bm));
+                        }
+                    }
+                    atmoHub?.SetDecreeDomainDim(0.18f);
                     atmoHub?.ResetKeystoneColor();
-                    cam.fieldOfView = 50f;
-                    cam.transform.position = new Vector3(0.0f, 2.45f, -5.8f);
-                    cam.transform.LookAt(gateC - Vector3.up * 0.65f);
+                    cam.fieldOfView = 38f;
+                    cam.transform.position = new Vector3(-0.55f, 1.55f, -2.55f);
+                    cam.transform.LookAt(new Vector3(0.25f, 1.48f, 1.85f));
                     hubCtrl.ShowPreviewView(SkyHubView.HorizonGate);
                     CaptureCanvasView(cam, hubCtrl.HubCanvas, 1280, 720, Path.Combine(outDir, "hub_m4_horizon_gate.png"));
+                    foreach (var bb in bannerBaked)
+                    {
+                        if (bb.smr != null) bb.smr.enabled = true;
+                        if (bb.bakedGo != null) UnityEngine.Object.DestroyImmediate(bb.bakedGo);
+                        if (bb.bakedMesh != null) UnityEngine.Object.DestroyImmediate(bb.bakedMesh);
+                    }
+                    battle.SetHubSquadVisible(false);
 
                     // 4. 3D Meridian Gate Pull Ritual Beat 3 — 5-Star DOUBLE MIRACLE UNBITTEN SLASH!
                     PullRitualDirector.SetupFrozenFiveStarSlashPreview(cam, atmoHub, vfxHub);
                     hubCtrl.ShowPreviewView(SkyHubView.PullRitual);
                     CaptureCanvasView(cam, hubCtrl.HubCanvas, 1280, 720, Path.Combine(outDir, "ritual_m4_5star_slash.png"));
 
-                    // 5. 10-Pull Results Showcase Grid over starry Meridian Gate!
+                    // 5. Shared Sample 10-Pull Batch (5* Nyx Valen + Double Miracle 5* Rift-Mist Fruit!)
                     vfxHub.ClearAllActive();
                     atmoHub?.ResetImpactPostProcess();
-                    atmoHub?.SetDecreeDomainDim(0.62f);
                     var sample10Pull = new List<PullResult>
                     {
                         new PullResult { Kind = PullItemKind.Character, Rarity = Rarity.FiveStar, ItemId = "char_nyx_valen", DisplayName = "Nyx Valen", IsNew = true },
@@ -464,11 +514,20 @@ namespace BeyondTheBlue.Editor
                         new PullResult { Kind = PullItemKind.WillpowerScroll, Rarity = Rarity.ThreeStar, ItemId = "scroll_mettle_3", DisplayName = "Horizon Mettle Scroll" },
                         new PullResult { Kind = PullItemKind.WillpowerScroll, Rarity = Rarity.ThreeStar, ItemId = "scroll_mettle_3", DisplayName = "Horizon Mettle Scroll" }
                     };
+
+                    // 5a. NEW Dedicated Full-Screen 5-Star Splash Reveal Theater Beat (Capture #33!)
+                    atmoHub?.SetDecreeDomainDim(0.74f);
+                    hubCtrl.ShowPreviewView(SkyHubView.PullFiveStarReveal, sample10Pull);
+                    CaptureCanvasView(cam, hubCtrl.HubCanvas, 1280, 720, Path.Combine(outDir, "ritual_m4_5star_reveal.png"));
+
+                    // 5b. Frameless 10 Tall Slanted Light-Pillar Pull Results over starry Meridian Gate!
+                    atmoHub?.SetDecreeDomainDim(0.62f);
                     hubCtrl.ShowPreviewView(SkyHubView.PullResults, sample10Pull);
                     CaptureCanvasView(cam, hubCtrl.HubCanvas, 1280, 720, Path.Combine(outDir, "ritual_m4_results.png"));
 
                     // ===== MILESTONE 5 GPU VERIFICATION: CHRONICLE & DREAMS + PORTRAIT DIALOGUE + NYX VALEN 3D RIG =====
-                    // 6. Chronicle & Hero Dream Vignettes (showing all 4 URP Bust Portraits!)
+                    // 6. Chronicle & Hero Dream Vignettes (showing all 4 RGBA32 Cutout Portraits!)
+                    Vector3 gateC = atmoHub != null ? atmoHub.GetMeridianGateCenter() : new Vector3(0f, 5.4f, 7.2f);
                     atmoHub?.SetDecreeDomainDim(0.32f);
                     atmoHub?.ResetKeystoneColor();
                     cam.fieldOfView = 50f;
@@ -2824,189 +2883,270 @@ namespace BeyondTheBlue.Editor
                 pCam.clearFlags = CameraClearFlags.SolidColor;
                 pCam.fieldOfView = 30f;
                 pCam.nearClipPlane = 0.10f;
-                pCam.farClipPlane = 30f;
+                pCam.farClipPlane = 18f;
                 var camData = studioCamGo.AddComponent<UniversalAdditionalCameraData>();
                 camData.renderPostProcessing = true;
                 camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
                 camData.antialiasingQuality = AntialiasingQuality.High;
                 camData.dithering = true;
 
-                var rt = new RenderTexture(512, 512, 24, RenderTextureFormat.ARGB32);
-                rt.Create();
+                // Soft 3-point studio fill & rim lights so hero faces glow evenly without harsh directional shadow splits!
+                var fillLightGo = new GameObject("TempStudio_KeyFill");
+                Light fillLight = fillLightGo.AddComponent<Light>();
+                fillLight.type = LightType.Point;
+                fillLight.color = new Color(1.00f, 0.96f, 0.92f);
+                fillLight.intensity = 2.4f;
+                fillLight.range = 6.5f;
+                fillLight.shadows = LightShadows.None;
+                fillLightGo.AddComponent<UniversalAdditionalLightData>();
+
+                var rimLightGo = new GameObject("TempStudio_BackRim");
+                Light rimLight = rimLightGo.AddComponent<Light>();
+                rimLight.type = LightType.Point;
+                rimLight.color = new Color(0.92f, 0.94f, 1.00f);
+                rimLight.intensity = 3.2f;
+                rimLight.range = 7.0f;
+                rimLight.shadows = LightShadows.None;
+                rimLightGo.AddComponent<UniversalAdditionalLightData>();
+
+                var rtBust   = new RenderTexture(512, 512, 24, RenderTextureFormat.ARGB32); rtBust.Create();
+                var rtSplash = new RenderTexture(768, 1024, 24, RenderTextureFormat.ARGB32); rtSplash.Create();
                 RenderTexture prevActive = RenderTexture.active;
+
+                // 2-Pass Black/White Difference-Matte RGBA32 Cutout Helper (ZERO blue backdrop boxes, razor-crisp SMAA hair alpha!)
+                Color CaptureTransparentCutout(RenderTexture targetRt, int w, int h, string absPng)
+                {
+                    pCam.targetTexture = targetRt;
+                    pCam.clearFlags = CameraClearFlags.SolidColor;
+
+                    // Pass 1: ACES-tonemapped full anime RGB over pure black
+                    camData.renderPostProcessing = true;
+                    pCam.backgroundColor = new Color(0f, 0f, 0f, 1f);
+                    pCam.Render(); // Warm up URP RenderGraph/SSAO cleanly
+                    pCam.Render();
+                    RenderTexture.active = targetRt;
+                    var texLit = new Texture2D(w, h, TextureFormat.RGB24, false);
+                    texLit.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                    texLit.Apply();
+                    Color32[] litPx = texLit.GetPixels32();
+
+                    // Pass 2A & 2B: Exact coverage alpha via no-PP difference matte over pure black vs pure white!
+                    camData.renderPostProcessing = false;
+                    pCam.backgroundColor = new Color(0f, 0f, 0f, 1f);
+                    pCam.Render();
+                    var texB = new Texture2D(w, h, TextureFormat.RGB24, false);
+                    texB.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                    texB.Apply();
+                    Color32[] blkPx = texB.GetPixels32();
+
+                    pCam.backgroundColor = new Color(1f, 1f, 1f, 1f);
+                    pCam.Render();
+                    var texW = new Texture2D(w, h, TextureFormat.RGB24, false);
+                    texW.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                    texW.Apply();
+                    Color32[] whtPx = texW.GetPixels32();
+
+                    var outPx = new Color32[w * h];
+                    for (int i = 0; i < outPx.Length; i++)
+                    {
+                        int dr = Mathf.Max(0, whtPx[i].r - blkPx[i].r);
+                        int dg = Mathf.Max(0, whtPx[i].g - blkPx[i].g);
+                        int db = Mathf.Max(0, whtPx[i].b - blkPx[i].b);
+                        int maxDiff = Mathf.Max(dr, Mathf.Max(dg, db));
+                        float alpha = Mathf.Clamp01(1f - maxDiff / 255f);
+                        if (alpha < 0.02f)
+                        {
+                            outPx[i] = new Color32(0, 0, 0, 0);
+                        }
+                        else
+                        {
+                            // Gentle edge un-premultiply eliminates any dark fringe on semi-transparent SMAA hair strands!
+                            float invA = alpha < 0.98f ? (1f / Mathf.Max(alpha, 0.25f)) : 1f;
+                            byte r = (byte)Mathf.Clamp(Mathf.RoundToInt(litPx[i].r * invA), 0, 255);
+                            byte g = (byte)Mathf.Clamp(Mathf.RoundToInt(litPx[i].g * invA), 0, 255);
+                            byte b = (byte)Mathf.Clamp(Mathf.RoundToInt(litPx[i].b * invA), 0, 255);
+                            byte a = (byte)Mathf.Clamp(Mathf.RoundToInt(alpha * 255f), 0, 255);
+                            outPx[i] = new Color32(r, g, b, a);
+                        }
+                    }
+
+                    var outTex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                    outTex.SetPixels32(outPx);
+                    outTex.Apply();
+                    Color centerPx = outTex.GetPixel(w / 2, h / 2);
+                    File.WriteAllBytes(absPng, outTex.EncodeToPNG());
+
+                    UnityEngine.Object.DestroyImmediate(texLit);
+                    UnityEngine.Object.DestroyImmediate(texB);
+                    UnityEngine.Object.DestroyImmediate(texW);
+                    UnityEngine.Object.DestroyImmediate(outTex);
+                    camData.renderPostProcessing = true;
+                    return centerPx;
+                }
 
                 try
                 {
                     // Stage far below CloudSea & HorizonCloudBanks in empty studio space (zero cloud occlusion!)
                     Vector3 stageOrigin = new Vector3(0f, -240f, 0f);
-                    pCam.farClipPlane = 18f;
 
-                    // Create crisp 2-tone vertical sapphire-accent Studio Backdrop Quad behind the character
-                    GameObject backdropGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                    UnityEngine.Object.DestroyImmediate(backdropGo.GetComponent<Collider>());
-                    backdropGo.name = "TempPortraitStudioBackdrop";
-                    Shader bgShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Texture");
-                    Material bgMat = new Material(bgShader);
-                    var bgTex = new Texture2D(4, 128, TextureFormat.RGBA32, false);
-                    bgTex.wrapMode = TextureWrapMode.Clamp;
-
-                    try
+                    foreach (CharacterDefinitionSO c in allChars)
                     {
-                        foreach (CharacterDefinitionSO c in allChars)
+                        if (c == null || c.CharacterPrefab == null) continue;
+                        string bustFileName   = $"Portrait_{c.CharacterId}.png";
+                        string splashFileName = $"Splash_{c.CharacterId}.png";
+                        string absBustPath    = Path.Combine(absDir, bustFileName);
+                        string absSplashPath  = Path.Combine(absDir, splashFileName);
+
+                        // Instantiate in heroic 3/4 stance with signature weapons visible!
+                        GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(c.CharacterPrefab);
+                        inst.transform.SetPositionAndRotation(stageOrigin, Quaternion.Euler(0f, 194f, 0f));
+
+                        // Disable PhaseVeil translucent sphere during boss portrait capture so Veyr's horned helm & wings read crisply!
+                        Transform veilTr = inst.transform.Find("PhaseVeil_RiftMistShell");
+                        if (veilTr != null) veilTr.gameObject.SetActive(false);
+
+                        var an = inst.GetComponentInChildren<Animator>();
+                        var smrs = inst.GetComponentsInChildren<SkinnedMeshRenderer>();
+                        var portraitBaked = new List<(GameObject go, Mesh mesh)>();
+                        try
                         {
-                            if (c == null || c.CharacterPrefab == null) continue;
-                            string fileName = $"Portrait_{c.CharacterId}.png";
-                            string absPngPath = Path.Combine(absDir, fileName);
-
-                            // Paint rich vertical jewel-tone gradient matching each character's signature accent!
-                            Color topCol = Color.Lerp(new Color(0.05f, 0.09f, 0.22f, 1f), c.SignatureAccentColor * 0.28f, 0.35f);
-                            Color midCol = Color.Lerp(new Color(0.10f, 0.17f, 0.34f, 1f), c.SignatureAccentColor * 0.52f, 0.45f);
-                            Color botCol = Color.Lerp(new Color(0.04f, 0.07f, 0.16f, 1f), c.SignatureAccentColor * 0.22f, 0.30f);
-                            for (int py = 0; py < 128; py++)
+                            if (an != null && an.runtimeAnimatorController != null)
                             {
-                                float t = py / 127f;
-                                Color row = t < 0.45f
-                                    ? Color.Lerp(botCol, midCol, t / 0.45f)
-                                    : Color.Lerp(midCol, topCol, (t - 0.45f) / 0.55f);
-                                for (int px = 0; px < 4; px++) bgTex.SetPixel(px, py, row);
+                                an.enabled = true;
+                                an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                                an.Rebind();
+                                an.Play("Idle", 0, 0.20f);
+                                an.Update(0f);
+                                an.Update(0.016f);
+                                inst.GetComponent<HeroIdentityController>()?.ApplyPreviewStancePose(an);
                             }
-                            bgTex.Apply();
-                            if (bgMat.HasProperty("_BaseMap")) bgMat.SetTexture("_BaseMap", bgTex);
-                            if (bgMat.HasProperty("_BaseColor")) bgMat.SetColor("_BaseColor", Color.white);
-                            if (bgMat.HasProperty("_MainTex")) bgMat.SetTexture("_MainTex", bgTex);
-                            backdropGo.GetComponent<Renderer>().sharedMaterial = bgMat;
 
-                            // Instantiate in heroic 3/4 angle so warm High-Blue sun carves crisp cel-shadow depth!
-                            GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(c.CharacterPrefab);
-                            inst.transform.SetPositionAndRotation(stageOrigin, Quaternion.Euler(0f, 196f, 0f));
-
-                            // Disable PhaseVeil translucent sphere during boss portrait capture so Veyr's horned helm & cyan visor shine crisply!
-                            Transform veilTr = inst.transform.Find("PhaseVeil_RiftMistShell");
-                            if (veilTr != null) veilTr.gameObject.SetActive(false);
-
-                            var an = inst.GetComponentInChildren<Animator>();
-                            var smrs = inst.GetComponentsInChildren<SkinnedMeshRenderer>();
-                            var portraitBaked = new List<(GameObject go, Mesh mesh)>();
-                            try
+                            Bounds b = new Bounds(stageOrigin + Vector3.up * 1.1f, new Vector3(0.8f, 1.8f, 0.8f));
+                            bool hasBounds = false;
+                            foreach (var smr in smrs)
                             {
-                                if (an != null && an.runtimeAnimatorController != null)
-                                {
-                                    an.enabled = true;
-                                    an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-                                    an.Rebind();
-                                    an.Play("Idle", 0, 0.20f);
-                                    an.Update(0f);
-                                    an.Update(0.016f);
-                                }
-
-                                Bounds b = new Bounds(stageOrigin + Vector3.up * 1.1f, new Vector3(0.8f, 1.8f, 0.8f));
-                                bool hasBounds = false;
-                                foreach (var smr in smrs)
-                                {
-                                    if (smr == null) continue;
-                                    var bm = new Mesh();
-                                    smr.BakeMesh(bm, true);
-                                    var bg = new GameObject("TempPortraitBaked_" + smr.name, typeof(MeshFilter), typeof(MeshRenderer));
-                                    bg.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
-                                    bg.GetComponent<MeshFilter>().sharedMesh = bm;
-                                    var mr = bg.GetComponent<MeshRenderer>();
-                                    mr.sharedMaterials = smr.sharedMaterials;
-                                    smr.enabled = false;
-                                    portraitBaked.Add((bg, bm));
-                                    if (!hasBounds) { b = mr.bounds; hasBounds = true; }
-                                    else b.Encapsulate(mr.bounds);
-                                }
-
-                                // Frame directly on Humanoid Head bone (immune to tall polearm bounds; use visual upper-bust bounds for Winged Seraphim Boss!)
-                                Transform headTr = (an != null && an.isHuman) ? an.GetBoneTransform(HumanBodyBones.Head) : null;
-                                float focusX = c.IsBoss ? b.center.x : (headTr != null ? headTr.position.x : stageOrigin.x);
-                                float focusZ = c.IsBoss ? b.center.z : (headTr != null ? headTr.position.z : stageOrigin.z);
-                                float bustY = c.IsBoss
-                                    ? Mathf.Lerp(b.min.y, b.max.y, 0.70f)
-                                    : (headTr != null ? headTr.position.y - 0.04f : Mathf.Lerp(b.min.y, b.max.y, 0.78f));
-                                float dist = c.IsBoss ? 3.15f : 1.18f;
-
-                                pCam.clearFlags = CameraClearFlags.SolidColor;
-                                pCam.backgroundColor = topCol;
-                                pCam.transform.position = new Vector3(focusX + dist * 0.14f, bustY + (c.IsBoss ? 0.06f : 0.03f), focusZ - dist);
-                                pCam.transform.LookAt(new Vector3(focusX, bustY, focusZ));
-
-                                // Position studio backdrop cleanly behind the character facing the portrait camera!
-                                backdropGo.transform.position = new Vector3(focusX, bustY, focusZ + 3.2f);
-                                backdropGo.transform.rotation = Quaternion.LookRotation(backdropGo.transform.position - pCam.transform.position, Vector3.up);
-                                backdropGo.transform.localScale = new Vector3(9f, 9f, 1f);
-
-                                pCam.targetTexture = rt;
-                                pCam.Render(); // Warm up URP Forward+ / SSAO / RenderGraph buffers cleanly on first render!
-                                pCam.Render();
-                                RenderTexture.active = rt;
-                                var tex = new Texture2D(512, 512, TextureFormat.RGB24, false);
-                                tex.ReadPixels(new Rect(0, 0, 512, 512), 0, 0);
-                                tex.Apply();
-                                Color centerPx = tex.GetPixel(256, 256);
-                                byte[] pngBytes = tex.EncodeToPNG();
-                                File.WriteAllBytes(absPngPath, pngBytes);
-                                UnityEngine.Object.DestroyImmediate(tex);
-                                Debug.Log($"[BeyondTheBlue] Captured URP Portrait: {fileName} ({pngBytes.Length} bytes, headY={bustY - stageOrigin.y:F2}, smrs={smrs.Length}, centerRGB=({centerPx.r:F2},{centerPx.g:F2},{centerPx.b:F2}))");
+                                if (smr == null) continue;
+                                var bm = new Mesh();
+                                smr.BakeMesh(bm, true);
+                                var bg = new GameObject("TempPortraitBaked_" + smr.name, typeof(MeshFilter), typeof(MeshRenderer));
+                                bg.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
+                                bg.GetComponent<MeshFilter>().sharedMesh = bm;
+                                var mr = bg.GetComponent<MeshRenderer>();
+                                mr.sharedMaterials = smr.sharedMaterials;
+                                smr.enabled = false;
+                                portraitBaked.Add((bg, bm));
+                                if (!hasBounds) { b = mr.bounds; hasBounds = true; }
+                                else b.Encapsulate(mr.bounds);
                             }
-                            finally
+
+                            // 1) Generous-headroom 512x512 RGBA32 Transparent Bust Portrait (zero clipped flame crown or ears!)
+                            Transform headTr = (an != null && an.isHuman) ? an.GetBoneTransform(HumanBodyBones.Head) : null;
+                            float focusX = c.IsBoss ? b.center.x : (headTr != null ? headTr.position.x : stageOrigin.x);
+                            float focusZ = c.IsBoss ? b.center.z : (headTr != null ? headTr.position.z : stageOrigin.z);
+                            float bustY = c.IsBoss
+                                ? Mathf.Lerp(b.min.y, b.max.y, 0.72f)
+                                : (headTr != null ? headTr.position.y + 0.03f : Mathf.Lerp(b.min.y, b.max.y, 0.80f));
+                            float bustDist = c.IsBoss ? 3.25f : 1.38f;
+
+                            fillLightGo.transform.position = new Vector3(focusX - 1.25f, bustY + 0.35f, focusZ - 1.65f);
+                            rimLightGo.transform.position  = new Vector3(focusX + 1.35f, bustY + 0.75f, focusZ + 1.45f);
+
+                            pCam.fieldOfView = 30f;
+                            pCam.transform.position = new Vector3(focusX + bustDist * 0.14f, bustY + (c.IsBoss ? 0.05f : 0.02f), focusZ - bustDist);
+                            pCam.transform.LookAt(new Vector3(focusX, bustY, focusZ));
+                            Color centerPx = CaptureTransparentCutout(rtBust, 512, 512, absBustPath);
+
+                            // 2) Heroic 768x1024 RGBA32 Transparent Half-Body Splash Cutout (for 5* Reveals, Dialogue & 10-Pull Pillars!)
+                            // Encapsulate equipped weapon / floating focus MeshRenderers so outstretched foci (Nyx Compass, Caelum Astrolabe, Kael Halberd) NEVER clip!
+                            Bounds splashBounds = b;
+                            foreach (var wmr in inst.GetComponentsInChildren<MeshRenderer>())
                             {
-                                foreach (var pb in portraitBaked)
-                                {
-                                    if (pb.go != null) UnityEngine.Object.DestroyImmediate(pb.go);
-                                    if (pb.mesh != null) UnityEngine.Object.DestroyImmediate(pb.mesh);
-                                }
-                                UnityEngine.Object.DestroyImmediate(inst);
+                                if (wmr == null || !wmr.enabled || !wmr.gameObject.activeInHierarchy) continue;
+                                if (wmr.name.StartsWith("TempPortraitBaked_") || wmr.name.Contains("PhaseVeil")) continue;
+                                splashBounds.Encapsulate(wmr.bounds);
                             }
+
+                            float splashY = c.IsBoss
+                                ? Mathf.Lerp(b.min.y, b.max.y, 0.56f)
+                                : Mathf.Lerp(b.min.y, b.max.y, 0.58f);
+                            float splashFocusX = c.IsBoss ? splashBounds.center.x : Mathf.Lerp(focusX, splashBounds.center.x, 0.55f);
+                            float halfWidthNeed = Mathf.Max(Mathf.Abs(splashBounds.max.x - splashFocusX), Mathf.Abs(splashBounds.min.x - splashFocusX)) * 1.18f;
+                            float splashFov = 32f;
+                            float tanHalfV = Mathf.Tan(splashFov * 0.5f * Mathf.Deg2Rad);
+                            float tanHalfH = tanHalfV * (768f / 1024f);
+                            float distForWidth = halfWidthNeed / Mathf.Max(0.05f, tanHalfH);
+                            float splashDist = Mathf.Max(c.IsBoss ? 4.65f : 2.75f, distForWidth);
+                            pCam.fieldOfView = splashFov;
+                            pCam.transform.position = new Vector3(splashFocusX + splashDist * 0.12f, splashY + 0.08f, focusZ - splashDist);
+                            pCam.transform.LookAt(new Vector3(splashFocusX, splashY + 0.04f, focusZ));
+                            CaptureTransparentCutout(rtSplash, 768, 1024, absSplashPath);
+
+                            Debug.Log($"[BeyondTheBlue] Captured RGBA32 Cutout Portrait + Splash: {bustFileName} & {splashFileName} (headY={bustY - stageOrigin.y:F2}, smrs={smrs.Length}, centerRGBA=({centerPx.r:F2},{centerPx.g:F2},{centerPx.b:F2},{centerPx.a:F2}))");
                         }
-                    }
-                    finally
-                    {
-                        UnityEngine.Object.DestroyImmediate(backdropGo);
-                        UnityEngine.Object.DestroyImmediate(bgMat);
-                        UnityEngine.Object.DestroyImmediate(bgTex);
+                        finally
+                        {
+                            foreach (var pb in portraitBaked)
+                            {
+                                if (pb.go != null) UnityEngine.Object.DestroyImmediate(pb.go);
+                                if (pb.mesh != null) UnityEngine.Object.DestroyImmediate(pb.mesh);
+                            }
+                            UnityEngine.Object.DestroyImmediate(inst);
+                        }
                     }
                 }
                 finally
                 {
                     pCam.targetTexture = null;
                     RenderTexture.active = prevActive;
-                    rt.Release();
-                    UnityEngine.Object.DestroyImmediate(rt);
+                    rtBust.Release();
+                    rtSplash.Release();
+                    UnityEngine.Object.DestroyImmediate(rtBust);
+                    UnityEngine.Object.DestroyImmediate(rtSplash);
+                    UnityEngine.Object.DestroyImmediate(fillLightGo);
+                    UnityEngine.Object.DestroyImmediate(rimLightGo);
                     UnityEngine.Object.DestroyImmediate(studioCamGo);
                 }
 
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             }
 
-            // Configure all generated portrait PNGs as crisp Sprites & bind onto CharacterDefinitionSO!
+            // Configure all generated Portrait & Splash RGBA32 PNGs as crisp transparent Sprites & bind onto CharacterDefinitionSO!
             int boundCount = 0;
-            foreach (CharacterDefinitionSO c in allChars)
+            Sprite ImportCutoutSprite(string pngAssetPath)
             {
-                if (c == null) continue;
-                string pngPath = $"{portraitDir}/Portrait_{c.CharacterId}.png";
-                if (!File.Exists(Path.GetFullPath(pngPath))) continue;
-
-                AssetDatabase.ImportAsset(pngPath, ImportAssetOptions.ForceSynchronousImport);
-                var imp = AssetImporter.GetAtPath(pngPath) as TextureImporter;
-                if (imp != null && (imp.textureType != TextureImporterType.Sprite || imp.mipmapEnabled))
+                if (!File.Exists(Path.GetFullPath(pngAssetPath))) return null;
+                AssetDatabase.ImportAsset(pngAssetPath, ImportAssetOptions.ForceSynchronousImport);
+                var imp = AssetImporter.GetAtPath(pngAssetPath) as TextureImporter;
+                if (imp != null && (imp.textureType != TextureImporterType.Sprite || imp.mipmapEnabled || !imp.alphaIsTransparency))
                 {
                     imp.textureType = TextureImporterType.Sprite;
                     imp.spriteImportMode = SpriteImportMode.Single;
                     imp.mipmapEnabled = false;
+                    imp.alphaIsTransparency = true;
+                    imp.textureCompression = TextureImporterCompression.Uncompressed;
                     imp.SaveAndReimport();
                 }
+                return AssetDatabase.LoadAssetAtPath<Sprite>(pngAssetPath);
+            }
 
-                Sprite sp = AssetDatabase.LoadAssetAtPath<Sprite>(pngPath);
-                if (sp != null)
+            foreach (CharacterDefinitionSO c in allChars)
+            {
+                if (c == null) continue;
+                Sprite bustSp   = ImportCutoutSprite($"{portraitDir}/Portrait_{c.CharacterId}.png");
+                Sprite splashSp = ImportCutoutSprite($"{portraitDir}/Splash_{c.CharacterId}.png");
+                if (bustSp != null)
                 {
-                    c.PortraitSprite = sp;
-                    EditorUtility.SetDirty(c);
+                    c.PortraitSprite = bustSp;
                     boundCount++;
                 }
+                if (splashSp != null)
+                {
+                    c.SplashCutoutSprite = splashSp;
+                }
+                EditorUtility.SetDirty(c);
             }
             AssetDatabase.SaveAssets();
-            Debug.Log($"[BeyondTheBlue] Generated & bound {boundCount}/{allChars.Count} URP Toon Bust Portraits!");
+            Debug.Log($"[BeyondTheBlue] Generated & bound {boundCount}/{allChars.Count} RGBA32 Transparent Cutout Portraits + Half-Body Splashes!");
         }
 
         private static Material LoadOrCreateMaterial(string assetPath, Shader shader)
@@ -3055,17 +3195,18 @@ namespace BeyondTheBlue.Editor
                 ? TMP_Settings.defaultFontAsset
                 : Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
 
-            TMP_FontAsset displayFont = BuildOrLoadTmpSdfFont($"{fontDir}/CinzelDecorative-Bold.ttf", $"{fontDir}/Font_CinzelDecorative_SDF.asset", fallbackFont);
-            TMP_FontAsset bodyFont    = BuildOrLoadTmpSdfFont($"{fontDir}/Poppins-SemiBold.ttf",      $"{fontDir}/Font_Poppins_SDF.asset",          fallbackFont);
-            TMP_FontAsset numericFont = BuildOrLoadTmpSdfFont($"{fontDir}/Rajdhani-Bold.ttf",         $"{fontDir}/Font_Rajdhani_SDF.asset",         fallbackFont);
+            TMP_FontAsset displayFont   = BuildOrLoadTmpSdfFont($"{fontDir}/CinzelDecorative-Bold.ttf", $"{fontDir}/Font_CinzelDecorative_SDF.asset", fallbackFont);
+            TMP_FontAsset subheaderFont = BuildOrLoadTmpSdfFont($"{fontDir}/Marcellus-Regular.ttf",     $"{fontDir}/Font_Marcellus_SDF.asset",        fallbackFont);
+            TMP_FontAsset bodyFont      = BuildOrLoadTmpSdfFont($"{fontDir}/Poppins-SemiBold.ttf",      $"{fontDir}/Font_Poppins_SDF.asset",          fallbackFont);
+            TMP_FontAsset numericFont   = BuildOrLoadTmpSdfFont($"{fontDir}/Rajdhani-Bold.ttf",         $"{fontDir}/Font_Rajdhani_SDF.asset",         fallbackFont);
 
             Shader glassShader = Shader.Find("BeyondTheBlue/UI/CelestialGlass");
             Material glassMat = null;
             if (glassShader != null)
             {
                 glassMat = LoadOrCreateMaterial($"{uiDir}/Mat_UI_CelestialGlass.mat", glassShader);
-                glassMat.SetColor("_TopGlassTint", new Color(0.07f, 0.13f, 0.27f, 1f));
-                glassMat.SetColor("_BottomGlassTint", new Color(0.03f, 0.06f, 0.14f, 1f));
+                glassMat.SetColor("_TopGlassTint", new Color(0.04f, 0.09f, 0.20f, 1f));
+                glassMat.SetColor("_BottomGlassTint", new Color(0.02f, 0.05f, 0.12f, 1f));
                 glassMat.SetColor("_RimGoldColor", new Color(0.99f, 0.85f, 0.44f, 1f));
                 glassMat.SetFloat("_RimIntensity", 0.13f);
                 glassMat.SetFloat("_SheenSpeed", 0.35f);
@@ -3104,6 +3245,7 @@ namespace BeyondTheBlue.Editor
 
             UiThemeAssets theme = LoadOrCreateAsset<UiThemeAssets>($"{DataRoot}/BTB_UiThemeAssets.asset");
             theme.DisplayFont = displayFont ?? fallbackFont;
+            theme.SubheaderFont = subheaderFont ?? bodyFont ?? fallbackFont;
             theme.BodyFont = bodyFont ?? fallbackFont;
             theme.NumericFont = numericFont ?? fallbackFont;
             theme.CelestialGlassMat = glassMat;

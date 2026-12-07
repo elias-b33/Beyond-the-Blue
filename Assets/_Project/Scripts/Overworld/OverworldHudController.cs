@@ -47,6 +47,9 @@ namespace BeyondTheBlue.Overworld
         private static readonly Color ColMint = new Color(0.42f, 0.96f, 0.78f, 1f);
         private static readonly Color ColViolet = new Color(0.78f, 0.56f, 1.00f, 1f);
         private static readonly Color ColLocked = new Color(0.46f, 0.54f, 0.66f, 0.92f);
+        private static readonly Color ColOutlineNavy = new Color(0.02f, 0.05f, 0.12f, 0.94f);
+        private static readonly Color ColControlHintsBg = new Color(0.03f, 0.06f, 0.13f, 0.90f);
+        private static readonly Color ColKeycapDark = new Color(0.015f, 0.035f, 0.085f, 0.98f);
 
         private const float MinimapDialSize = 164f;
         private const float MinimapInnerSize = 144f;
@@ -71,11 +74,13 @@ namespace BeyondTheBlue.Overworld
 
         private TMP_FontAsset _font;
         private TMP_FontAsset _displayFont;
+        private TMP_FontAsset _subheaderFont;
         private TMP_FontAsset _numericFont;
 
         private Canvas _canvas;
         private RectTransform _canvasRect;
         private GameObject _hudContentRoot;
+        private GameObject _explorationHudRoot;
         private bool _hudVisible = true;
         private bool _pausedExplorationForMap;
         private int _lastMapToggleFrame = -1;
@@ -174,8 +179,10 @@ namespace BeyondTheBlue.Overworld
             public Image Bg;
             public Image FiligreeRim;
             public Image AccentBar;
+            public Image PortraitHalo;
             public Image PortraitImg;
             public TextMeshProUGUI MonogramText;
+            public Image LeaderDiamond;
             public Image KeyBadgeBg;
             public TextMeshProUGUI KeyBadgeText;
             public TextMeshProUGUI NameText;
@@ -258,6 +265,9 @@ namespace BeyondTheBlue.Overworld
             if (_hudContentRoot != null)
                 _hudContentRoot.SetActive(visible);
 
+            if (visible && _explorationHudRoot != null)
+                _explorationHudRoot.SetActive(!IsMapOpen);
+
             if (visible && _canvas != null)
                 RefreshHudState();
         }
@@ -269,15 +279,16 @@ namespace BeyondTheBlue.Overworld
             if (forceState == null && _lastMapToggleFrame == Time.frameCount) return;
 
             bool desired = forceState ?? !IsMapOpen;
-            if (desired == IsMapOpen) return;
+            if (desired == IsMapOpen)
+            {
+                // Still enforce exploration HUD isolation so forced preview calls stay 100% clean
+                ApplyMapOverlayIsolation(desired);
+                return;
+            }
 
             _lastMapToggleFrame = Time.frameCount;
             _mapModalRoot.SetActive(desired);
-
-            if (_controlHintsRoot != null)
-                _controlHintsRoot.SetActive(!desired);
-
-            UpdateToastPositionForMapState();
+            ApplyMapOverlayIsolation(desired);
 
             if (desired)
             {
@@ -305,7 +316,29 @@ namespace BeyondTheBlue.Overworld
                         explorer.SetExplorationEnabled(true);
                 }
                 _pausedExplorationForMap = false;
+                RefreshHudState();
             }
+        }
+
+        private void ApplyMapOverlayIsolation(bool mapOpen)
+        {
+            // Hide ALL exploration HUD containers (Minimap, Zone Card, Top-Right Utility Strip,
+            // Party Swap Strip, World Markers, Interact Pill, Zone Banner, Control Hints) whenever the World Map is open!
+            if (_explorationHudRoot != null)
+                _explorationHudRoot.SetActive(!mapOpen);
+
+            if (_controlHintsRoot != null)
+                _controlHintsRoot.SetActive(!mapOpen);
+
+            if (mapOpen)
+            {
+                if (_interactPillRoot != null) _interactPillRoot.SetActive(false);
+                if (_toastRoot != null) _toastRoot.SetActive(false);
+                if (_zoneBannerRoot != null) _zoneBannerRoot.SetActive(false);
+                HideAllWorldMarkers();
+            }
+
+            UpdateToastPositionForMapState();
         }
 
         public void ShowToast(string title, string subtitle, Color? accent = null, float duration = 2.8f)
@@ -337,9 +370,9 @@ namespace BeyondTheBlue.Overworld
         private void UpdateToastPositionForMapState()
         {
             if (_toastRect == null) return;
-            // Sits at -24 when World Map modal (top at -100) is open so it never overlaps modal header;
+            // Sits at -12 when expanded 1140x610 Astral Chart modal (top at -55) is open so it never overlaps modal header;
             // sits at -66 during exploration so it clears Top-Right pills at every aspect ratio!
-            _toastRect.anchoredPosition = new Vector2(0f, IsMapOpen ? -24f : -66f);
+            _toastRect.anchoredPosition = new Vector2(0f, IsMapOpen ? -12f : -66f);
         }
 
         public void ShowZoneBanner(string zoneName)
@@ -538,7 +571,7 @@ namespace BeyondTheBlue.Overworld
                 _interactPillRoot.SetActive(false);
             }
 
-            if (showToast)
+            if (showToast && !showMap)
             {
                 ShowToast("WAYPOINT ATTUNED", "Starlight Colonnade Plaza  •  Fast Travel Unlocked", ColSkyCyan, 3.0f);
                 if (_toastGroup != null) _toastGroup.alpha = 1f;
@@ -550,8 +583,12 @@ namespace BeyondTheBlue.Overworld
 
             if (_zoneBannerRoot != null) _zoneBannerRoot.SetActive(false);
             ToggleFastTravelMap(showMap);
-            UpdateMinimapVisuals();
-            UpdateWorldMarkers();
+            ApplyMapOverlayIsolation(showMap);
+            if (!showMap)
+            {
+                UpdateMinimapVisuals();
+                UpdateWorldMarkers();
+            }
             Canvas.ForceUpdateCanvases();
         }
 
@@ -744,6 +781,7 @@ namespace BeyondTheBlue.Overworld
                 : Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
             _font = (uiTheme != null && uiTheme.BodyFont != null) ? uiTheme.BodyFont : fallbackFont;
             _displayFont = (uiTheme != null && uiTheme.DisplayFont != null) ? uiTheme.DisplayFont : _font;
+            _subheaderFont = (uiTheme != null && uiTheme.SubheaderFont != null) ? uiTheme.SubheaderFont : _font;
             _numericFont = (uiTheme != null && uiTheme.NumericFont != null) ? uiTheme.NumericFont : _font;
 
             var canvasGo = new GameObject("BeyondTheBlue_OverworldHUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -762,14 +800,19 @@ namespace BeyondTheBlue.Overworld
             StretchFull(hudRoot);
             _hudContentRoot = hudRoot.gameObject;
 
-            BuildWorldMarkersLayer(hudRoot);
-            BuildTopLeftMinimap(hudRoot);
-            BuildZoneObjectiveCard(hudRoot);
-            BuildTopRightActionStrip(hudRoot);
-            BuildPartySwapStrip(hudRoot);
-            BuildContextInteractPill(hudRoot);
-            BuildZoneBanner(hudRoot);
-            BuildBottomControlHints(hudRoot);
+            // Dedicated Exploration HUD Layer (hidden cleanly as a unit whenever the Astral Chart World Map is open!)
+            RectTransform explorationRoot = CreateRect("ExplorationHudLayer", hudRoot);
+            StretchFull(explorationRoot);
+            _explorationHudRoot = explorationRoot.gameObject;
+
+            BuildWorldMarkersLayer(explorationRoot);
+            BuildTopLeftMinimap(explorationRoot);
+            BuildZoneObjectiveCard(explorationRoot);
+            BuildTopRightActionStrip(explorationRoot);
+            BuildPartySwapStrip(explorationRoot);
+            BuildContextInteractPill(explorationRoot);
+            BuildZoneBanner(explorationRoot);
+            BuildBottomControlHints(explorationRoot);
             BuildFastTravelMapModal(hudRoot);
             BuildToastBanner(hudRoot);
 
@@ -872,8 +915,8 @@ namespace BeyondTheBlue.Overworld
             Image leftBar = CreateImage("LeftGoldAccent", card, null, ColGold);
             SetAnchored(leftBar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(6f, 0f), new Vector2(4f, -16f));
 
-            // Row 1: Current Zone Name in DisplayFont (gold-tinted)
-            _zoneCardTitleText = CreateTmp("ZoneTitle", card, "MERIDIAN SKIFF WHARF", 14.5f, FontStyles.Bold, ColGoldSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f, fontOverride: _displayFont);
+            // Row 1: Current Zone Name in SubheaderFont (Marcellus, crisp sunlit legibility)
+            _zoneCardTitleText = CreateTmp("ZoneTitle", card, "MERIDIAN SKIFF WHARF", 14.5f, FontStyles.Bold, ColGoldSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f, fontOverride: _subheaderFont, outlineWidth: 0.16f);
             SetAnchored(_zoneCardTitleText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(18f, -8f), new Vector2(-28f, 22f));
 
             // Subtle hairline divider
@@ -947,62 +990,76 @@ namespace BeyondTheBlue.Overworld
         private void BuildPartySwapStrip(RectTransform parent)
         {
             RectTransform container = CreateRect("PartySwapStrip", parent);
-            // 4 cards x 56h + 3 x 8px gaps = 248px height, cleanly anchored middle-right
-            SetAnchored(container, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-18f, -10f), new Vector2(188f, 248f));
+            // 4 slanted translucent cutout badges x 58h + 3 x 8px gaps = 256px height, cleanly anchored middle-right
+            SetAnchored(container, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-20f, -10f), new Vector2(198f, 256f));
 
             for (int i = 0; i < 4; i++)
             {
                 int slotIdx = i;
-                Button btn = CreatePanelButton($"PartySlot_{i}", container, ColBgCard, () =>
+                Button btn = CreatePanelButton($"PartySlot_{i}", container, new Color(0.04f, 0.08f, 0.17f, 0.78f), () =>
                 {
                     if (explorer != null)
                         explorer.TrySwapLeader(slotIdx, true);
                 });
                 RectTransform rt = btn.GetComponent<RectTransform>();
-                float yPos = -(i * 64f);
-                SetAnchored(rt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, yPos), new Vector2(188f, 56f));
+                float yPos = -(i * 66f);
+                SetAnchored(rt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, yPos), new Vector2(198f, 58f));
 
-                // Gold filigree active-leader highlight frame
+                Image slotBg = btn.GetComponent<Image>();
+                AddSlant(slotBg, 0.11f);
+
+                // Slanted gold filigree active-leader highlight frame
                 Image rim = CreateImage("ActiveGoldRim", rt,
                     (uiTheme != null && uiTheme.GoldFiligreeFrameSprite != null) ? uiTheme.GoldFiligreeFrameSprite : _sprites.RoundedPanel,
                     ColGold);
                 rim.type = Image.Type.Sliced;
                 StretchFull(rim.rectTransform);
+                AddSlant(rim, 0.11f);
                 rim.gameObject.SetActive(false);
 
-                // Left Hero Accent Stripe
+                // Slanted Left Hero / Active-Leader Accent Stripe
                 Image accentBar = CreateImage("AccentBar", rt, null, ColSkyCyan);
-                SetAnchored(accentBar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(4f, 0f), new Vector2(4f, -12f));
+                SetAnchored(accentBar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(5f, 0f), new Vector2(4.5f, -10f));
+                AddSlant(accentBar, 0.11f);
 
-                // Portrait Medallion Box (42x42)
-                RectTransform portBox = CreatePanel("PortraitBox", rt, new Color(0.03f, 0.06f, 0.14f, 0.94f), new Vector2(42f, 42f));
-                SetAnchored(portBox, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(42f, 42f));
+                // Zero-Box Transparent Cutout Portrait Slot (NO opaque blue square box!)
+                RectTransform portSlot = CreateRect("PortraitCutoutSlot", rt);
+                SetAnchored(portSlot, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 1f), new Vector2(48f, 52f));
 
-                Image portImg = CreateImage("Portrait", portBox, null, Color.white);
+                Image portHalo = CreateImage("PortraitHalo", portSlot, AnimeUiSprites.RadialGlowHalo, new Color(0.30f, 0.88f, 1.00f, 0.24f));
+                SetAnchored(portHalo.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(54f, 54f));
+
+                Image portImg = CreateImage("Portrait", portSlot, null, Color.white);
                 portImg.preserveAspect = true;
-                SetAnchored(portImg.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-4f, -4f));
+                StretchFull(portImg.rectTransform);
                 portImg.gameObject.SetActive(false);
 
-                TextMeshProUGUI mono = CreateTmp("Monogram", portBox, "?", 17f, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, fontOverride: _displayFont);
+                TextMeshProUGUI mono = CreateTmp("Monogram", portSlot, "?", 20f, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, fontOverride: _displayFont, outlineWidth: 0.18f);
                 StretchFull(mono.rectTransform);
 
-                // Hero Name
-                TextMeshProUGUI nameTxt = CreateTmp("HeroName", rt, "Soraia Kael", 13.5f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 10.5f);
-                SetAnchored(nameTxt.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(60f, -7f), new Vector2(-88f, 19f));
+                // Crisp Golden Active-Leader Diamond Indicator beside Hero Name
+                Image leaderDiamond = CreateImage("LeaderDiamond", rt, _sprites.DiamondPip, ColGold);
+                SetAnchored(leaderDiamond.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(64f, -17f), new Vector2(9f, 9f));
+                leaderDiamond.gameObject.SetActive(false);
 
-                // Key Badge [1]..[4]
-                RectTransform keyBox = CreatePanel("KeyBadge", rt, ColBgDark, new Vector2(22f, 20f));
-                SetAnchored(keyBox, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-7f, -7f), new Vector2(22f, 20f));
+                // Hero Name (crisp navy outline against sunlit sky)
+                TextMeshProUGUI nameTxt = CreateTmp("HeroName", rt, "Soraia Kael", 13.5f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 10.5f, outlineWidth: 0.16f);
+                SetAnchored(nameTxt.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(64f, -7f), new Vector2(-101f, 20f));
+
+                // Slanted Key Badge [1]..[4]
+                RectTransform keyBox = CreatePanel("KeyBadge", rt, ColKeycapDark, new Vector2(22f, 20f));
+                SetAnchored(keyBox, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-9f, -7f), new Vector2(22f, 20f));
                 Image keyBg = keyBox.GetComponent<Image>();
+                AddSlant(keyBg, 0.11f);
                 TextMeshProUGUI keyTxt = CreateTmp("KeyNum", keyBox, (i + 1).ToString(), 11.5f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.Center, fontOverride: _numericFont);
                 StretchFull(keyTxt.rectTransform);
 
                 // Element / Active Sub-tag
-                TextMeshProUGUI subTag = CreateTmp("SubTag", rt, "IRON", 10.2f, FontStyles.Bold, ColTextSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 8.5f, fontOverride: _numericFont);
-                SetAnchored(subTag.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(60f, 18f), new Vector2(-70f, 14f));
+                TextMeshProUGUI subTag = CreateTmp("SubTag", rt, "IRON", 10.2f, FontStyles.Bold, ColTextSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 8.5f, fontOverride: _numericFont, outlineWidth: 0.14f);
+                SetAnchored(subTag.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(64f, 19f), new Vector2(-74f, 14f));
 
                 // Slanted HP Bar Track
-                RectTransform hpTrack = CreateSlantedMaskedBar("HpTrack", rt, new Vector2(58f, -41f), new Vector2(120f, 8f), new Color(0.03f, 0.06f, 0.13f, 0.95f));
+                RectTransform hpTrack = CreateSlantedMaskedBar("HpTrack", rt, new Vector2(62f, -43f), new Vector2(124f, 8f), new Color(0.02f, 0.05f, 0.12f, 0.94f));
                 Image hpFill = CreateSolidBarFill("HpFill", hpTrack, ColEmerald);
                 SetBarWidth(hpFill, 1f);
 
@@ -1011,11 +1068,13 @@ namespace BeyondTheBlue.Overworld
                     Root = btn.gameObject,
                     Rect = rt,
                     Button = btn,
-                    Bg = btn.GetComponent<Image>(),
+                    Bg = slotBg,
                     FiligreeRim = rim,
                     AccentBar = accentBar,
+                    PortraitHalo = portHalo,
                     PortraitImg = portImg,
                     MonogramText = mono,
+                    LeaderDiamond = leaderDiamond,
                     KeyBadgeBg = keyBg,
                     KeyBadgeText = keyTxt,
                     NameText = nameTxt,
@@ -1062,8 +1121,8 @@ namespace BeyondTheBlue.Overworld
         private void BuildToastBanner(RectTransform parent)
         {
             // Reward / System Toast Banner (rendered above Fast-Travel Map so locked-waypoint notices show crisply!)
-            RectTransform toast = CreatePanel("ToastBanner", parent, ColBgDark, new Vector2(390f, 54f), withGoldFiligree: true);
-            SetAnchored(toast, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -66f), new Vector2(390f, 54f));
+            RectTransform toast = CreatePanel("ToastBanner", parent, new Color(0.03f, 0.06f, 0.14f, 0.93f), new Vector2(404f, 54f), withGoldFiligree: true);
+            SetAnchored(toast, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -66f), new Vector2(404f, 54f));
             _toastRect = toast;
             _toastRoot = toast.gameObject;
             _toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
@@ -1075,10 +1134,10 @@ namespace BeyondTheBlue.Overworld
             _toastPip = CreateImage("ToastDiamond", toast, _sprites.DiamondPip, ColGold);
             SetAnchored(_toastPip.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(16f, 16f));
 
-            _toastTitleText = CreateTmp("ToastTitle", toast, "TREASURE CLAIMED", 14.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f, fontOverride: _displayFont);
+            _toastTitleText = CreateTmp("ToastTitle", toast, "TREASURE CLAIMED", 14.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f, fontOverride: _subheaderFont, outlineWidth: 0.18f);
             SetAnchored(_toastTitleText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(38f, -7f), new Vector2(-48f, 20f));
 
-            _toastSubtitleText = CreateTmp("ToastSub", toast, "+240 Gems  •  +2 Resonance Tokens", 12.2f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineLeft, autoSizeMin: 10f);
+            _toastSubtitleText = CreateTmp("ToastSub", toast, "+240 Gems  •  +2 Resonance Tokens", 12.2f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineLeft, autoSizeMin: 10f, outlineWidth: 0.16f);
             SetAnchored(_toastSubtitleText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(38f, 7f), new Vector2(-48f, 18f));
 
             _toastRoot.SetActive(false);
@@ -1114,26 +1173,69 @@ namespace BeyondTheBlue.Overworld
 
         private void BuildBottomControlHints(RectTransform parent)
         {
-            RectTransform bar = CreatePanel("ControlHintsBar", parent, new Color(0.03f, 0.07f, 0.15f, 0.74f), new Vector2(748f, 30f));
-            SetAnchored(bar, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(748f, 30f));
+            // Sunlit Marble Contrast Hardening: rich deep sapphire bar (0.90 alpha) + crisp dark keycaps + 0.18f SDF outlines
+            const float barW = 782f;
+            const float barH = 34f;
+            RectTransform bar = CreatePanel("ControlHintsBar", parent, ColControlHintsBg, new Vector2(barW, barH));
+            SetAnchored(bar, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(barW, barH));
             _controlHintsRoot = bar.gameObject;
 
-            const string hints =
-                "<color=#FFD66B>[WASD]</color> Move   •   " +
-                "<color=#FFD66B>[Shift]</color> Sprint   •   " +
-                "<color=#FFD66B>[LMB]</color> Strike   •   " +
-                "<color=#FFD66B>[RMB/QE]</color> Orbit   •   " +
-                "<color=#FFD66B>[1-4]</color> Swap   •   " +
-                "<color=#FFD66B>[M]</color> Map   •   " +
-                "<color=#FFD66B>[H]</color> Hub";
+            Image topHairline = CreateImage("HintsTopHairline", bar, null, new Color(1f, 0.84f, 0.36f, 0.38f));
+            SetAnchored(topHairline.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-24f, 1.5f));
 
-            TextMeshProUGUI txt = CreateTmp("HintsTxt", bar, hints, 12f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.Center, autoSizeMin: 9.5f);
-            SetAnchored(txt.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-18f, 0f));
+            (string key, string label, float keyW, float labelW)[] entries =
+            {
+                ("WASD", "Move", 44f, 40f),
+                ("Shift", "Sprint", 40f, 52f),
+                ("LMB", "Strike", 38f, 44f),
+                ("RMB/QE", "Orbit", 56f, 36f),
+                ("1-4", "Swap", 28f, 38f),
+                ("M", "Map", 22f, 32f),
+                ("H", "Hub", 22f, 32f)
+            };
+
+            const float keyToLabelGap = 6f;
+            const float entryGap = 18f;
+            float totalW = 0f;
+            for (int i = 0; i < entries.Length; i++)
+            {
+                totalW += entries[i].keyW + keyToLabelGap + entries[i].labelW;
+                if (i < entries.Length - 1) totalW += entryGap;
+            }
+
+            float cursorX = (barW - totalW) * 0.5f;
+            for (int i = 0; i < entries.Length; i++)
+            {
+                var e = entries[i];
+
+                // Dark crisp keycap badge
+                RectTransform cap = CreatePanel($"KeyCap_{e.key}", bar, ColKeycapDark, new Vector2(e.keyW, 21f));
+                SetAnchored(cap, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(cursorX, 0f), new Vector2(e.keyW, 21f));
+                Image capTop = CreateImage("CapRim", cap, null, new Color(1f, 0.82f, 0.28f, 0.65f));
+                SetAnchored(capTop.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-4f, 1.5f));
+
+                TextMeshProUGUI keyTxt = CreateTmp($"KeyTxt_{e.key}", cap, e.key, 11.2f, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, fontOverride: _numericFont, outlineWidth: 0.18f);
+                StretchFull(keyTxt.rectTransform);
+
+                cursorX += e.keyW + keyToLabelGap;
+
+                TextMeshProUGUI lblTxt = CreateTmp($"HintLbl_{e.label}", bar, e.label, 12f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineLeft, outlineWidth: 0.18f);
+                SetAnchored(lblTxt.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(cursorX, 0f), new Vector2(e.labelW, 22f));
+
+                cursorX += e.labelW;
+
+                if (i < entries.Length - 1)
+                {
+                    Image sepDot = CreateImage($"HintSep_{i}", bar, _sprites.DiamondPip, new Color(1f, 0.84f, 0.42f, 0.48f));
+                    SetAnchored(sepDot.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(cursorX + entryGap * 0.5f, 0f), new Vector2(5f, 5f));
+                    cursorX += entryGap;
+                }
+            }
         }
 
         private void BuildFastTravelMapModal(RectTransform parent)
         {
-            // Container holding sibling dim-backdrop (click outside to dismiss) + centered 920x520 modal window
+            // Container holding full-screen darkened backdrop (alpha = 0.86) + expanded 1140x610 Astral Chart modal
             RectTransform modalRootRt = CreateRect("FastTravelMapModal", parent);
             StretchFull(modalRootRt);
             _mapModalRoot = modalRootRt.gameObject;
@@ -1142,14 +1244,14 @@ namespace BeyondTheBlue.Overworld
             backdropGo.transform.SetParent(modalRootRt, false);
             StretchFull(backdropGo.GetComponent<RectTransform>());
             Image backdropImg = backdropGo.GetComponent<Image>();
-            backdropImg.color = new Color(0.02f, 0.05f, 0.12f, 0.72f);
+            backdropImg.color = new Color(0.02f, 0.04f, 0.10f, 0.86f);
             Button backdropBtn = backdropGo.GetComponent<Button>();
             backdropBtn.navigation = new Navigation { mode = Navigation.Mode.None };
             backdropBtn.onClick.AddListener(() => ToggleFastTravelMap(false));
 
-            // Centered 920x520 Celestial Glass Modal (sibling after backdrop so clicking inside modal never bubbles to dismiss!)
-            RectTransform modal = CreatePanel("MapModalWindow", modalRootRt, ColBgDark, new Vector2(920f, 520f), withGoldFiligree: true);
-            SetAnchored(modal, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920f, 520f));
+            // Centered 1140x610 Near-Fullscreen Astral Chart Modal (sibling after backdrop so clicking inside never dismisses!)
+            RectTransform modal = CreatePanel("MapModalWindow", modalRootRt, new Color(0.03f, 0.07f, 0.15f, 0.96f), new Vector2(1140f, 610f), withGoldFiligree: true);
+            SetAnchored(modal, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1140f, 610f));
 
             Image topGoldBar = CreateImage("TopGoldBar", modal, null, ColGold);
             SetAnchored(topGoldBar.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-18f, 3f));
@@ -1158,37 +1260,37 @@ namespace BeyondTheBlue.Overworld
             Image headerPip = CreateImage("HeaderPip", modal, _sprites.DiamondPip, ColGold);
             SetAnchored(headerPip.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(20f, -29f), new Vector2(14f, 14f));
 
-            TextMeshProUGUI headerTitle = CreateTmp("MapTitle", modal, "MERIDIAN ARCHIPELAGO  —  WORLD MAP", 18.5f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 14f, fontOverride: _displayFont);
-            SetAnchored(headerTitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(42f, -29f), new Vector2(460f, 28f));
+            TextMeshProUGUI headerTitle = CreateTmp("MapTitle", modal, "MERIDIAN ARCHIPELAGO  —  ASTRAL CHART", 20f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 15f, fontOverride: _displayFont, outlineWidth: 0.16f);
+            SetAnchored(headerTitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(44f, -29f), new Vector2(540f, 30f));
 
-            _worldMapZoneMetaText = CreateTmp("MapZoneMeta", modal, "LOCATION: MERIDIAN SKIFF WHARF", 12.5f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineRight, autoSizeMin: 10f, fontOverride: _numericFont);
-            SetAnchored(_worldMapZoneMetaText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-132f, -29f), new Vector2(290f, 24f));
+            _worldMapZoneMetaText = CreateTmp("MapZoneMeta", modal, "LOCATION: MERIDIAN SKIFF WHARF", 13f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineRight, autoSizeMin: 10.5f, fontOverride: _numericFont);
+            SetAnchored(_worldMapZoneMetaText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-136f, -29f), new Vector2(360f, 24f));
 
             Button closeBtn = CreatePanelButton("BtnCloseMap", modal, new Color(0.18f, 0.12f, 0.22f, 0.94f), () => ToggleFastTravelMap(false));
-            SetAnchored(closeBtn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-18f, -29f), new Vector2(104f, 30f));
+            SetAnchored(closeBtn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-18f, -29f), new Vector2(108f, 30f));
             TextMeshProUGUI closeTxt = CreateTmp("CloseTxt", closeBtn.GetComponent<RectTransform>(), "[ESC] CLOSE", 12f, FontStyles.Bold, ColGoldSoft, TextAlignmentOptions.Center, fontOverride: _numericFont);
             StretchFull(closeTxt.rectTransform);
 
             // Header Divider
-            Image hdrDiv = CreateImage("HeaderDivider", modal, null, new Color(1f, 0.85f, 0.45f, 0.25f));
-            SetAnchored(hdrDiv.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -52f), new Vector2(-36f, 1.5f));
+            Image hdrDiv = CreateImage("HeaderDivider", modal, null, new Color(1f, 0.85f, 0.45f, 0.28f));
+            SetAnchored(hdrDiv.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(-36f, 1.5f));
 
-            // Left Archipelago Map Viewport (636x444)
-            RectTransform mapFrame = CreatePanel("MapViewportFrame", modal, new Color(0.03f, 0.06f, 0.14f, 0.96f), new Vector2(636f, 444f), withGoldFiligree: true);
-            SetAnchored(mapFrame, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(18f, 16f), new Vector2(636f, 444f));
+            // Left Archipelago Map Viewport (798 x 524)
+            RectTransform mapFrame = CreatePanel("MapViewportFrame", modal, new Color(0.025f, 0.055f, 0.13f, 0.98f), new Vector2(798f, 524f), withGoldFiligree: true);
+            SetAnchored(mapFrame, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(18f, 18f), new Vector2(798f, 524f));
 
-            // Exact 1.2:1 inner map canvas (520x433) matching X:[-60,+60] (120m) x Z:[-85,+15] (100m) 1:1!
+            // Exact 1.2:1 inner map canvas (612x510) matching X:[-60,+60] (120m) x Z:[-85,+15] (100m) 1:1!
             _worldMapCanvasRect = CreateRect("WorldMapCanvas", mapFrame);
-            SetAnchored(_worldMapCanvasRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520f, 433f));
+            SetAnchored(_worldMapCanvasRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(612f, 510f));
 
             _worldMapImage = CreateImage("ArchipelagoHighResMap", _worldMapCanvasRect, _archipelagoMapSprite, Color.white);
             StretchFull(_worldMapImage.rectTransform);
 
-            // Subtle Compass N Indicator inside Map Viewport (procedural chevron + ASCII N, zero missing glyphs!)
+            // Subtle Compass N Indicator inside Map Viewport
             Image northIcon = CreateImage("MapNorthChevron", mapFrame, _playerChevronSprite, ColGold);
-            SetAnchored(northIcon.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, -12f), new Vector2(13f, 13f));
-            TextMeshProUGUI northBadge = CreateTmp("MapNorth", mapFrame, "N", 12.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, fontOverride: _numericFont);
-            SetAnchored(northBadge.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-10f, -10f), new Vector2(16f, 18f));
+            SetAnchored(northIcon.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-32f, -14f), new Vector2(14f, 14f));
+            TextMeshProUGUI northBadge = CreateTmp("MapNorth", mapFrame, "N", 13.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, fontOverride: _numericFont);
+            SetAnchored(northBadge.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -12f), new Vector2(16f, 18f));
 
             // Static Architectural Landmark Labels anchored directly onto exact archipelago world coordinates
             BuildWorldMapLandmarkLabel("MERIDIAN SKIFF WHARF", new Vector2(0f, -79.2f), ColTextIce);
@@ -1198,10 +1300,10 @@ namespace BeyondTheBlue.Overworld
             BuildWorldMapLandmarkLabel("MERIDIAN GATE SANCTUM", new Vector2(0f, 11.4f), ColGold);
 
             // Dynamic Shortcut Bridge Tag
-            RectTransform bridgeTagPanel = CreatePanel("BridgeTag", _worldMapCanvasRect, new Color(0.03f, 0.06f, 0.14f, 0.84f), new Vector2(118f, 18f));
+            RectTransform bridgeTagPanel = CreatePanel("BridgeTag", _worldMapCanvasRect, new Color(0.03f, 0.06f, 0.14f, 0.88f), new Vector2(130f, 20f));
             Vector2 bridgeNorm = WorldXZToNormalized(-16.5f, -15.5f);
-            SetAnchored(bridgeTagPanel, bridgeNorm, bridgeNorm, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(118f, 18f));
-            _worldMapBridgeTagText = CreateTmp("BridgeTagTxt", bridgeTagPanel, "SKY-BRIDGE LOCKED", 9.5f, FontStyles.Bold, ColGoldSoft, TextAlignmentOptions.Center, autoSizeMin: 8f, fontOverride: _numericFont);
+            SetAnchored(bridgeTagPanel, bridgeNorm, bridgeNorm, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(130f, 20f));
+            _worldMapBridgeTagText = CreateTmp("BridgeTagTxt", bridgeTagPanel, "SKY-BRIDGE LOCKED", 10f, FontStyles.Bold, ColGoldSoft, TextAlignmentOptions.Center, autoSizeMin: 8.5f, fontOverride: _numericFont);
             StretchFull(_worldMapBridgeTagText.rectTransform);
 
             // Dynamic Pins Container (Chests, Pylons, Enemies, NPCs, Boss, Clickable Waypoints)
@@ -1211,49 +1313,50 @@ namespace BeyondTheBlue.Overworld
             // Live Player Position Marker + Camera Cone on World Map
             Image mapCone = CreateImage("WorldMapViewCone", _worldMapCanvasRect, _viewConeSprite, new Color(0.38f, 0.90f, 1.00f, 0.45f));
             _worldMapViewConeRect = mapCone.rectTransform;
-            SetAnchored(_worldMapViewConeRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(62f, 62f));
+            SetAnchored(_worldMapViewConeRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(68f, 68f));
 
             Image mapArrow = CreateImage("WorldMapPlayerArrow", _worldMapCanvasRect, _playerChevronSprite, Color.white);
             _worldMapPlayerArrowRect = mapArrow.rectTransform;
-            SetAnchored(_worldMapPlayerArrowRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(20f, 20f));
+            SetAnchored(_worldMapPlayerArrowRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(22f, 22f));
 
-            // Right Side Column (240x444): Fast-Travel Beacons List + Progress + Legend
-            RectTransform sideCol = CreatePanel("MapSideColumn", modal, ColBgGlass, new Vector2(240f, 444f));
-            SetAnchored(sideCol, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-18f, 16f), new Vector2(240f, 444f));
+            // Right Side Column (widened 290 x 524): Fast-Travel Beacons List + Progress + Legend
+            RectTransform sideCol = CreatePanel("MapSideColumn", modal, ColBgGlass, new Vector2(290f, 524f));
+            SetAnchored(sideCol, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-18f, 18f), new Vector2(290f, 524f));
 
-            // Section 1: Fast-Travel Beacons
-            TextMeshProUGUI wpHdr = CreateTmp("WpHdr", sideCol, "FAST-TRAVEL BEACONS", 12.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, fontOverride: _displayFont);
-            SetAnchored(wpHdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(12f, -10f), new Vector2(-24f, 20f));
+            // Section 1: Fast-Travel Beacons (SubheaderFont for crisp readability)
+            TextMeshProUGUI wpHdr = CreateTmp("WpHdr", sideCol, "FAST-TRAVEL BEACONS", 13.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, fontOverride: _subheaderFont);
+            SetAnchored(wpHdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(14f, -12f), new Vector2(-28f, 20f));
 
-            TextMeshProUGUI wpHint = CreateTmp("WpHint", sideCol, "Click any attuned beacon to teleport", 10.5f, FontStyles.Normal, ColTextSoft, TextAlignmentOptions.MidlineLeft);
-            SetAnchored(wpHint.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(12f, -29f), new Vector2(-24f, 15f));
+            TextMeshProUGUI wpHint = CreateTmp("WpHint", sideCol, "Click any attuned beacon to teleport", 11f, FontStyles.Normal, ColTextSoft, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(wpHint.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(14f, -32f), new Vector2(-28f, 16f));
 
             _worldMapWaypointListContainer = CreateRect("WaypointList", sideCol);
-            SetAnchored(_worldMapWaypointListContainer, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -48f), new Vector2(-20f, 132f));
+            SetAnchored(_worldMapWaypointListContainer, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(-20f, 152f));
 
             // Section 2: Exploration Progress
-            Image div1 = CreateImage("SideDiv1", sideCol, null, new Color(1f, 0.85f, 0.45f, 0.22f));
-            SetAnchored(div1.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -186f), new Vector2(-24f, 1.5f));
+            Image div1 = CreateImage("SideDiv1", sideCol, null, new Color(1f, 0.85f, 0.45f, 0.24f));
+            SetAnchored(div1.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -212f), new Vector2(-28f, 1.5f));
 
-            TextMeshProUGUI progHdr = CreateTmp("ProgHdr", sideCol, "ARCHIPELAGO PROGRESS", 12f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, fontOverride: _displayFont);
-            SetAnchored(progHdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(12f, -194f), new Vector2(-24f, 18f));
+            TextMeshProUGUI progHdr = CreateTmp("ProgHdr", sideCol, "ARCHIPELAGO PROGRESS", 13f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, fontOverride: _subheaderFont);
+            SetAnchored(progHdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(14f, -222f), new Vector2(-28f, 20f));
 
-            _worldMapProgressText = CreateTmp("ProgBody", sideCol, "", 12f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 10f, fontOverride: _numericFont);
-            SetAnchored(_worldMapProgressText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(12f, -214f), new Vector2(-24f, 66f));
+            _worldMapProgressText = CreateTmp("ProgBody", sideCol, "", 12.8f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 10.5f, fontOverride: _numericFont);
+            _worldMapProgressText.lineSpacing = 4f;
+            SetAnchored(_worldMapProgressText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(14f, -246f), new Vector2(-28f, 80f));
 
             // Section 3: Crisp Map Legend
-            Image div2 = CreateImage("SideDiv2", sideCol, null, new Color(1f, 0.85f, 0.45f, 0.22f));
-            SetAnchored(div2.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -284f), new Vector2(-24f, 1.5f));
+            Image div2 = CreateImage("SideDiv2", sideCol, null, new Color(1f, 0.85f, 0.45f, 0.24f));
+            SetAnchored(div2.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -334f), new Vector2(-28f, 1.5f));
 
-            TextMeshProUGUI legHdr = CreateTmp("LegHdr", sideCol, "MAP LEGEND", 12f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, fontOverride: _displayFont);
-            SetAnchored(legHdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(12f, -292f), new Vector2(-24f, 18f));
+            TextMeshProUGUI legHdr = CreateTmp("LegHdr", sideCol, "MAP LEGEND", 13f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, fontOverride: _subheaderFont);
+            SetAnchored(legHdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(14f, -344f), new Vector2(-28f, 20f));
 
-            float ly = -314f;
-            CreateLegendRow(sideCol, ly, _sprites.DiamondPip, ColSkyCyan, "Waypoint Beacon (Fast Travel)"); ly -= 21f;
-            CreateLegendRow(sideCol, ly, _squarePipSprite, ColGold, "Unopened Sky-Vault Chest"); ly -= 21f;
-            CreateLegendRow(sideCol, ly, _sprites.DiamondPip, ColViolet, "Resonance Bridge Pylon"); ly -= 21f;
-            CreateLegendRow(sideCol, ly, _sprites.FilledCircle, ColMint, "Sky Sanctuary Ally / NPC"); ly -= 21f;
-            CreateLegendRow(sideCol, ly, _sprites.FilledCircle, ColCrimson, "Active Patrol Enemy"); ly -= 21f;
+            float ly = -370f;
+            CreateLegendRow(sideCol, ly, _sprites.DiamondPip, ColSkyCyan, "Waypoint Beacon (Fast Travel)"); ly -= 24f;
+            CreateLegendRow(sideCol, ly, _squarePipSprite, ColGold, "Unopened Sky-Vault Chest"); ly -= 24f;
+            CreateLegendRow(sideCol, ly, _sprites.DiamondPip, ColViolet, "Resonance Bridge Pylon"); ly -= 24f;
+            CreateLegendRow(sideCol, ly, _sprites.FilledCircle, ColMint, "Sky Sanctuary Ally / NPC"); ly -= 24f;
+            CreateLegendRow(sideCol, ly, _sprites.FilledCircle, ColCrimson, "Active Patrol Enemy"); ly -= 24f;
             CreateLegendRow(sideCol, ly, _starEmblemSprite, ColGold, "Boss: Warden Veyr");
 
             _mapModalRoot.SetActive(false);
@@ -1262,12 +1365,12 @@ namespace BeyondTheBlue.Overworld
         private void BuildWorldMapLandmarkLabel(string text, Vector2 worldXZ, Color color)
         {
             Vector2 norm = WorldXZToNormalized(worldXZ.x, worldXZ.y);
-            RectTransform pill = CreatePanel($"Landmark_{text}", _worldMapCanvasRect, new Color(0.03f, 0.06f, 0.14f, 0.78f), new Vector2(154f, 18f));
-            SetAnchored(pill, norm, norm, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(154f, 18f));
+            RectTransform pill = CreatePanel($"Landmark_{text}", _worldMapCanvasRect, new Color(0.03f, 0.06f, 0.14f, 0.86f), new Vector2(174f, 20f));
+            SetAnchored(pill, norm, norm, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(174f, 20f));
             pill.GetComponent<Image>().raycastTarget = false;
 
-            TextMeshProUGUI lbl = CreateTmp("Lbl", pill, text, 9.6f, FontStyles.Bold, color, TextAlignmentOptions.Center, autoSizeMin: 7.5f, fontOverride: _displayFont);
-            SetAnchored(lbl.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-6f, 0f));
+            TextMeshProUGUI lbl = CreateTmp("Lbl", pill, text, 10.5f, FontStyles.Bold, color, TextAlignmentOptions.Center, autoSizeMin: 8.5f, fontOverride: _subheaderFont, outlineWidth: 0.16f);
+            SetAnchored(lbl.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-8f, 0f));
         }
 
         private void CreateLegendRow(RectTransform parent, float topY, Sprite iconSprite, Color iconColor, string label)
@@ -1414,15 +1517,33 @@ namespace BeyondTheBlue.Overworld
             bool isActive,
             bool snapImmediate)
         {
-            slot.Bg.color = isActive ? ColBgCardActive : ColBgCard;
+            slot.Bg.color = isActive
+                ? new Color(0.11f, 0.22f, 0.40f, 0.90f)
+                : new Color(0.04f, 0.08f, 0.17f, 0.76f);
             slot.FiligreeRim.gameObject.SetActive(isActive);
             slot.AccentBar.color = isActive ? ColGold : accentColor;
+
+            if (slot.PortraitHalo != null)
+            {
+                Color haloCol = isActive ? ColGold : accentColor;
+                haloCol.a = isActive ? 0.48f : 0.22f;
+                slot.PortraitHalo.color = haloCol;
+            }
+
+            if (slot.LeaderDiamond != null)
+                slot.LeaderDiamond.gameObject.SetActive(isActive);
+
+            // Shift hero name slightly right when active golden leader diamond is visible (keeps 5px+ clearance before slanted KeyBadge)
+            float nameLeftX = isActive ? 77f : 64f;
+            float nameWidthInset = isActive ? -114f : -101f;
+            SetAnchored(slot.NameText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(nameLeftX, -7f), new Vector2(nameWidthInset, 20f));
+
             slot.NameText.text = string.IsNullOrEmpty(heroName) ? "Wayfarer" : heroName;
             slot.NameText.color = isActive ? Color.white : ColTextIce;
             slot.SubTagText.text = subTag;
             slot.SubTagText.color = isActive ? ColGoldSoft : ColTextSoft;
 
-            slot.KeyBadgeBg.color = isActive ? ColGold : ColBgDark;
+            slot.KeyBadgeBg.color = isActive ? ColGold : ColKeycapDark;
             slot.KeyBadgeText.color = isActive ? new Color(0.05f, 0.08f, 0.14f, 1f) : ColTextIce;
 
             if (portrait != null)
@@ -1804,11 +1925,11 @@ namespace BeyondTheBlue.Overworld
                 Image diamond = CreateImage("NpcDiamond", root, _sprites.DiamondPip, ColMint);
                 SetAnchored(diamond.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(14f, 14f));
 
-                RectTransform namePill = CreatePanel("NpcNamePill", root, new Color(0.03f, 0.07f, 0.16f, 0.80f), new Vector2(138f, 20f));
-                SetAnchored(namePill, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(138f, 20f));
+                RectTransform namePill = CreatePanel("NpcNamePill", root, new Color(0.03f, 0.06f, 0.14f, 0.92f), new Vector2(146f, 22f));
+                SetAnchored(namePill, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(146f, 22f));
                 namePill.GetComponent<Image>().raycastTarget = false;
 
-                TextMeshProUGUI nameTxt = CreateTmp("NpcName", namePill, item.DisplayName ?? "Ally", 11.2f, FontStyles.Bold, ColMint, TextAlignmentOptions.Center, autoSizeMin: 9f);
+                TextMeshProUGUI nameTxt = CreateTmp("NpcName", namePill, item.DisplayName ?? "Ally", 11.5f, FontStyles.Bold, ColMint, TextAlignmentOptions.Center, autoSizeMin: 9f, outlineWidth: 0.18f);
                 SetAnchored(nameTxt.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-8f, 0f));
 
                 root.gameObject.SetActive(false);
@@ -1838,10 +1959,10 @@ namespace BeyondTheBlue.Overworld
                 ring.fillClockwise = true;
                 StretchFull(ring.rectTransform);
 
-                TextMeshProUGUI symTxt = CreateTmp("AlertSym", badgeBg.rectTransform, "?", 16f, FontStyles.Bold, ColAmber, TextAlignmentOptions.Center, fontOverride: _numericFont);
+                TextMeshProUGUI symTxt = CreateTmp("AlertSym", badgeBg.rectTransform, "?", 16f, FontStyles.Bold, ColAmber, TextAlignmentOptions.Center, fontOverride: _numericFont, outlineWidth: 0.18f);
                 StretchFull(symTxt.rectTransform);
 
-                TextMeshProUGUI nameTxt = CreateTmp("EnemyName", root, enemy.EncounterDisplayName ?? "", 10.5f, FontStyles.Bold, ColCrimson, TextAlignmentOptions.Center, autoSizeMin: 8.5f);
+                TextMeshProUGUI nameTxt = CreateTmp("EnemyName", root, enemy.EncounterDisplayName ?? "", 10.5f, FontStyles.Bold, ColCrimson, TextAlignmentOptions.Center, autoSizeMin: 8.5f, outlineWidth: 0.18f);
                 SetAnchored(nameTxt.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 16f));
 
                 root.gameObject.SetActive(false);
@@ -2125,29 +2246,29 @@ namespace BeyondTheBlue.Overworld
             pinBtn.onClick.AddListener(() => onClick?.Invoke());
             _worldMapDynamicObjects.Add(pinGo);
 
-            // Side-Column Quick-Travel Row Button (fits up to 3 beacons cleanly in 132px height)
+            // Side-Column Quick-Travel Row Button (fits up to 3 beacons cleanly in widened 290px column!)
             if (listIndex >= 3) return;
             Button rowBtn = CreatePanelButton($"WpListRow_{listIndex}", _worldMapWaypointListContainer,
                 isAttuned ? new Color(0.08f, 0.20f, 0.34f, 0.94f) : new Color(0.06f, 0.09f, 0.16f, 0.80f),
                 onClick);
             RectTransform rowRt = rowBtn.GetComponent<RectTransform>();
-            SetAnchored(rowRt, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -(listIndex * 43f)), new Vector2(0f, 38f));
+            SetAnchored(rowRt, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -(listIndex * 50f)), new Vector2(0f, 44f));
 
             Image rowPip = CreateImage("RowPip", rowRt, _sprites.DiamondPip, pinCol);
-            SetAnchored(rowPip.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(9f, 0f), new Vector2(12f, 12f));
+            SetAnchored(rowPip.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(12f, 12f));
 
             string titleStr = !string.IsNullOrWhiteSpace(displayName) ? displayName : (!string.IsNullOrWhiteSpace(zoneName) ? zoneName : $"Beacon {listIndex + 1}");
-            TextMeshProUGUI rowTitle = CreateTmp("RowTitle", rowRt, titleStr, 11.0f, FontStyles.Bold, isAttuned ? Color.white : ColTextSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 8.2f);
-            SetAnchored(rowTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(25f, -4f), new Vector2(-78f, 17f));
+            TextMeshProUGUI rowTitle = CreateTmp("RowTitle", rowRt, titleStr, 11.8f, FontStyles.Bold, isAttuned ? Color.white : ColTextSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 9.0f);
+            SetAnchored(rowTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(26f, -5f), new Vector2(-96f, 18f));
 
             string zoneStr = !string.IsNullOrWhiteSpace(zoneName) && !string.Equals(zoneName, titleStr, StringComparison.OrdinalIgnoreCase)
                 ? zoneName
                 : (isAttuned ? "Fast-Travel Ready" : "Attune Beacon on Foot");
-            TextMeshProUGUI rowZone = CreateTmp("RowZone", rowRt, zoneStr, 9.4f, FontStyles.Normal, isAttuned ? ColSkyCyan : ColTextSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 7.8f);
-            SetAnchored(rowZone.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(25f, 4f), new Vector2(-78f, 14f));
+            TextMeshProUGUI rowZone = CreateTmp("RowZone", rowRt, zoneStr, 9.8f, FontStyles.Normal, isAttuned ? ColSkyCyan : ColTextSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 8.2f);
+            SetAnchored(rowZone.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(26f, 5f), new Vector2(-96f, 15f));
 
             TextMeshProUGUI rowStatus = CreateTmp("RowStatus", rowRt, isAttuned ? "TRAVEL >" : "LOCKED", 10.5f, FontStyles.Bold, isAttuned ? ColSkyCyan : ColLocked, TextAlignmentOptions.MidlineRight, fontOverride: _numericFont);
-            SetAnchored(rowStatus.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-9f, 0f), new Vector2(62f, 20f));
+            SetAnchored(rowStatus.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-8f, 0f), new Vector2(56f, 20f));
 
             _worldMapDynamicObjects.Add(rowBtn.gameObject);
         }
@@ -3043,6 +3164,14 @@ namespace BeyondTheBlue.Overworld
             return img;
         }
 
+        private static void AddSlant(Graphic graphic, float shearX = 0.11f)
+        {
+            if (graphic == null) return;
+            UiSlantEffect slant = graphic.gameObject.GetComponent<UiSlantEffect>();
+            if (slant == null) slant = graphic.gameObject.AddComponent<UiSlantEffect>();
+            slant.shearX = shearX;
+        }
+
         private TextMeshProUGUI CreateTmp(
             string name,
             Transform parent,
@@ -3053,7 +3182,8 @@ namespace BeyondTheBlue.Overworld
             TextAlignmentOptions align,
             bool wrap = false,
             float autoSizeMin = 0f,
-            TMP_FontAsset fontOverride = null)
+            TMP_FontAsset fontOverride = null,
+            float outlineWidth = 0f)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
             go.transform.SetParent(parent, false);
@@ -3074,6 +3204,11 @@ namespace BeyondTheBlue.Overworld
                 tmp.enableAutoSizing = true;
                 tmp.fontSizeMin = autoSizeMin;
                 tmp.fontSizeMax = fontSize;
+            }
+            if (outlineWidth > 0f)
+            {
+                tmp.outlineWidth = outlineWidth;
+                tmp.outlineColor = ColOutlineNavy;
             }
             return tmp;
         }

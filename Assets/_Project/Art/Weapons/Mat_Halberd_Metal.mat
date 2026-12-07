@@ -61,6 +61,7 @@ Material:
     - _DepthRimIntensity: 0.78
     - _DepthRimThreshold: 0.12
     - _DepthRimWidth: 2
+    - _EnableHemSpring: 0
     - _EnvReflectStrength: 1.38
     - _FaceMode: 0
     - _HairMode: 0
@@ -103,6 +104,7 @@ Material:
     - _RimColor: {r: 0.78, g: 0.9, b: 1, a: 1}
     - _ShadowColor: {r: 0.38, g: 0.44, b: 0.64, a: 1}
     - _SpecColor: {r: 1, g: 0.94, b: 0.82, a: 1}
+    - _SpringLagWS: {r: 0, g: 0, b: 0, a: 0}
     - _TemperColor: {r: 1.5, g: 0.75, b: 0.15, a: 1}
     - _TerminatorBlushColor: {r: 1, g: 0.47999996, b: 0.33999997, a: 1}
   m_BuildTextureStacks: []

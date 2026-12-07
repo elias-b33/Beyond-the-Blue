@@ -197,32 +197,34 @@ Shader "BeyondTheBlue/ErosionSlashVFX"
                 half3 rimCol = max(_RimDarkColor.rgb, outerCol * 0.38h);
 
                 // Optional HSR-style 5-Star Prismatic Iridescence (distinct jewel Gold -> Hot Rose-Magenta -> Electric-Cyan bands!)
+                half preCoreMix = 0.68h;
                 if (_IridescentStrength > 0.01h)
                 {
                     half fresnel = pow(1.0h - ndotv, 1.45h);
-                    half phase = (half)(IN.uvMain.x * 1.45 + IN.uvMain.y * 0.55 - t * 0.35)
-                               + fresnel * 0.65h + erodeField * 0.22h;
+                    half phase = (half)(IN.uvMain.x * 1.65 + IN.uvMain.y * 0.65 - t * 0.35)
+                               + fresnel * 0.72h + erodeField * 0.20h;
 
-                    // Winner-take-all sharpened bands keep valley channels low so ACES preserves rich chroma instead of clipping white!
-                    half3 prismGold    = half3(2.35h, 1.12h, 0.06h);
-                    half3 prismMagenta = half3(2.30h, 0.12h, 1.45h);
-                    half3 prismCyan    = half3(0.08h, 1.65h, 2.45h);
+                    // Winner-take-all sharpened jewel bands tuned for ACES Filmic chroma preservation (zero flat white clipping!)
+                    half3 prismGold    = half3(1.85h, 0.88h, 0.03h);
+                    half3 prismMagenta = half3(1.82h, 0.07h, 1.15h);
+                    half3 prismCyan    = half3(0.04h, 1.18h, 1.92h);
 
-                    half w0 = pow(saturate(0.5h + 0.5h * cos(6.28318h * (phase + 0.00h))), 3.2h);
-                    half w1 = pow(saturate(0.5h + 0.5h * cos(6.28318h * (phase - 0.3333h))), 3.2h);
-                    half w2 = pow(saturate(0.5h + 0.5h * cos(6.28318h * (phase - 0.6666h))), 3.2h);
+                    half w0 = pow(saturate(0.5h + 0.5h * cos(6.28318h * (phase + 0.00h))), 3.8h);
+                    half w1 = pow(saturate(0.5h + 0.5h * cos(6.28318h * (phase - 0.3333h))), 3.8h);
+                    half w2 = pow(saturate(0.5h + 0.5h * cos(6.28318h * (phase - 0.6666h))), 3.8h);
                     half3 prismOuter = (prismGold * w0 + prismMagenta * w1 + prismCyan * w2) / max(0.001h, w0 + w1 + w2);
 
-                    half m0 = pow(saturate(0.5h + 0.5h * cos(6.28318h * (phase + 0.14h))), 2.6h);
-                    half m1 = pow(saturate(0.5h + 0.5h * cos(6.28318h * (phase - 0.1933h))), 2.6h);
-                    half m2 = pow(saturate(0.5h + 0.5h * cos(6.28318h * (phase - 0.5266h))), 2.6h);
-                    half3 prismMid = (prismGold * m0 + prismMagenta * m1 + prismCyan * m2) / max(0.001h, m0 + m1 + m2) * 1.15h;
+                    half m0 = pow(saturate(0.5h + 0.5h * cos(6.28318h * (phase + 0.16h))), 3.2h);
+                    half m1 = pow(saturate(0.5h + 0.5h * cos(6.28318h * (phase - 0.1733h))), 3.2h);
+                    half m2 = pow(saturate(0.5h + 0.5h * cos(6.28318h * (phase - 0.5066h))), 3.2h);
+                    half3 prismMid = (prismGold * m0 + prismMagenta * m1 + prismCyan * m2) / max(0.001h, m0 + m1 + m2) * 1.12h;
 
                     outerCol = lerp(outerCol, prismOuter, _IridescentStrength);
                     midCol   = lerp(midCol,   prismMid,   _IridescentStrength);
-                    burnCol  = lerp(burnCol,  prismMid * 1.05h, _IridescentStrength * 0.85h);
-                    rimCol   = lerp(rimCol,   prismOuter * 0.45h, _IridescentStrength);
-                    coreMask *= lerp(1.0h, 0.42h, _IridescentStrength);
+                    burnCol  = lerp(burnCol,  prismMid * 1.04h, _IridescentStrength * 0.90h);
+                    rimCol   = lerp(rimCol,   prismOuter * 0.52h, _IridescentStrength);
+                    coreMask = pow(coreMask, lerp(1.0h, 2.2h, _IridescentStrength)) * lerp(1.0h, 0.42h, _IridescentStrength);
+                    preCoreMix = lerp(0.68h, 0.18h, _IridescentStrength);
                 }
 
                 // 4-Stop Smooth Saturated Sakuga Hue Walk (ZERO muddy black/charcoal outer halos!):
@@ -236,7 +238,7 @@ Shader "BeyondTheBlue/ErosionSlashVFX"
                 col = lerp(col, midCol, midGrad);
                 col = lerp(col, burnCol, saturate(burnBand * 0.82h));
                 half3 preCoreBridge = lerp(midCol, _CoreColor.rgb, 0.46h);
-                col = lerp(col, preCoreBridge, preCoreGrad * 0.68h);
+                col = lerp(col, preCoreBridge, preCoreGrad * preCoreMix);
                 col = lerp(col, _CoreColor.rgb, coreMask);
 
                 // Soft scene-depth fade guarded cleanly against unbound/invalid depth textures
