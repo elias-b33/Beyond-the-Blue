@@ -35,9 +35,9 @@ Material:
     - _WindFreq: 0.55
     - _WindSpeed: 2.05
     m_Colors:
-    - _BacklitColor: {r: 1, g: 0.96, b: 0.6, a: 1}
-    - _BottomColor: {r: 0.18, g: 0.54, b: 0.42, a: 1}
-    - _HighlightColor: {r: 0.98, g: 0.96, b: 0.62, a: 1}
-    - _TopColor: {r: 0.56, g: 0.92, b: 0.44, a: 1}
+    - _BacklitColor: {r: 1, g: 0.86, b: 0.46, a: 1}
+    - _BottomColor: {r: 0.16, g: 0.44, b: 0.36, a: 1}
+    - _HighlightColor: {r: 0.88, g: 0.88, b: 0.52, a: 1}
+    - _TopColor: {r: 0.48, g: 0.78, b: 0.38, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

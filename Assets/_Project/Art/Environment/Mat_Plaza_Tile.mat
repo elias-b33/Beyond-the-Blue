@@ -40,19 +40,23 @@ Material:
     - _AerialStrength: 0.52
     - _BumpScale: 0.72
     - _Cull: 2
-    - _EdgeWearStrength: 0.12
-    - _EnvReflectStrength: 0.72
+    - _EdgeWearStrength: 0.04
+    - _EnvReflectStrength: 0.38
     - _HeightFogStrength: 0.45
+    - _MacroRoughVar: 0.18
+    - _MacroVarStrength: 0.24
     - _MetallicScale: 0
     - _MossStrength: 0
-    - _RimStrength: 0.24
+    - _RimStrength: 0.16
     - _ShadowFloor: 0.3
-    - _SmoothnessScale: 0.44
+    - _SmoothnessScale: 0.36
     - _UseArmPacking: 1
     m_Colors:
-    - _BaseColor: {r: 0.95, g: 0.95, b: 0.97, a: 1}
+    - _BaseColor: {r: 0.82, g: 0.79, b: 0.74, a: 1}
     - _EdgeWearColor: {r: 1, g: 0.95, b: 0.85, a: 1}
+    - _MacroCoolTint: {r: 0.88, g: 0.93, b: 1.03, a: 1}
+    - _MacroWarmTint: {r: 1.06, g: 1.01, b: 0.93, a: 1}
     - _MossColor: {r: 0.21999997, g: 0.45999992, b: 0.27999997, a: 1}
-    - _ShadowTint: {r: 0.32, g: 0.44, b: 0.76, a: 1}
+    - _ShadowTint: {r: 0.34, g: 0.5, b: 0.84, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -39,18 +39,18 @@ Material:
     m_Floats:
     - _ArenaRadius: 8.05
     - _BumpScale: 0.78
-    - _EnvReflectStrength: 0.84
+    - _EnvReflectStrength: 0.46
     - _RunePulse: 0.85
     - _TileScale: 0.28
     m_Colors:
     - _ArenaCenter: {r: 0, g: 0, b: 0.5, a: 0}
-    - _BaseTint: {r: 0.92, g: 0.93, b: 0.96, a: 1}
+    - _BaseTint: {r: 0.82, g: 0.8, b: 0.77, a: 1}
     - _CliffRockColor: {r: 0.28, g: 0.36, b: 0.5, a: 1}
-    - _GoldTrimColor: {r: 0.96, g: 0.78, b: 0.34, a: 1}
+    - _GoldTrimColor: {r: 0.96, g: 0.76, b: 0.3, a: 1}
     - _MossColor: {r: 0.22, g: 0.48, b: 0.3, a: 1}
     - _RuneGlowColor: {r: 0.3, g: 1.8, b: 2.8, a: 1}
     - _StoneBaseColor: {r: 0.5, g: 0.55, b: 0.64, a: 1}
     - _StoneLightColor: {r: 0.76, g: 0.73, b: 0.68, a: 1}
-    - _StoneShadowColor: {r: 0.3, g: 0.42, b: 0.74, a: 1}
+    - _StoneShadowColor: {r: 0.28, g: 0.42, b: 0.76, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

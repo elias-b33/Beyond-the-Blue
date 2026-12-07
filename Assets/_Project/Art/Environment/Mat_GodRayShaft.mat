@@ -26,10 +26,10 @@ Material:
     m_Ints: []
     m_Floats:
     - _FresnelPower: 2.45
-    - _Intensity: 0.14
+    - _Intensity: 0.11
     - _MoteSpeed: 0.22
     - _SoftDepth: 2.8
     m_Colors:
-    - _RayColor: {r: 1.32, g: 1.16, b: 0.82, a: 1}
+    - _RayColor: {r: 1.38, g: 1.06, b: 0.62, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

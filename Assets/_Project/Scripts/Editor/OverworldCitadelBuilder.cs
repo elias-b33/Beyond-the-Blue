@@ -59,11 +59,13 @@ namespace BeyondTheBlue.Editor
 
             Material plazaTileMat = LoadOrCreateMaterial($"{envDir}/Mat_Plaza_Tile.mat", archShader);
             ConfigureArchMaterial(plazaTileMat, plazaDiff, plazaNorm, plazaArm,
-                baseColor: new Color(0.95f, 0.95f, 0.97f, 1f), bumpScale: 0.72f,
-                metallicScale: 0.0f, smoothnessScale: 0.44f,
-                shadowTint: new Color(0.32f, 0.44f, 0.76f, 1f), shadowFloor: 0.30f,
-                mossStrength: 0.0f, edgeWear: 0.12f, rimStrength: 0.24f, aerial: 0.52f, heightFog: 0.45f,
-                useArmPacking: true, envReflect: 0.72f);
+                baseColor: new Color(0.82f, 0.79f, 0.74f, 1f), bumpScale: 0.72f,
+                metallicScale: 0.0f, smoothnessScale: 0.36f,
+                shadowTint: new Color(0.34f, 0.50f, 0.84f, 1f), shadowFloor: 0.30f,
+                mossStrength: 0.0f, edgeWear: 0.04f, rimStrength: 0.16f, aerial: 0.52f, heightFog: 0.45f,
+                useArmPacking: true, envReflect: 0.38f);
+            if (plazaTileMat.HasProperty("_MacroVarStrength")) plazaTileMat.SetFloat("_MacroVarStrength", 0.24f);
+            EditorUtility.SetDirty(plazaTileMat);
 
             // Dedicated Painterly Anime Grass Meadow Shader for Whispering Blossom Garden (zero marble brick seams!)
             Shader grassGroundShader = Shader.Find("BeyondTheBlue/StylizedGrassGround") ?? archShader;
@@ -72,14 +74,14 @@ namespace BeyondTheBlue.Editor
             {
                 gardenLawnMat.SetTexture("_BaseMap", null);
                 gardenLawnMat.SetTexture("_BumpMap", null);
-                gardenLawnMat.SetColor("_SunlitColor",      new Color(0.68f, 0.89f, 0.54f, 1f));
-                gardenLawnMat.SetColor("_EmeraldColor",     new Color(0.40f, 0.74f, 0.52f, 1f));
-                gardenLawnMat.SetColor("_GrassShadowColor", new Color(0.32f, 0.56f, 0.72f, 1f));
-                gardenLawnMat.SetColor("_PetalColor",       new Color(1.00f, 0.74f, 0.86f, 1f));
-                gardenLawnMat.SetFloat("_PetalDensity", 0.46f);
+                gardenLawnMat.SetColor("_SunlitColor",      new Color(0.54f, 0.76f, 0.42f, 1f));
+                gardenLawnMat.SetColor("_EmeraldColor",     new Color(0.28f, 0.58f, 0.38f, 1f));
+                gardenLawnMat.SetColor("_GrassShadowColor", new Color(0.24f, 0.46f, 0.66f, 1f));
+                gardenLawnMat.SetColor("_PetalColor",       new Color(1.00f, 0.72f, 0.85f, 1f));
+                gardenLawnMat.SetFloat("_PetalDensity", 0.58f);
                 gardenLawnMat.SetFloat("_WindSpeed", 1.25f);
-                gardenLawnMat.SetFloat("_WindSheenStrength", 0.34f);
-                gardenLawnMat.SetFloat("_RimStrength", 0.34f);
+                gardenLawnMat.SetFloat("_WindSheenStrength", 0.22f);
+                gardenLawnMat.SetFloat("_RimStrength", 0.20f);
                 EditorUtility.SetDirty(gardenLawnMat);
             }
             else
@@ -94,15 +96,21 @@ namespace BeyondTheBlue.Editor
 
             Material blossomLeafMat = LoadOrCreateMaterial($"{envDir}/Mat_BlossomFoliage.mat", foliageShader);
             if (leafTex != null && blossomLeafMat.HasProperty("_BaseMap")) blossomLeafMat.SetTexture("_BaseMap", leafTex);
-            blossomLeafMat.SetColor("_TopColor", new Color(1.00f, 0.70f, 0.84f, 1f));
-            blossomLeafMat.SetColor("_BottomColor", new Color(0.78f, 0.36f, 0.58f, 1f));
-            blossomLeafMat.SetColor("_HighlightColor", new Color(1.00f, 0.94f, 0.97f, 1f));
-            blossomLeafMat.SetColor("_BacklitColor", new Color(1.00f, 0.78f, 0.90f, 1f));
+            blossomLeafMat.SetColor("_TopColor", new Color(0.94f, 0.56f, 0.74f, 1f));
+            blossomLeafMat.SetColor("_BottomColor", new Color(0.62f, 0.24f, 0.46f, 1f));
+            blossomLeafMat.SetColor("_HighlightColor", new Color(1.00f, 0.86f, 0.90f, 1f));
+            blossomLeafMat.SetColor("_BacklitColor", new Color(1.00f, 0.66f, 0.82f, 1f));
             blossomLeafMat.SetFloat("_Cutoff", 0.42f);
             blossomLeafMat.SetFloat("_WindSpeed", 1.65f);
             blossomLeafMat.SetFloat("_WindAmplitude", 0.12f);
             if (blossomLeafMat.HasProperty("_ColorReplace")) blossomLeafMat.SetFloat("_ColorReplace", 0.92f);
             EditorUtility.SetDirty(blossomLeafMat);
+
+            // Warm Honey-Amber Lantern Globe Material (triggers clean selective Bloom > 1.28 inside cool sapphire shade!)
+            Material warmLanternGlassMat = LoadOrCreateMaterial($"{envDir}/Mat_Lantern_WarmAmber.mat", unlitShader);
+            if (warmLanternGlassMat.HasProperty("_BaseColor"))
+                warmLanternGlassMat.SetColor("_BaseColor", new Color(2.40f, 1.38f, 0.42f, 1f));
+            EditorUtility.SetDirty(warmLanternGlassMat);
 
             // Dedicated Animated Translucent Anime Water Shader for the Astrolabe Fountain!
             Shader waterShader = Shader.Find("BeyondTheBlue/StylizedWater") ?? archShader;
@@ -311,7 +319,28 @@ namespace BeyondTheBlue.Editor
                     Quaternion.Euler(0f, ei.yaw, 0f), applyImporterRemap: false);
             }
 
-            // Sky-Lantern Planters & Banners lining Wharf, Starlight Plaza & Whispering Blossom Garden!
+            // Sky-Lantern Planters (warm amber glass + Forward+ practical golden point lights!) & Banners
+            var lanternMatMap = new Dictionary<string, Material>(envMatMap)
+            {
+                ["Mat_Sanctuary_Crystal"] = warmLanternGlassMat
+            };
+            var warmLightsRoot = new GameObject("Citadel_WarmLanternLights").transform;
+            warmLightsRoot.SetParent(citadelRoot, false);
+
+            void SpawnWarmPoolLight(string lightName, Vector3 worldPos, Color col, float intensity, float range)
+            {
+                var lGo = new GameObject(lightName);
+                lGo.transform.SetParent(warmLightsRoot, false);
+                lGo.transform.position = worldPos;
+                Light pt = lGo.AddComponent<Light>();
+                pt.type = LightType.Point;
+                pt.color = col;
+                pt.intensity = intensity;
+                pt.range = range;
+                pt.shadows = LightShadows.None;
+                lGo.AddComponent<UniversalAdditionalLightData>();
+            }
+
             (Vector3 pos, float yaw)[] lanterns =
             {
                 (new Vector3(-4.9f, -4.80f, -57.8f),   0f),
@@ -329,8 +358,20 @@ namespace BeyondTheBlue.Editor
                 (new Vector3(-42.5f,-2.40f, -28.6f),  35f),
                 (new Vector3(-42.5f,-2.40f, -39.4f), 145f),
             };
+            Color lanternAmber = new Color(1.00f, 0.66f, 0.26f);
             for (int i = 0; i < lanterns.Length; i++)
-                InstantiateEnvMesh($"{envDir}/Prop_SkyLanternPlanter.fbx", $"SkyLanternPlanter_{i}", propsRoot, lanterns[i].pos, Vector3.one, envMatMap, Quaternion.Euler(0f, lanterns[i].yaw, 0f));
+            {
+                InstantiateEnvMesh($"{envDir}/Prop_SkyLanternPlanter.fbx", $"SkyLanternPlanter_{i}", propsRoot,
+                    lanterns[i].pos, Vector3.one, lanternMatMap, Quaternion.Euler(0f, lanterns[i].yaw, 0f), applyImporterRemap: false);
+                SpawnWarmPoolLight($"LanternWarmLight_{i}", lanterns[i].pos + Vector3.up * 2.25f, lanternAmber, 3.0f, 8.5f);
+            }
+
+            // Warm Hero Landmark Focal Pools (Gazebo Chandelier, Triumphal Arch Sconces, Fountain Armillary, Observatory Solar Core!)
+            SpawnWarmPoolLight("Gazebo_ChandelierGlow",  new Vector3(-48.5f,  0.85f, -34.0f), new Color(1.00f, 0.70f, 0.30f), 4.6f, 12.5f);
+            SpawnWarmPoolLight("TriumphArch_SconceWest", new Vector3( -4.8f,  0.40f, -20.6f), new Color(1.00f, 0.68f, 0.28f), 3.6f, 10.0f);
+            SpawnWarmPoolLight("TriumphArch_SconceEast", new Vector3(  4.8f,  0.40f, -20.6f), new Color(1.00f, 0.68f, 0.28f), 3.6f, 10.0f);
+            SpawnWarmPoolLight("Fountain_ArmillaryGlow", new Vector3(  0.0f,  0.45f, -34.0f), new Color(1.00f, 0.78f, 0.42f), 3.2f, 10.5f);
+            SpawnWarmPoolLight("Orrery_SolarCoreGlow",   new Vector3( 43.0f,  1.40f, -34.0f), new Color(1.00f, 0.72f, 0.28f), 4.8f, 13.0f);
 
             InstantiateEnvMesh($"{envDir}/SanctuaryBanner.fbx", "WharfBanner_West", propsRoot, new Vector3(-10.5f, -1.6f, -61.0f), new Vector3(0.9f, 0.9f, 0.9f), envMatMap);
             InstantiateEnvMesh($"{envDir}/SanctuaryBanner.fbx", "WharfBanner_East", propsRoot, new Vector3( 10.5f, -1.6f, -61.0f), new Vector3(0.9f, 0.9f, 0.9f), envMatMap);

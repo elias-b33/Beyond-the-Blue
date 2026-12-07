@@ -35,9 +35,9 @@ Material:
     - _Opacity: 0.94
     - _SoftIntersectDepth: 4.5
     m_Colors:
-    - _CloudLitColor: {r: 1, g: 0.97, b: 0.9, a: 1}
-    - _CloudMidColor: {r: 0.62, g: 0.8, b: 0.98, a: 1}
-    - _CloudShadowColor: {r: 0.28, g: 0.48, b: 0.82, a: 1}
+    - _CloudLitColor: {r: 0.94, g: 0.88, b: 0.78, a: 1}
+    - _CloudMidColor: {r: 0.5, g: 0.68, b: 0.88, a: 1}
+    - _CloudShadowColor: {r: 0.22, g: 0.38, b: 0.7, a: 1}
     - _ScrollSpeed: {r: 0.007, g: 0.004, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

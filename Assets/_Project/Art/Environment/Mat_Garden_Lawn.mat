@@ -46,22 +46,22 @@ Material:
     - _HeightFogStrength: 0.48
     - _MetallicScale: 0
     - _MossStrength: 0.48
-    - _PetalDensity: 0.46
-    - _RimStrength: 0.34
+    - _PetalDensity: 0.58
+    - _RimStrength: 0.2
     - _ShadowFloor: 0.34
     - _SmoothnessScale: 0.14
     - _UseArmPacking: 1
-    - _WindSheenStrength: 0.34
+    - _WindSheenStrength: 0.22
     - _WindSpeed: 1.25
     - _WindWaveScale: 0.14
     m_Colors:
     - _BaseColor: {r: 0.32, g: 0.72, b: 0.36, a: 1}
     - _EdgeWearColor: {r: 1, g: 0.95, b: 0.85, a: 1}
-    - _EmeraldColor: {r: 0.4, g: 0.74, b: 0.52, a: 1}
-    - _GrassShadowColor: {r: 0.32, g: 0.56, b: 0.72, a: 1}
+    - _EmeraldColor: {r: 0.28, g: 0.58, b: 0.38, a: 1}
+    - _GrassShadowColor: {r: 0.24, g: 0.46, b: 0.66, a: 1}
     - _MossColor: {r: 0.21999997, g: 0.45999992, b: 0.27999997, a: 1}
-    - _PetalColor: {r: 1, g: 0.74, b: 0.86, a: 1}
+    - _PetalColor: {r: 1, g: 0.72, b: 0.85, a: 1}
     - _ShadowTint: {r: 0.18, g: 0.44, b: 0.56, a: 1}
-    - _SunlitColor: {r: 0.68, g: 0.89, b: 0.54, a: 1}
+    - _SunlitColor: {r: 0.54, g: 0.76, b: 0.42, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

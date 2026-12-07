@@ -22,6 +22,10 @@ Shader "BeyondTheBlue/StylizedArchitecture"
         _RimStrength ("Sun-Rim Strength", Range(0, 1)) = 0.30
         _AerialStrength ("Aerial Perspective Strength", Range(0, 1.5)) = 0.85
         _HeightFogStrength ("Cloud-Sea Mist Strength", Range(0, 1.5)) = 0.85
+        _MacroVarStrength ("World-Space Travertine Variation", Range(0, 1)) = 0.0
+        _MacroWarmTint ("Travertine Warm Tint", Color) = (1.06, 1.01, 0.93, 1)
+        _MacroCoolTint ("Travertine Cool Tint", Color) = (0.88, 0.93, 1.03, 1)
+        _MacroRoughVar ("Travertine Roughness Variation", Range(0, 0.5)) = 0.18
     }
 
     SubShader
@@ -52,6 +56,10 @@ Shader "BeyondTheBlue/StylizedArchitecture"
                 half   _RimStrength;
                 half   _AerialStrength;
                 half   _HeightFogStrength;
+                half   _MacroVarStrength;
+                half4  _MacroWarmTint;
+                half4  _MacroCoolTint;
+                half   _MacroRoughVar;
             CBUFFER_END
 
             half BTB_ArchHash21(float2 p)
@@ -186,10 +194,23 @@ Shader "BeyondTheBlue/StylizedArchitecture"
                 half upMoss = smoothstep(0.62h, 0.90h, N.y) * saturate(_MossStrength * (0.35h + 0.65h * mossNoise)) * (1.0h - metallic);
                 albedo = lerp(albedo, _MossColor.rgb * (0.78h + 0.30h * aoTex), upMoss * 0.72h);
 
-                // Grounded grout/crevice darkening + sunlit highlight ONLY on convex unoccluded upward bevels!
+                // Optional world-space warm/cool travertine macro variation (breaks repeating plaza tile grids!)
+                if (_MacroVarStrength > 0.001h)
+                {
+                    half slabHash = BTB_ArchHash21(floor(IN.positionWS.xz * 0.50));
+                    half macroFlow = BTB_ArchMossNoise(IN.positionWS.xz * 0.22 + float2(7.3, 19.1));
+                    half varMix = saturate(macroFlow * 0.65h + slabHash * 0.35h);
+                    half3 travTint = lerp(_MacroCoolTint.rgb, _MacroWarmTint.rgb, varMix);
+                    albedo *= lerp(half3(1.0h, 1.0h, 1.0h), travTint, _MacroVarStrength * (1.0h - metallic));
+                    roughness = saturate(roughness + (slabHash - 0.5h) * _MacroRoughVar * _MacroVarStrength);
+                    smoothness = 1.0h - roughness;
+                }
+
+                // Grounded grout/crevice darkening + sunlit highlight ONLY on true angled convex bevels (never flat horizontal floors!)
                 albedo *= lerp(0.78h, 1.0h, aoTex);
-                half convexBevel = saturate(aoTex) * smoothstep(0.35h, 0.85h, N.y) * smoothstep(0.10h, 0.70h, ndotl);
-                half edgeWear = saturate(convexBevel * _EdgeWearStrength * 0.85h);
+                half bevelAngleMask = smoothstep(0.35h, 0.82h, N.y) * (1.0h - smoothstep(0.92h, 0.99h, N.y));
+                half convexBevel = saturate(aoTex) * bevelAngleMask * smoothstep(0.10h, 0.70h, ndotl);
+                half edgeWear = saturate(convexBevel * _EdgeWearStrength * 0.45h);
                 albedo = lerp(albedo, _EdgeWearColor.rgb, edgeWear * (1.0h - metallic * 0.45h));
 
                 // Clean URP Screen-Space Ambient Occlusion separated into indirect vs direct channels!
@@ -202,17 +223,17 @@ Shader "BeyondTheBlue/StylizedArchitecture"
                 half indirectAO = aoTex * aoFactor.indirectAmbientOcclusion;
                 half directAO   = lerp(0.76h, 1.0h, aoTex) * aoFactor.directAmbientOcclusion;
 
-                // Main Sun Key + Crisp Semi-PBR Anime Contrast
-                half diff = smoothstep(-0.08h, 0.38h, ndotl);
+                // Main Sun Key + Sculptural Honkai Amphoreus Semi-PBR Slope Gradation (separates floors from vertical columns!)
+                half diff = lerp(smoothstep(-0.08h, 0.42h, ndotl), saturate(ndotl), 0.35h);
                 half shadow = mainLight.shadowAttenuation;
                 half litTerm = diff * shadow;
 
                 half3 shadowTintCol = lerp(_ShadowTint.rgb, _ShadowTint.rgb * 0.44h, saturate(_BTB_DomainDim));
-                half3 directDiffuse = lerp(shadowTintCol * _ShadowFloor * 1.48h * indirectAO, mainLight.color * directAO, litTerm);
+                half3 directDiffuse = lerp(shadowTintCol * _ShadowFloor * 1.40h * indirectAO, mainLight.color * directAO, litTerm);
                 half3 ambient = SampleSH(N) * 0.22h * indirectAO;
                 half3 col = albedo * (1.0h - metallic * 0.72h) * (directDiffuse + ambient);
 
-                // Forward+ 5-arg Skybox/Probe IBL Reflection (neutralize cool sky blue on gold so antique gold gleams rich 24K!)
+                // Forward+ 5-arg Skybox/Probe IBL Reflection (shadow-gated so cast shadows stay rich sapphire!)
                 half3 R = reflect(-V, N);
                 half3 envSpec = GlossyEnvironmentReflection(R, IN.positionWS, roughness, indirectAO, screenUV);
                 envSpec = min(envSpec, half3(2.4h, 2.4h, 2.6h));
@@ -221,12 +242,12 @@ Shader "BeyondTheBlue/StylizedArchitecture"
                 half fresnel = pow(1.0h - saturate(dot(N, V)), 4.0h);
                 half3 F0 = lerp(half3(0.05h, 0.05h, 0.06h), albedo * 1.15h, metallic);
                 half3 specIBL = metalEnv * lerp(F0, lerp(half3(1.0h, 0.98h, 0.95h), albedo * 1.25h, metallic * 0.75h), fresnel * smoothness) * _EnvReflectStrength;
-                col += specIBL * lerp(0.50h, 1.22h, metallic) * lerp(0.48h, 1.0h, litTerm);
+                col += specIBL * lerp(0.45h, 1.22h, metallic) * lerp(0.18h, 1.0h, litTerm);
 
-                // Subtle cool-sky Fresnel sheen on polished alabaster marble & dielectric stonework
+                // Subtle shadow-gated cool-sky Fresnel sheen on polished alabaster marble & dielectric stonework
                 half3 skySheenCol = lerp(half3(0.42h, 0.72h, 1.00h), half3(0.12h, 0.22h, 0.50h), saturate(_BTB_DomainDim));
-                half marbleSheen = fresnel * smoothness * (1.0h - metallic) * (0.28h + 0.36h * saturate(N.y)) * indirectAO;
-                col += skySheenCol * marbleSheen * 0.28h;
+                half marbleSheen = fresnel * smoothness * (1.0h - metallic) * (0.28h + 0.36h * saturate(N.y)) * indirectAO * lerp(0.22h, 1.0h, litTerm);
+                col += skySheenCol * marbleSheen * 0.16h;
 
                 // Crisp Direct Sun Specular + Stylized Warm-Gold Metallic Sheen Lobe
                 half3 H = SafeNormalize(L + V);

@@ -203,16 +203,16 @@ Shader "BeyondTheBlue/StylizedGrassGround"
                 half3 sunlitTipCol = _SunlitColor.rgb * half3(1.16h, 1.12h, 0.88h);
                 grassAlbedo = lerp(grassAlbedo, sunlitTipCol, windCrest * 0.58h);
 
-                // 4. Delicate scattered pink sakura petals resting in natural drifts on the grass
-                float driftCluster = smoothstep(0.32, 0.76, BTB_GrassFBM(xz * 0.26 + float2(19.4, 8.2)));
-                float effDensity = saturate(_PetalDensity * (0.55 + 0.85 * driftCluster));
-                float thresh1 = lerp(0.995, 0.68, effDensity);
-                float thresh2 = lerp(0.995, 0.74, effDensity);
-                half petal1 = BTB_SakuraPetalLayer(xz + float2(0.17, 0.43), 2.15, thresh1);
-                half petal2 = BTB_SakuraPetalLayer(xz + float2(5.31, 2.89), 3.65, thresh2);
+                // 4. Visible painterly pink sakura petals resting in natural drifts on the grass
+                float driftCluster = smoothstep(0.28, 0.74, BTB_GrassFBM(xz * 0.22 + float2(19.4, 8.2)));
+                float effDensity = saturate(_PetalDensity * (0.55 + 0.90 * driftCluster));
+                float thresh1 = lerp(0.995, 0.62, effDensity);
+                float thresh2 = lerp(0.995, 0.70, effDensity);
+                half petal1 = BTB_SakuraPetalLayer(xz + float2(0.17, 0.43), 1.15, thresh1);
+                half petal2 = BTB_SakuraPetalLayer(xz + float2(5.31, 2.89), 1.95, thresh2);
                 half petalMask = saturate(max(petal1, petal2 * 0.88h));
                 half3 petalTint = lerp(_PetalColor.rgb, half3(1.00h, 0.92h, 0.96h), petal2 * 0.45h);
-                half3 albedo = lerp(grassAlbedo, petalTint, petalMask * 0.90h);
+                half3 albedo = lerp(grassAlbedo, petalTint, petalMask * 0.92h);
 
                 // 5. Separated Direct / Indirect URP SSAO
                 AmbientOcclusionFactor aoFactor;
@@ -224,20 +224,20 @@ Shader "BeyondTheBlue/StylizedGrassGround"
                 half indirectAO = aoFactor.indirectAmbientOcclusion;
                 half directAO   = lerp(0.84h, 1.0h, aoFactor.directAmbientOcclusion);
 
-                // 6. Per-pixel 4-cascade shadow receiving + luminous cool cerulean-teal anime grass shadows!
+                // 6. Per-pixel 4-cascade shadow receiving + rich 2.3x WuWa/Honkai cerulean-teal meadow shadows!
                 float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
                 Light mainLight = GetMainLight(shadowCoord, IN.positionWS, half4(1.0h, 1.0h, 1.0h, 1.0h));
                 half3 L = normalize(mainLight.direction);
                 half ndotl = dot(N, L);
-                half diffBand = smoothstep(-0.12h, 0.40h, ndotl);
+                half diffBand = lerp(smoothstep(-0.10h, 0.44h, ndotl), saturate(ndotl), 0.30h);
                 half shadowAtten = mainLight.shadowAttenuation;
                 half litTerm = diffBand * shadowAtten;
 
                 half dim = saturate((half)_BTB_DomainDim);
                 half3 shadowCol = lerp(_GrassShadowColor.rgb, _GrassShadowColor.rgb * 0.38h, dim);
-                half3 ambientSH = SampleSH(N) * 0.24h * indirectAO;
-                half3 litCol = mainLight.color * 0.96h * directAO + ambientSH * 0.72h;
-                half3 unlitCol = shadowCol * lerp(0.76h, 1.0h, indirectAO) + ambientSH * 0.48h;
+                half3 ambientSH = SampleSH(N) * 0.18h * indirectAO;
+                half3 litCol = mainLight.color * 0.94h * directAO + ambientSH * 0.62h;
+                half3 unlitCol = shadowCol * lerp(0.60h, 0.82h, indirectAO) + ambientSH * 0.38h;
                 half3 col = albedo * lerp(unlitCol, litCol, litTerm);
 
                 // Gentle sunlit velvet grazing rim (gives lush anime grass that soft sunlit sheen!)

@@ -135,15 +135,15 @@ Shader "BeyondTheBlue/SkyStoneArena"
                 Light mainLight = GetMainLight(shadowCoord, IN.positionWS, half4(1.0h, 1.0h, 1.0h, 1.0h));
                 half3 L = normalize(mainLight.direction);
                 half ndotl = saturate(dot(N, L));
-                half litShadow = smoothstep(0.06h, 0.52h, ndotl) * mainLight.shadowAttenuation;
+                half litShadow = lerp(smoothstep(0.06h, 0.52h, ndotl), ndotl, 0.32h) * mainLight.shadowAttenuation;
 
-                // Crisp luminous Genshin / Honkai: Star Rail sapphire-periwinkle cast shadows
+                // Crisp luminous Honkai Amphoreus sapphire-periwinkle cast shadows vs warm sunlit travertine
                 half3 shadowCol = lerp(_StoneShadowColor.rgb, _StoneShadowColor.rgb * 0.42h, saturate(_BTB_DomainDim));
-                half3 directDiffuse = lerp(shadowCol * indirectAO, mainLight.color * 0.96h * directAO, litShadow);
-                half3 ambient = SampleSH(N) * 0.25h * indirectAO;
+                half3 directDiffuse = lerp(shadowCol * 0.65h * indirectAO, mainLight.color * 0.94h * directAO, litShadow);
+                half3 ambient = SampleSH(N) * 0.18h * indirectAO;
                 half3 col = albedo * (1.0h - metallic * 0.58h) * (directDiffuse + ambient);
 
-                // Forward+ 5-arg Skybox/Probe IBL across Polished Lapis, Alabaster & Antique Gold (un-crushed!)
+                // Forward+ 5-arg Skybox/Probe IBL across Polished Lapis, Travertine & Antique Gold (shadow-gated!)
                 half3 R = reflect(-V, N);
                 half3 envSpec = GlossyEnvironmentReflection(R, IN.positionWS, roughness, indirectAO, screenUV);
                 envSpec = min(envSpec, half3(2.8h, 2.8h, 3.0h));
@@ -151,12 +151,12 @@ Shader "BeyondTheBlue/SkyStoneArena"
                 half3 metalEnv = lerp(envSpec, half3(envLum, envLum, envLum) * half3(1.16h, 1.04h, 0.84h), metallic * 0.74h);
                 half fresnel = pow(1.0h - saturate(dot(N, V)), 4.0h);
                 half3 F0 = lerp(half3(0.04h, 0.05h, 0.07h), _GoldTrimColor.rgb * 1.15h, metallic);
-                col += metalEnv * lerp(F0, lerp(half3(0.96h, 0.99h, 1.0h), _GoldTrimColor.rgb * 1.25h, metallic * 0.75h), fresnel * smoothness) * _EnvReflectStrength * lerp(0.48h, 1.22h, metallic);
+                col += metalEnv * lerp(F0, lerp(half3(0.96h, 0.99h, 1.0h), _GoldTrimColor.rgb * 1.25h, metallic * 0.75h), fresnel * smoothness) * _EnvReflectStrength * lerp(0.45h, 1.22h, metallic) * lerp(0.22h, 1.0h, litShadow);
 
-                // Subtle cool-sky Fresnel sheen across polished alabaster marble deck
+                // Subtle shadow-gated cool-sky Fresnel sheen across polished alabaster marble deck
                 half3 skySheenCol = lerp(half3(0.42h, 0.72h, 1.00h), half3(0.12h, 0.22h, 0.50h), saturate(_BTB_DomainDim));
-                half marbleSheen = fresnel * smoothness * (1.0h - metallic) * indirectAO;
-                col += skySheenCol * marbleSheen * 0.26h;
+                half marbleSheen = fresnel * smoothness * (1.0h - metallic) * indirectAO * lerp(0.20h, 1.0h, litShadow);
+                col += skySheenCol * marbleSheen * 0.15h;
 
                 // Crisp Direct Sun Specular + Stylized Warm-Gold Metallic Sheen on Inlaid Compass Star & Rings
                 half3 H = SafeNormalize(L + V);

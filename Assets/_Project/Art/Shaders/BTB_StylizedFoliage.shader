@@ -124,38 +124,38 @@ Shader "BeyondTheBlue/StylizedFoliage"
                 Light mainLight = GetMainLight(shadowCoord, IN.positionWS, half4(1.0h, 1.0h, 1.0h, 1.0h));
                 float3 L = normalize(mainLight.direction);
 
-                // Sculptural Ghibli / Genshin spherical canopy cel shading (0.36 shadow floor for rich canopy depth!)
+                // Sculptural Ghibli / WuWa Rinascita spherical canopy cel shading (0.26 shadow floor for rich emerald/sakura depth!)
                 half NdotL = dot(N, L);
-                half shadowTerm = lerp(0.36h, 1.0h, mainLight.shadowAttenuation);
+                half shadowTerm = lerp(0.26h, 1.0h, mainLight.shadowAttenuation);
                 half celBand = smoothstep(-0.18h, 0.30h, NdotL) * shadowTerm;
                 half tipBand = smoothstep(0.46h, 0.82h, NdotL) * shadowTerm;
 
                 half heightGrad = saturate(IN.color.g);
-                // Preserve hand-painted white/gold/sky-blue sanctuary blossoms cleanly
+                // Preserve hand-painted white/gold/sky-blue sanctuary blossoms cleanly (zero 1.45x over-multiplication!)
                 half blossomMask = smoothstep(0.72h, 0.90h, min(tex.r, min(tex.g, tex.b)) + max(0.0h, tex.r - tex.g) * 0.5h);
-                half3 leafTint = lerp(_BottomColor.rgb * 1.45h, _TopColor.rgb * 1.25h, heightGrad);
-                half3 paintedLeaf = tex.rgb * lerp(leafTint, half3(1.0h, 1.0h, 1.0h), 0.52h);
+                half3 leafTint = lerp(_BottomColor.rgb * 1.08h, _TopColor.rgb * 1.02h, heightGrad);
+                half3 paintedLeaf = tex.rgb * lerp(leafTint, half3(1.0h, 1.0h, 1.0h), 0.44h);
 
                 // Biome recolor (e.g. vivid Honkai Sakura rose-pink canopy) preserving painterly brush luminance
-                half leafLuma = saturate(dot(tex.rgb, half3(0.28h, 0.58h, 0.14h)) * 1.38h + 0.14h);
-                half3 biomeLeaf = lerp(_BottomColor.rgb, _TopColor.rgb, saturate(heightGrad * 0.72h + leafLuma * 0.35h)) * lerp(0.78h, 1.18h, leafLuma);
+                half leafLuma = saturate(dot(tex.rgb, half3(0.28h, 0.58h, 0.14h)) * 1.32h + 0.12h);
+                half3 biomeLeaf = lerp(_BottomColor.rgb, _TopColor.rgb, saturate(heightGrad * 0.72h + leafLuma * 0.35h)) * lerp(0.76h, 1.12h, leafLuma);
                 paintedLeaf = lerp(paintedLeaf, biomeLeaf, _ColorReplace);
-                half3 blossomCol = lerp(tex.rgb * 1.12h, _HighlightColor.rgb * 1.08h, _ColorReplace * 0.72h);
+                half3 blossomCol = lerp(tex.rgb * 1.05h, _HighlightColor.rgb * 1.02h, _ColorReplace * 0.72h);
                 half3 baseCol = lerp(paintedLeaf, blossomCol, blossomMask);
-                baseCol = lerp(baseCol, _HighlightColor.rgb, saturate(tipBand * 0.26h + IN.color.b * 0.12h) * (1.0h - blossomMask));
+                baseCol = lerp(baseCol, _HighlightColor.rgb, saturate(tipBand * 0.24h + IN.color.b * 0.10h) * (1.0h - blossomMask));
 
-                half3 shGI = SampleSH(N) * 0.28h;
+                half3 shGI = SampleSH(N) * 0.20h;
 
                 // True Linear-space anime shadow tints:
                 // Emerald trees -> cool turquoise-cerulean (0.12, 0.28, 0.44); Sakura trees -> rich rose-plum (0.32, 0.16, 0.36)
                 half3 shadowTint = lerp(half3(0.12h, 0.28h, 0.44h), half3(0.32h, 0.16h, 0.36h), _ColorReplace);
                 shadowTint = lerp(shadowTint, shadowTint * 0.42h, saturate((half)_BTB_DomainDim));
-                half3 litColor = mainLight.color * 0.98h + shGI * 0.35h;
-                half3 col = baseCol * lerp(shadowTint + shGI * 0.42h, litColor, celBand);
+                half3 litColor = mainLight.color * 0.96h + shGI * 0.30h;
+                half3 col = baseCol * lerp(shadowTint + shGI * 0.36h, litColor, celBand);
 
                 // Shadow-gated golden sunlit backlit leaf translucency!
-                half backlit = pow(saturate(dot(V, -L)), 2.6h) * (0.45h + 0.55h * heightGrad) * lerp(0.25h, 1.0h, mainLight.shadowAttenuation);
-                col += _BacklitColor.rgb * backlit * 0.45h * lerp(1.0h, 0.18h, saturate((half)_BTB_DomainDim));
+                half backlit = pow(saturate(dot(V, -L)), 2.6h) * (0.45h + 0.55h * heightGrad) * lerp(0.22h, 1.0h, mainLight.shadowAttenuation);
+                col += _BacklitColor.rgb * backlit * 0.34h * lerp(1.0h, 0.18h, saturate((half)_BTB_DomainDim));
 
                 // Additional cel lights (Crystal Braziers & Combat VFX softly kissing foliage!)
                 col += BTB_ComputeAdditionalCelLights(IN.positionWS, N, V, screenUV, baseCol, 0.12h) * 0.75h;

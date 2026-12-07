@@ -114,13 +114,15 @@ Material:
     - _DetailNormalMapScale: 1
     - _DstBlend: 0
     - _DstBlendAlpha: 0
-    - _EdgeWearStrength: 0.14
-    - _EnvReflectStrength: 0.58
+    - _EdgeWearStrength: 0.06
+    - _EnvReflectStrength: 0.38
     - _EnvironmentReflections: 1
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
     - _HeightFogStrength: 0.62
+    - _MacroRoughVar: 0.18
+    - _MacroVarStrength: 0.15
     - _Metallic: 0
     - _MetallicScale: 0.02
     - _MossStrength: 0.06
@@ -129,12 +131,12 @@ Material:
     - _QueueOffset: 0
     - _ReceiveShadows: 1
     - _RimPower: 4
-    - _RimStrength: 0.32
+    - _RimStrength: 0.2
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
-    - _ShadowFloor: 0.28
+    - _ShadowFloor: 0.34
     - _Smoothness: 0.35
-    - _SmoothnessScale: 0.34
+    - _SmoothnessScale: 0.3
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
     - _SrcBlend: 1
@@ -146,13 +148,15 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.9, g: 0.89, b: 0.86, a: 1}
+    - _BaseColor: {r: 0.86, g: 0.82, b: 0.76, a: 1}
     - _Color: {r: 0.8399999, g: 0.88, b: 0.94, a: 1}
     - _EdgeWearColor: {r: 1, g: 0.96999997, b: 0.88, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _MacroCoolTint: {r: 0.88, g: 0.93, b: 1.03, a: 1}
+    - _MacroWarmTint: {r: 1.06, g: 1.01, b: 0.93, a: 1}
     - _MossColor: {r: 0.33999997, g: 0.6399999, b: 0.39999998, a: 1}
     - _RimColor: {r: 0.85, g: 0.94, b: 1, a: 1}
-    - _ShadowTint: {r: 0.36, g: 0.48, b: 0.78, a: 1}
+    - _ShadowTint: {r: 0.38, g: 0.52, b: 0.84, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -322,14 +322,31 @@ Shader "BeyondTheBlue/AnimeToon"
                 half skyUp = saturate(N.y * 0.5h + 0.5h);
                 half3 skyBounce = lerp(half3(0.32h, 0.35h, 0.44h), half3(0.56h, 0.66h, 0.82h), skyUp) * (0.50h + 0.50h * combinedAO);
 
-                half ambientWeight = (_FaceMode > 0.5h) ? max(_AmbientLift, 0.22h) : _AmbientLift;
+                half ambientWeight = (_FaceMode > 0.5h) ? max(_AmbientLift, 0.14h) : _AmbientLift;
                 half3 shadowTint = (_FaceMode > 0.5h)
                     ? lerp(_ShadowColor.rgb, half3(0.88h, 0.74h, 0.76h), 0.45h)
                     : _ShadowColor.rgb;
                 half3 shadowColorMix = lerp(shadowTint, half3(1.0h, 1.0h, 1.0h), 0.38h);
 
-                // Lit side: crisp warm sun irradiance + subtle SH ambient lift
-                half3 litIrradiance = rampLitCol * mainLight.color + shGI * ambientWeight;
+                // Lit side: 30% white-balance preservation on anime faces + luminance-preserving soft-knee irradiance clamp!
+                // Keeps sunlit skin creamy peach-porcelain (zero Bloom & zero ACES chalk-white bleach!)
+                half sunLum = dot(mainLight.color, half3(0.2126h, 0.7152h, 0.0722h));
+                half3 effMainColor = (_FaceMode > 0.5h)
+                    ? lerp(mainLight.color, half3(sunLum, sunLum, sunLum), 0.30h)
+                    : mainLight.color;
+                half3 rawLitIrr = rampLitCol * effMainColor + shGI * (ambientWeight * (_FaceMode > 0.5h ? 0.55h : 0.80h));
+                half isSkinOrFace = max(_FaceMode, step(rampRowV, 0.18h));
+                half knee = lerp(0.96h, 0.84h, isSkinOrFace);
+                half cap  = lerp(1.36h, 1.18h, isSkinOrFace);
+                half irrLum = dot(rawLitIrr, half3(0.2126h, 0.7152h, 0.0722h));
+                if (irrLum > knee)
+                {
+                    half excess = irrLum - knee;
+                    half headroom = cap - knee;
+                    half clampedLum = knee + headroom * (excess / (excess + headroom));
+                    rawLitIrr *= (clampedLum / max(irrLum, 0.001h));
+                }
+                half3 litIrradiance = rawLitIrr;
 
                 // Shadow side: cool sky-lit shadow tinted cleanly without triple-crushing chroma, preserving AO crevices
                 half3 rampShadowTint = (_UseRampTex > 0.5h)
@@ -425,8 +442,8 @@ Shader "BeyondTheBlue/AnimeToon"
                     }
                 }
 
-                // Forward+ AND Classic Forward Additional Lights (Sanctuary Crystal Braziers, Waypoints & Combat VFX Lights)
-                litColor += BTB_ComputeAdditionalCelLights(IN.positionWS, N_lit, V, screenUV, albedo, specStrength * (1.0h - _FaceMode)) * 0.85h;
+                // Forward+ AND Classic Forward Additional Lights (softly attenuated on anime faces so braziers/lanterns never bleach skin!)
+                litColor += BTB_ComputeAdditionalCelLights(IN.positionWS, N_lit, V, screenUV, albedo, specStrength * (1.0h - _FaceMode)) * lerp(0.75h, 0.35h, _FaceMode);
 
                 // Real Screen-Space Depth-Offset Graphic Silhouette Rim + Narrow Fresnel Rim (safely guarded for mobile/portraits)
                 half depthRim = 0.0h;

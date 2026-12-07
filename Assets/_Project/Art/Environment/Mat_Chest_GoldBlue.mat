@@ -43,6 +43,8 @@ Material:
     - _EdgeWearStrength: 0.16
     - _EnvReflectStrength: 1.2
     - _HeightFogStrength: 0.45
+    - _MacroRoughVar: 0.18
+    - _MacroVarStrength: 0
     - _MetallicScale: 0
     - _MossStrength: 0
     - _RimStrength: 0.42
@@ -52,6 +54,8 @@ Material:
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _EdgeWearColor: {r: 1, g: 0.95, b: 0.85, a: 1}
+    - _MacroCoolTint: {r: 0.88, g: 0.93, b: 1.03, a: 1}
+    - _MacroWarmTint: {r: 1.06, g: 1.01, b: 0.93, a: 1}
     - _MossColor: {r: 0.21999997, g: 0.45999992, b: 0.27999997, a: 1}
     - _ShadowTint: {r: 0.26, g: 0.36, b: 0.64, a: 1}
   m_BuildTextureStacks: []

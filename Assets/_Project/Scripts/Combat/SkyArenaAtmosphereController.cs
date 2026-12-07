@@ -29,13 +29,13 @@ namespace BeyondTheBlue.Combat
         [SerializeField] private Volume globalPostVolume;
 
         private readonly List<Vector3> _basePositions = new List<Vector3>();
-        private float _baseSunIntensity = 1.48f;
-        private float _baseFillIntensity = 0.28f;
-        private float _baseReflectionIntensity = 0.90f;
-        private Color _baseSunColor = new Color(1.0f, 0.94f, 0.82f);
-        private Color _baseAmbientSky = new Color(0.44f, 0.68f, 0.96f);
-        private Color _baseAmbientEquator = new Color(0.64f, 0.76f, 0.90f);
-        private Color _baseAmbientGround = new Color(0.28f, 0.38f, 0.56f);
+        [SerializeField] private float _baseSunIntensity = 1.38f;
+        [SerializeField] private float _baseFillIntensity = 0.16f;
+        [SerializeField] private float _baseReflectionIntensity = 0.74f;
+        [SerializeField] private Color _baseSunColor = new Color(1.00f, 0.91f, 0.78f);
+        [SerializeField] private Color _baseAmbientSky = new Color(0.32f, 0.54f, 0.88f);
+        [SerializeField] private Color _baseAmbientEquator = new Color(0.38f, 0.50f, 0.72f);
+        [SerializeField] private Color _baseAmbientGround = new Color(0.18f, 0.26f, 0.46f);
         private float _currentDim;
         private Material _keystoneCoreMatInstance;
         private Color _defaultKeystoneColor = new Color(0.32f, 1.95f, 2.75f, 1f);
@@ -44,7 +44,7 @@ namespace BeyondTheBlue.Combat
         private ChromaticAberration _chromatic;
         private LensDistortion _lensDistortion;
         private ColorAdjustments _colorAdj;
-        private float _basePostExposure = 0.05f;
+        [SerializeField] private float _basePostExposure = -0.05f;
         private float _pulseElapsed;
         private float _pulseDuration;
         private float _pulsePeakChromatic;
@@ -108,14 +108,14 @@ namespace BeyondTheBlue.Combat
         {
             if (mainSunLight != null)
             {
-                _baseSunIntensity = mainSunLight.intensity > 0.05f ? mainSunLight.intensity : 1.48f;
+                _baseSunIntensity = mainSunLight.intensity > 0.05f ? mainSunLight.intensity : 1.38f;
                 _baseSunColor = mainSunLight.color;
             }
             if (skyFillLight != null)
             {
-                _baseFillIntensity = skyFillLight.intensity > 0.02f ? skyFillLight.intensity : 0.28f;
+                _baseFillIntensity = skyFillLight.intensity > 0.02f ? skyFillLight.intensity : 0.16f;
             }
-            _baseReflectionIntensity = RenderSettings.reflectionIntensity > 0.05f ? RenderSettings.reflectionIntensity : 0.90f;
+            _baseReflectionIntensity = RenderSettings.reflectionIntensity > 0.05f ? RenderSettings.reflectionIntensity : 0.74f;
             _baseAmbientSky = RenderSettings.ambientSkyColor;
             _baseAmbientEquator = RenderSettings.ambientEquatorColor;
             _baseAmbientGround = RenderSettings.ambientGroundColor;
@@ -161,7 +161,7 @@ namespace BeyondTheBlue.Combat
             }
             if (prof.TryGet(out _colorAdj))
             {
-                _basePostExposure = _colorAdj.postExposure.overrideState ? _colorAdj.postExposure.value : 0.05f;
+                _basePostExposure = _colorAdj.postExposure.overrideState ? _colorAdj.postExposure.value : -0.05f;
             }
         }
 

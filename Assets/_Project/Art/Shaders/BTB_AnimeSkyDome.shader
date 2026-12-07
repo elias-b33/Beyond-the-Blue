@@ -147,8 +147,9 @@ Shader "BeyondTheBlue/AnimeSkyDome"
                     float vUpper = clamp(v, 0.495, 0.996);
                     half3 hdri = SAMPLE_TEXTURE2D(_HdriTex, sampler_HdriTex, float2(u, vUpper)).rgb * _HdriExposure;
                     hdri *= _SkyTint.rgb;
+                    hdri = pow(max(hdri, half3(0.001h, 0.001h, 0.001h)), 1.08h);
                     half lum = dot(hdri, half3(0.299h, 0.587h, 0.114h));
-                    hdri = lerp(half3(lum, lum, lum), hdri, 1.18h);
+                    hdri = lerp(half3(lum, lum, lum), hdri, 1.20h);
 
                     // Seamlessly transition across horizon into luminous horizon-mist -> azure-cobalt cloud-sea nadir!
                     half lowerReplace = smoothstep(0.035h, -0.095h, y);

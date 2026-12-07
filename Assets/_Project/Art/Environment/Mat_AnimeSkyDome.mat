@@ -35,21 +35,21 @@ Material:
     m_Floats:
     - _CloudDriftSpeed: 0.004
     - _DomainDim: 0
-    - _HdriExposure: 1.02
-    - _HdriRotation: 100
+    - _HdriExposure: 0.84
+    - _HdriRotation: 116
     - _UseHdriTex: 1
     m_Colors:
     - _BelowHorizonColor: {r: 0.28, g: 0.56, b: 0.88, a: 1}
-    - _CloudColor: {r: 1, g: 0.98, b: 0.92, a: 1}
-    - _CloudShadowColor: {r: 0.36, g: 0.56, b: 0.88, a: 1}
+    - _CloudColor: {r: 0.96, g: 0.91, b: 0.82, a: 1}
+    - _CloudShadowColor: {r: 0.28, g: 0.46, b: 0.78, a: 1}
     - _DomainHorizon: {r: 0.27999997, g: 0.13999996, b: 0.23999995, a: 1}
     - _DomainZenith: {r: 0.04, g: 0.059999965, b: 0.17999998, a: 1}
     - _HorizonColor: {r: 0.66, g: 0.88, b: 1, a: 1}
     - _MidSkyColor: {r: 0.18, g: 0.54, b: 0.96, a: 1}
-    - _SkyTint: {r: 0.94, g: 0.97, b: 1.04, a: 1}
+    - _SkyTint: {r: 0.88, g: 0.93, b: 1.03, a: 1}
     - _SunColor: {r: 2.2, g: 1.95, b: 1.45, a: 1}
-    - _SunDirection: {r: 0.57589793, g: 0.5591929, b: -0.5963597, a: 0}
-    - _SunHorizonGlow: {r: 1.12, g: 0.9, b: 0.58, a: 1}
+    - _SunDirection: {r: 0.7783784, g: 0.43837112, b: -0.44939703, a: 0}
+    - _SunHorizonGlow: {r: 1.22, g: 0.84, b: 0.44, a: 1}
     - _ZenithColor: {r: 0.05, g: 0.24, b: 0.72, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
