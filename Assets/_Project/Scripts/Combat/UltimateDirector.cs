@@ -134,11 +134,12 @@ namespace BeyondTheBlue.Combat
                     executedEffects = true;
                     onImpactExecuteEffects?.Invoke();
                     if (vfx != null) vfx.SpawnGatebreakerSkyCleave(targetPos, fwd);
+                    if (atmo != null) atmo.TriggerImpactPulse(chromaticIntensity: 0.62f, lensDistortion: -0.24f, exposureFlash: 0.52f, duration: 0.28f);
                     if (audio != null) audio.PlayGuardBreak();
                     if (cam != null)
                     {
                         cam.SetCinematicPose(impactCamEnd, targetPos + Vector3.up * 1.25f, 47f, 0f, 14f);
-                        cam.TriggerShake(0.42f, 0.30f);
+                        cam.TriggerShake(0.46f, 0.32f);
                     }
 
                     await PlayHitstopAsync(0.055f, ct);
@@ -206,12 +207,14 @@ namespace BeyondTheBlue.Combat
                     {
                         atmo.SetDecreeDomainDim(0f);
                         atmo.ResetKeystoneColor();
+                        atmo.ResetImpactPostProcess();
                     }
                     if (hud != null) hud.SetCinematicCutInOverlay(false);
                     if (cam != null) cam.FocusOverview();
                 }
                 else
                 {
+                    if (atmo != null) atmo.ResetImpactPostProcess();
                     if (hud != null) hud.HideCutInBannerOnly();
                 }
             }

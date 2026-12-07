@@ -277,8 +277,9 @@ namespace BeyondTheBlue.Editor
                             CaptureWorldOnly(cam, 1280, 720, Path.Combine(outDir, "ult_beat2_apex.png"));
                         });
 
-                        // Beat 3: Gatebreaker Plunge Impact + Giant Vertical Sky-Cleaving Golden Crescent Wave!
+                        // Beat 3: Gatebreaker Plunge Impact + Giant Vertical 3D Sky-Cleaving Golden Crescent + Molten Ground Cracks!
                         kael.InstanceRoot.transform.position = uStrike;
+                        atmoUlt?.SetImpactPulseForPreview(0.36f, -0.14f, 0.12f);
                         vfxUlt.ClearAllActive();
                         vfxUlt.SpawnGatebreakerSkyCleave(bPos, uFwd);
                         vfxUlt.FreezeActiveAtPeakForPreview();
@@ -294,6 +295,7 @@ namespace BeyondTheBlue.Editor
                         kael.InstanceRoot.transform.position = kHome;
                         kael.Visuals?.SetActiveTurnHighlight(true);
                         vfxUlt.ClearAllActive();
+                        atmoUlt?.ResetImpactPostProcess();
                         atmoUlt?.SetDecreeDomainDim(0f);
                         atmoUlt?.ResetKeystoneColor();
                         hud.SetCinematicCutInOverlay(false);
@@ -423,6 +425,7 @@ namespace BeyondTheBlue.Editor
 
                     // 5. 10-Pull Results Showcase Grid over starry Meridian Gate!
                     vfxHub.ClearAllActive();
+                    atmoHub?.ResetImpactPostProcess();
                     atmoHub?.SetDecreeDomainDim(0.62f);
                     var sample10Pull = new List<PullResult>
                     {
@@ -1311,10 +1314,10 @@ namespace BeyondTheBlue.Editor
             // 11. Ambient Drifting Golden Sun-Motes & Sanctuary Breeze Petals
             CreateAmbientSunMotes(envRoot.transform, Shader.Find("BeyondTheBlue/LuminousVFX") ?? unlit);
 
-            // Wire Atmosphere Controller (drives global _BTB_DomainDim across sky, 3D clouds, dual sea, god rays & braziers!)
+            // Wire Atmosphere Controller (drives global _BTB_DomainDim across sky, 3D clouds, dual sea, god rays, braziers & Impact Post-Processing!)
             var atmoCtrl = envRoot.AddComponent<SkyArenaAtmosphereController>();
             atmoCtrl.Configure(sun, skyMat, cloudMatUpper, keystoneRenderer, floaters,
-                new List<Material> { cloudMatLower, horizonCloudMat });
+                new List<Material> { cloudMatLower, horizonCloudMat }, vol);
 
             // Spawn Markers
             var spawnsRoot = new GameObject("BattleSpawnPoints");
@@ -1334,9 +1337,28 @@ namespace BeyondTheBlue.Editor
             CombatStateMachine sm = battleGo.AddComponent<CombatStateMachine>();
             sm.ConfigureEncounter(players, startingFruits, enemies, testFruits, pSpawns, eSpawns, camCtrl, autoStartOnPlay: false);
 
-            // Serialize direct Shader reference onto CombatVfxController so standalone Player Builds NEVER strip BTB_LuminousVFX!
+            // Serialize direct Shader + Track 3 3D VFX Mesh Kit + Voronoi/Crack/Astrolabe Texture refs onto CombatVfxController!
             CombatVfxController vfxCtrl = battleGo.AddComponent<CombatVfxController>();
             vfxCtrl.ConfigureShader(Shader.Find("BeyondTheBlue/LuminousVFX"));
+            const string vfxMeshDir = "Assets/_Project/Art/VFX/Meshes";
+            const string vfxTexDir = "Assets/_Project/Art/VFX/Textures";
+            Texture2D vfxVoronoi   = ConfigureEnvTexture($"{vfxTexDir}/VFX_VoronoiErosion.png",      isNormal: false, srgb: false, clampV: false, maxSize: 512, alphaTransparency: false, clampU: false);
+            Texture2D vfxSlash     = ConfigureEnvTexture($"{vfxTexDir}/VFX_SlashBrushMask.png",      isNormal: false, srgb: false, clampV: true,  maxSize: 512, alphaTransparency: false, clampU: true);
+            Texture2D vfxCracks    = ConfigureEnvTexture($"{vfxTexDir}/VFX_GroundCracks_Mask.png",   isNormal: false, srgb: false, clampV: true,  maxSize: 512, alphaTransparency: false, clampU: true);
+            Texture2D vfxAstrolabe = ConfigureEnvTexture($"{vfxTexDir}/VFX_AstrolabeRing_Mask.png",  isNormal: false, srgb: false, clampV: true,  maxSize: 512, alphaTransparency: false, clampU: true);
+            Texture2D vfxStreaks   = ConfigureEnvTexture($"{vfxTexDir}/VFX_EnergyStreaks_Seamless.png", isNormal: false, srgb: false, clampV: false, maxSize: 512, alphaTransparency: false, clampU: false);
+            vfxCtrl.ConfigureTrack3Assets(
+                Shader.Find("BeyondTheBlue/ErosionSlashVFX"),
+                Shader.Find("BeyondTheBlue/GroundCrackDecal"),
+                LoadVfxMeshAsset($"{vfxMeshDir}/VFX_SlashCrescent_180.fbx"),
+                LoadVfxMeshAsset($"{vfxMeshDir}/VFX_SlashCrescent_270.fbx"),
+                LoadVfxMeshAsset($"{vfxMeshDir}/VFX_HelixRibbon_Vortex.fbx"),
+                LoadVfxMeshAsset($"{vfxMeshDir}/VFX_ShockwaveCylinder.fbx"),
+                LoadVfxMeshAsset($"{vfxMeshDir}/VFX_SkyBeamCylinder.fbx"),
+                LoadVfxMeshAsset($"{vfxMeshDir}/VFX_ImpactStarburst3D.fbx"),
+                LoadVfxMeshAsset($"{vfxMeshDir}/VFX_PullVortexTunnel.fbx"),
+                LoadVfxMeshAsset($"{vfxMeshDir}/VFX_GroundCrackDisc.fbx"),
+                vfxVoronoi, vfxSlash, vfxCracks, vfxAstrolabe, vfxStreaks);
 
             Step0BattleHUD hud = battleGo.AddComponent<Step0BattleHUD>();
             hud.Configure(sm, banner);
@@ -2460,7 +2482,31 @@ namespace BeyondTheBlue.Editor
             return AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
         }
 
-        private static Texture2D ConfigureEnvTexture(string assetPath, bool isNormal, bool srgb, bool clampV, int maxSize, bool alphaTransparency = false)
+        private static Mesh LoadVfxMeshAsset(string fbxPath)
+        {
+            if (!File.Exists(fbxPath)) return null;
+            var imp = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+            if (imp != null)
+            {
+                bool dirty = false;
+                if (imp.materialImportMode != ModelImporterMaterialImportMode.None) { imp.materialImportMode = ModelImporterMaterialImportMode.None; dirty = true; }
+                if (imp.importNormals != ModelImporterNormals.Import) { imp.importNormals = ModelImporterNormals.Import; dirty = true; }
+                if (imp.importAnimation) { imp.importAnimation = false; dirty = true; }
+                if (imp.animationType != ModelImporterAnimationType.None) { imp.animationType = ModelImporterAnimationType.None; dirty = true; }
+                if (dirty) imp.SaveAndReimport();
+            }
+            var subAssets = AssetDatabase.LoadAllAssetsAtPath(fbxPath);
+            if (subAssets != null)
+            {
+                foreach (UnityEngine.Object obj in subAssets)
+                {
+                    if (obj is Mesh m) return m;
+                }
+            }
+            return null;
+        }
+
+        private static Texture2D ConfigureEnvTexture(string assetPath, bool isNormal, bool srgb, bool clampV, int maxSize, bool alphaTransparency = false, bool clampU = false)
         {
             if (!File.Exists(assetPath)) return null;
             var ti = AssetImporter.GetAtPath(assetPath) as TextureImporter;
@@ -2472,7 +2518,8 @@ namespace BeyondTheBlue.Editor
                 if (!isNormal && ti.sRGBTexture != srgb) { ti.sRGBTexture = srgb; dirty = true; }
                 if (ti.maxTextureSize != maxSize) { ti.maxTextureSize = maxSize; dirty = true; }
                 if (ti.anisoLevel != 8) { ti.anisoLevel = 8; dirty = true; }
-                if (ti.wrapModeU != TextureWrapMode.Repeat) { ti.wrapModeU = TextureWrapMode.Repeat; dirty = true; }
+                TextureWrapMode wrapU = clampU ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+                if (ti.wrapModeU != wrapU) { ti.wrapModeU = wrapU; dirty = true; }
                 TextureWrapMode wrapV = clampV ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
                 if (ti.wrapModeV != wrapV) { ti.wrapModeV = wrapV; dirty = true; }
                 if (ti.alphaIsTransparency != alphaTransparency) { ti.alphaIsTransparency = alphaTransparency; dirty = true; }

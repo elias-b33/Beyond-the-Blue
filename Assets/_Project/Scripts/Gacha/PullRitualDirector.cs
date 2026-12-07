@@ -182,7 +182,11 @@ namespace BeyondTheBlue.Gacha
                 {
                     await WaitRealtimeSafeAsync(0.045f, ct);
 
-                    if (atmo != null) atmo.SetKeystoneColor(finalPrimary);
+                    if (atmo != null)
+                    {
+                        atmo.SetKeystoneColor(finalPrimary);
+                        atmo.TriggerImpactPulse(chromaticIntensity: 0.68f, lensDistortion: -0.26f, exposureFlash: 0.56f, duration: 0.32f);
+                    }
                     if (vfx != null) vfx.SpawnPullUnbittenSlash(gateCenter, finalPrimary, finalSecondary);
                     if (audio != null)
                     {
@@ -256,6 +260,7 @@ namespace BeyondTheBlue.Gacha
                     {
                         atmo.SetDecreeDomainDim(0f);
                         atmo.ResetKeystoneColor();
+                        atmo.ResetImpactPostProcess();
                     }
                     throw;
                 }
@@ -282,6 +287,7 @@ namespace BeyondTheBlue.Gacha
             {
                 atmo.SetDecreeDomainDim(0.92f);
                 atmo.SetKeystoneColor(goldHdr);
+                atmo.SetImpactPulseForPreview(0.32f, -0.10f, 0.08f);
             }
             if (vfx != null)
             {
