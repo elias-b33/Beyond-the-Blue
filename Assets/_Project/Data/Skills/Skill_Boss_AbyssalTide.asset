@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd4fef97e943b804a9fc1d838e8d885d, type: 3}
+  m_Name: Skill_Boss_AbyssalTide
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
+  SkillId: skill_boss_abyssaltide
+  SkillName: Meridian Flood (AoE)
+  Description: 
+  TargetType: 1
+  SkillElement: 2
+  IsBasicAttack: 0
+  IsBurst: 0
+  IsFruitPower: 1
+  IsNonContact: 0
+  SpCost: 0
+  EnergyGain: 25
+  BasePoiseDamage: 0
+  CastArchetype: 0
+  CastVfxSocket: 0
+  VfxAccentColor: {r: 1, g: 1, b: 1, a: 1}
+  CastDurationSeconds: 0.65
+  HitFrameNormalizedTime: 0.45
+  Effects:
+  - {fileID: 11400000, guid: c8564bf0f488bc84b8fc7e2bb2e910bf, type: 2}
+  - {fileID: 11400000, guid: 79544e9d3ac17c646b5c59bb79e694f3, type: 2}

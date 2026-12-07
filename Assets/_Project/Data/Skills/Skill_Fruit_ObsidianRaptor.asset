@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd4fef97e943b804a9fc1d838e8d885d, type: 3}
+  m_Name: Skill_Fruit_ObsidianRaptor
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.SkillDefinitionSO
+  SkillId: skill_fruit_obsidianraptor
+  SkillName: Raptor Shift
+  Description: 
+  TargetType: 2
+  SkillElement: 1
+  IsBasicAttack: 0
+  IsBurst: 0
+  IsFruitPower: 1
+  IsNonContact: 1
+  SpCost: 0
+  EnergyGain: 25
+  BasePoiseDamage: 0
+  CastArchetype: 0
+  CastVfxSocket: 0
+  VfxAccentColor: {r: 1, g: 1, b: 1, a: 1}
+  CastDurationSeconds: 0.65
+  HitFrameNormalizedTime: 0.45
+  Effects:
+  - {fileID: 11400000, guid: 2bee7ce07350ee64a920f5b9f6e64723, type: 2}
+  - {fileID: 11400000, guid: f323ac8cc52019a42abbd9f5e8339731, type: 2}

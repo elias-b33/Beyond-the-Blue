@@ -1,0 +1,845 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using BeyondTheBlue.Core;
+using BeyondTheBlue.Data;
+using UnityEngine;
+
+namespace BeyondTheBlue.Combat
+{
+    public enum BattleState
+    {
+        Init,
+        AdvancingAV,
+        AwaitPlayerInput,
+        ExecutingSkill,
+        ExecutingBurstInterrupt,
+        Victory,
+        Defeat
+    }
+
+    public struct PlayerActionChoice
+    {
+        public SkillDefinitionSO Skill;
+        public CombatUnitRuntime PrimaryTarget;
+        public int TemperTier;
+    }
+
+    public struct QueuedBurstRequest
+    {
+        public CombatUnitRuntime Caster;
+        public int TemperTier;
+    }
+
+    /// <summary>
+    /// Core Step 0 Combat State Machine built on Unity 6 native Awaitable with cancellation-safe lifecycle.
+    /// Supports Action-Value turn order, Squad SP, Temper Phase-Bypass, Guard Break, and Out-of-Turn Burst Interrupts.
+    /// </summary>
+    public class CombatStateMachine : MonoBehaviour
+    {
+        [Header("Encounter Roster Setup")]
+        [SerializeField] private List<CharacterDefinitionSO> playerPartyDefs = new List<CharacterDefinitionSO>();
+        [SerializeField] private List<DriftfruitSO> playerStartingFruits = new List<DriftfruitSO>();
+        [SerializeField] private List<CharacterDefinitionSO> enemyDefs = new List<CharacterDefinitionSO>();
+        [SerializeField] private List<DriftfruitSO> availableTestFruits = new List<DriftfruitSO>();
+
+        [Header("Scene References")]
+        [SerializeField] private Transform[] playerSpawnPoints;
+        [SerializeField] private Transform[] enemySpawnPoints;
+        [SerializeField] private BattleCameraController battleCamera;
+
+        public BattleState CurrentState { get; private set; } = BattleState.Init;
+        public int SquadSP { get; private set; } = BattleConstants.StartingSquadSP;
+        public CombatUnitRuntime ActiveUnit { get; private set; }
+        public CombatUnitRuntime SelectedEnemyTarget { get; private set; }
+        public int PendingTemperTier { get; private set; }
+
+        public ActionQueueManager Queue { get; } = new ActionQueueManager();
+        public List<CombatUnitRuntime> PlayerUnits { get; } = new List<CombatUnitRuntime>();
+        public List<CombatUnitRuntime> EnemyUnits { get; } = new List<CombatUnitRuntime>();
+        public IReadOnlyList<DriftfruitSO> AvailableTestFruits => availableTestFruits;
+
+        public event Action OnBattleStateChanged;
+        public event Action<string> OnLogMessage;
+        public event Action<CombatUnitRuntime, string, Color> OnFloatingText;
+        public event Action<bool> OnBattleEnded;
+
+        private readonly Queue<QueuedBurstRequest> _burstInterruptQueue = new Queue<QueuedBurstRequest>();
+        private readonly HashSet<CombatUnitRuntime> _queuedBurstCasters = new HashSet<CombatUnitRuntime>();
+
+        private CancellationTokenSource _battleCts;
+        private CancellationTokenSource _inputPreemptCts;
+        private TaskCompletionSource<PlayerActionChoice> _playerInputTcs;
+        private int _battleGeneration;
+
+        public void ConfigureEncounter(
+            List<CharacterDefinitionSO> players,
+            List<DriftfruitSO> fruits,
+            List<CharacterDefinitionSO> enemies,
+            List<DriftfruitSO> testFruits,
+            Transform[] pSpawns,
+            Transform[] eSpawns,
+            BattleCameraController cam)
+        {
+            playerPartyDefs = players;
+            playerStartingFruits = fruits;
+            enemyDefs = enemies;
+            availableTestFruits = testFruits;
+            playerSpawnPoints = pSpawns;
+            enemySpawnPoints = eSpawns;
+            battleCamera = cam;
+        }
+
+        private async void Start()
+        {
+            try
+            {
+                await StartNewBattleAsync();
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected on scene unload / Stop Play Mode / Restart
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            CancelCurrentBattle();
+        }
+
+        public void RestartBattle()
+        {
+            _ = RestartBattleSafeAsync();
+        }
+
+        private async Awaitable RestartBattleSafeAsync()
+        {
+            try
+            {
+                await StartNewBattleAsync();
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected if restarted again or destroyed
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+            }
+        }
+
+        private void CancelCurrentBattle()
+        {
+            _battleGeneration++;
+            _inputPreemptCts?.Cancel();
+            _inputPreemptCts?.Dispose();
+            _inputPreemptCts = null;
+
+            _playerInputTcs?.TrySetCanceled();
+            _playerInputTcs = null;
+
+            _battleCts?.Cancel();
+            _battleCts?.Dispose();
+            _battleCts = null;
+        }
+
+        public async Awaitable StartNewBattleAsync()
+        {
+            CancelCurrentBattle();
+            int myGeneration = _battleGeneration;
+            _battleCts = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
+            CancellationToken ct = _battleCts.Token;
+
+            // Yield one frame so any canceled prior loop exits cleanly before we spawn fresh rigs
+            await Awaitable.NextFrameAsync(ct);
+            if (myGeneration != _battleGeneration) return;
+
+            CleanupSpawnedUnits();
+            PlayerUnits.Clear();
+            EnemyUnits.Clear();
+            _burstInterruptQueue.Clear();
+            _queuedBurstCasters.Clear();
+            SquadSP = BattleConstants.StartingSquadSP;
+            PendingTemperTier = 0;
+
+            SpawnTeam(playerPartyDefs, playerStartingFruits, UnitFaction.Player, playerSpawnPoints, PlayerUnits);
+            SpawnTeam(enemyDefs, null, UnitFaction.Enemy, enemySpawnPoints, EnemyUnits);
+
+            var all = new List<CombatUnitRuntime>();
+            all.AddRange(PlayerUnits);
+            all.AddRange(EnemyUnits);
+            Queue.Initialize(all);
+
+            SelectedEnemyTarget = EnemyUnits.FirstOrDefault(e => e.IsAlive);
+            UpdateEnemyTelegraphs();
+
+            Log("=== BEYOND THE BLUE — STEP 0 COMBAT START ===");
+            Log("Tip: Press [Shift] to Temper-coat attacks and shatter the Boss's Phase Veil!");
+            SetState(BattleState.AdvancingAV);
+
+            await RunBattleLoopAsync(myGeneration, ct);
+        }
+
+        public void SelectEnemyTarget(CombatUnitRuntime enemy)
+        {
+            if (enemy != null && enemy.IsAlive && enemy.Faction == UnitFaction.Enemy)
+            {
+                SelectedEnemyTarget = enemy;
+                OnBattleStateChanged?.Invoke();
+            }
+        }
+
+        public void CycleTemperTier()
+        {
+            if (ActiveUnit == null || CurrentState != BattleState.AwaitPlayerInput) return;
+            int maxAllowed = Mathf.Min(2, ActiveUnit.CurrentMettle);
+            PendingTemperTier = maxAllowed <= 0 ? 0 : (PendingTemperTier + 1) % (maxAllowed + 1);
+
+            if (ActiveUnit.Visuals != null)
+                ActiveUnit.Visuals.SetTemperCoating(PendingTemperTier);
+            OnBattleStateChanged?.Invoke();
+        }
+
+        public void SubmitPlayerSkill(int buttonIndex)
+        {
+            if (CurrentState != BattleState.AwaitPlayerInput || ActiveUnit == null || _playerInputTcs == null) return;
+
+            SkillDefinitionSO chosen = buttonIndex switch
+            {
+                1 => ActiveUnit.BasicSkill,
+                2 => ActiveUnit.StyleSkill,
+                3 => ActiveUnit.Button3Skill,
+                4 => ActiveUnit.BurstSkill,
+                _ => null
+            };
+
+            if (chosen == null) return;
+
+            if (buttonIndex == 4 || chosen.IsBurst)
+            {
+                int burstTemper = SkillDealsDamage(chosen) ? Mathf.Min(PendingTemperTier, ActiveUnit.CurrentMettle) : 0;
+                PendingTemperTier = 0;
+                if (ActiveUnit.Visuals != null) ActiveUnit.Visuals.SetTemperCoating(0);
+                TryEnqueueBurst(ActiveUnit, burstTemper);
+                return;
+            }
+
+            if (buttonIndex == 3 && !ActiveUnit.IsUnbitten && !ActiveUnit.CanUseFruitSkill)
+            {
+                Log($"{ActiveUnit.DisplayName}'s Driftfruit is [Silenced]!");
+                return;
+            }
+
+            int requiredSp = chosen.IsBasicAttack ? 0 : Mathf.Max(0, chosen.SpCost);
+            if (requiredSp > SquadSP)
+            {
+                Log($"Not enough Squad SP! Need {requiredSp} SP.");
+                return;
+            }
+
+            // Never waste Temper Mettle on pure utility/heal skills with no DamageEffectSO!
+            int appliedTemper = SkillDealsDamage(chosen) ? Mathf.Min(PendingTemperTier, ActiveUnit.CurrentMettle) : 0;
+            CombatUnitRuntime target = ResolveDefaultTarget(ActiveUnit, chosen);
+
+            _playerInputTcs.TrySetResult(new PlayerActionChoice
+            {
+                Skill = chosen,
+                PrimaryTarget = target,
+                TemperTier = appliedTemper
+            });
+        }
+
+        /// <summary>
+        /// Out-of-Turn Ultimate Cut-In! Works during ANY ally or enemy turn, blocked once battle ends.
+        /// </summary>
+        public bool TryEnqueueBurst(CombatUnitRuntime unit, int temperTier = -1)
+        {
+            if (CurrentState == BattleState.Init || CurrentState == BattleState.Victory || CurrentState == BattleState.Defeat)
+                return false;
+            if (unit == null || unit.Faction != UnitFaction.Player || !unit.CanTriggerBurst)
+                return false;
+            if (_queuedBurstCasters.Contains(unit))
+                return false;
+
+            int resolvedTemper = 0;
+            if (SkillDealsDamage(unit.BurstSkill))
+            {
+                if (temperTier >= 0)
+                    resolvedTemper = Mathf.Clamp(temperTier, 0, Mathf.Min(2, unit.CurrentMettle));
+                else if (unit == ActiveUnit && CurrentState == BattleState.AwaitPlayerInput)
+                    resolvedTemper = Mathf.Clamp(PendingTemperTier, 0, Mathf.Min(2, unit.CurrentMettle));
+            }
+
+            unit.ConsumeAllEnergy();
+            _queuedBurstCasters.Add(unit);
+            _burstInterruptQueue.Enqueue(new QueuedBurstRequest { Caster = unit, TemperTier = resolvedTemper });
+            Log($">>> BURST CUT-IN QUEUED: {unit.DisplayName} ({unit.BurstSkill.SkillName})!");
+
+            // Preempt immediately if currently waiting for player input
+            if (CurrentState == BattleState.AwaitPlayerInput && _inputPreemptCts != null && !_inputPreemptCts.IsCancellationRequested)
+            {
+                if (ActiveUnit != null && ActiveUnit.Visuals != null)
+                    ActiveUnit.Visuals.SetTemperCoating(0);
+                PendingTemperTier = 0;
+                _inputPreemptCts.Cancel();
+            }
+
+            OnBattleStateChanged?.Invoke();
+            return true;
+        }
+
+        public void SwapUnitFruitLive(CombatUnitRuntime unit, DriftfruitSO fruit)
+        {
+            if (unit == null) return;
+            if (CurrentState != BattleState.AwaitPlayerInput)
+            {
+                Log("Swap Fruits during your turn (AwaitPlayerInput).");
+                return;
+            }
+            if (!unit.IsAlive) return;
+
+            if (!unit.CharacterDef.CanEquipFruit)
+            {
+                Log($"{unit.DisplayName} is Pure Unbitten and refuses Driftfruits!");
+                return;
+            }
+
+            if (unit.EquippedFruit == fruit) return;
+
+            // Enforce 1-of-1 unique equip across squad
+            if (fruit != null)
+            {
+                foreach (CombatUnitRuntime ally in PlayerUnits)
+                {
+                    if (ally != unit && ally.EquippedFruit == fruit)
+                        ally.TrySwapFruit(null);
+                }
+            }
+
+            if (unit.TrySwapFruit(fruit))
+            {
+                string mode = unit.IsUnbitten ? $"UNBITTEN OATH ({unit.MaxMettle} MT)" : fruit.DisplayName;
+                Log($"[Model C Swap] {unit.DisplayName} -> {mode}");
+                OnBattleStateChanged?.Invoke();
+            }
+        }
+
+        private async Awaitable RunBattleLoopAsync(int generation, CancellationToken ct)
+        {
+            while (generation == _battleGeneration && !ct.IsCancellationRequested && HasAlive(PlayerUnits) && HasAlive(EnemyUnits))
+            {
+                await DrainBurstInterruptsAsync(ct);
+                if (!HasAlive(PlayerUnits) || !HasAlive(EnemyUnits)) break;
+
+                SetState(BattleState.AdvancingAV);
+                ActiveUnit = Queue.AdvanceToNextTurn();
+                if (ActiveUnit == null) break;
+
+                ActiveUnit.OnTurnStartRecoverGuard();
+                if (ActiveUnit.Visuals != null) ActiveUnit.Visuals.SetActiveTurnHighlight(true);
+
+                if (ActiveUnit.Faction == UnitFaction.Player)
+                    await HandlePlayerTurnWithPreemptAsync(ActiveUnit, ct);
+                else
+                    await ExecuteEnemyTurnAsync(ActiveUnit, ct);
+
+                if (ActiveUnit.Visuals != null)
+                {
+                    ActiveUnit.Visuals.SetActiveTurnHighlight(false);
+                    ActiveUnit.Visuals.SetTemperCoating(0);
+                }
+
+                ActiveUnit.TickStatusesOnTurnEnd();
+                Queue.ResetUnitTurnAV(ActiveUnit);
+                UpdateEnemyTelegraphs();
+
+                await DrainBurstInterruptsAsync(ct);
+            }
+
+            if (generation != _battleGeneration || ct.IsCancellationRequested) return;
+
+            bool won = HasAlive(PlayerUnits) && !HasAlive(EnemyUnits);
+            SetState(won ? BattleState.Victory : BattleState.Defeat);
+            if (battleCamera != null) battleCamera.FocusOverview();
+            Log(won ? "=== VICTORY! THE SKY ARENA IS YOURS! ===" : "=== DEFEAT! TRY AGAIN ===");
+            OnBattleEnded?.Invoke(won);
+        }
+
+        private async Awaitable HandlePlayerTurnWithPreemptAsync(CombatUnitRuntime unit, CancellationToken battleCt)
+        {
+            while (unit.IsAlive && HasAlive(EnemyUnits))
+            {
+                battleCt.ThrowIfCancellationRequested();
+
+                if (SelectedEnemyTarget == null || !SelectedEnemyTarget.IsAlive)
+                    SelectedEnemyTarget = EnemyUnits.FirstOrDefault(e => e.IsAlive);
+
+                PendingTemperTier = 0;
+                if (unit.Visuals != null) unit.Visuals.SetTemperCoating(0);
+                if (battleCamera != null) battleCamera.FocusOverShoulder(unit, SelectedEnemyTarget);
+                SetState(BattleState.AwaitPlayerInput);
+
+                var localTcs = new TaskCompletionSource<PlayerActionChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+                _playerInputTcs = localTcs;
+
+                using (var localPreemptCts = CancellationTokenSource.CreateLinkedTokenSource(battleCt))
+                {
+                    _inputPreemptCts = localPreemptCts;
+                    using (localPreemptCts.Token.Register(() => localTcs.TrySetCanceled()))
+                    {
+                        PlayerActionChoice choice;
+                        try
+                        {
+                            choice = await localTcs.Task;
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            _inputPreemptCts = null;
+                            _playerInputTcs = null;
+
+                            // Distinguish genuine Battle Abort from Burst Cut-In Preempt!
+                            battleCt.ThrowIfCancellationRequested();
+
+                            await DrainBurstInterruptsAsync(battleCt);
+                            continue;
+                        }
+
+                        _inputPreemptCts = null;
+                        _playerInputTcs = null;
+                        await ExecuteSkillAsync(unit, choice.Skill, choice.PrimaryTarget, choice.TemperTier, isInterruptBurst: false, battleCt);
+                        return;
+                    }
+                }
+            }
+        }
+
+        private async Awaitable DrainBurstInterruptsAsync(CancellationToken ct)
+        {
+            while (_burstInterruptQueue.Count > 0 && HasAlive(PlayerUnits) && HasAlive(EnemyUnits))
+            {
+                ct.ThrowIfCancellationRequested();
+                QueuedBurstRequest req = _burstInterruptQueue.Dequeue();
+                _queuedBurstCasters.Remove(req.Caster);
+                if (req.Caster == null || !req.Caster.IsAlive || req.Caster.BurstSkill == null) continue;
+
+                CombatUnitRuntime target = ResolveDefaultTarget(req.Caster, req.Caster.BurstSkill);
+                await ExecuteSkillAsync(req.Caster, req.Caster.BurstSkill, target, req.TemperTier, isInterruptBurst: true, ct);
+            }
+        }
+
+        private async Awaitable ExecuteEnemyTurnAsync(CombatUnitRuntime enemy, CancellationToken ct)
+        {
+            if (battleCamera != null) battleCamera.FocusOverview();
+            await Awaitable.WaitForSecondsAsync(0.35f, ct);
+
+            SkillDefinitionSO chosen = enemy.PlannedEnemySkill != null ? enemy.PlannedEnemySkill : ChooseEnemySkill(enemy);
+            // Re-validate Silence in case enemy was silenced right before its turn!
+            if (chosen != null && chosen.IsFruitPower && enemy.HasStatus(StatusType.SilencedFruit))
+                chosen = enemy.BasicSkill;
+
+            CombatUnitRuntime target = ResolveDefaultTarget(enemy, chosen);
+            await ExecuteSkillAsync(enemy, chosen, target, temperTier: 0, isInterruptBurst: false, ct);
+        }
+
+        private async Awaitable ExecuteSkillAsync(
+            CombatUnitRuntime caster,
+            SkillDefinitionSO skill,
+            CombatUnitRuntime primaryTarget,
+            int temperTier,
+            bool isInterruptBurst,
+            CancellationToken ct)
+        {
+            if (skill == null || caster == null || !caster.IsAlive) return;
+            SetState(isInterruptBurst ? BattleState.ExecutingBurstInterrupt : BattleState.ExecutingSkill);
+
+            // 1. Spend Temper FIRST so Mettle earned by this action is NEVER clipped at cap!
+            int validTemper = SkillDealsDamage(skill) ? Mathf.Clamp(temperTier, 0, Mathf.Min(2, caster.CurrentMettle)) : 0;
+            if (validTemper > 0)
+            {
+                caster.TrySpendMettle(validTemper);
+                if (caster.Visuals != null) caster.Visuals.SetTemperCoating(validTemper);
+            }
+
+            // 2. Spend / Generate Squad SP and Mettle per spec
+            if (!isInterruptBurst && caster.Faction == UnitFaction.Player)
+            {
+                if (skill.IsBasicAttack)
+                {
+                    SquadSP = Mathf.Clamp(SquadSP + 1, 0, BattleConstants.MaxSquadSP);
+                    caster.GainMettle(caster.IsUnbitten ? 2 : 1);
+                }
+                else
+                {
+                    SquadSP = Mathf.Clamp(SquadSP - Mathf.Max(0, skill.SpCost), 0, BattleConstants.MaxSquadSP);
+                    if (caster.IsUnbitten && skill == caster.StyleSkill)
+                        caster.GainMettle(1);
+                }
+            }
+
+            if (!isInterruptBurst)
+                caster.GainEnergy(skill.EnergyGain);
+
+            List<CombatUnitRuntime> resolvedTargets = ResolveTargetList(caster, skill, primaryTarget);
+            CombatUnitRuntime focusTarget = primaryTarget ?? resolvedTargets.FirstOrDefault();
+
+            if (isInterruptBurst && battleCamera != null)
+            {
+                Log($"*** ULTIMATE CUT-IN: {caster.DisplayName} unleashes {skill.SkillName}! ***");
+                await battleCamera.PlayUltimateCutInAsync(caster, focusTarget, ct);
+            }
+
+            if (caster.Visuals != null && focusTarget != null && focusTarget.InstanceRoot != null && focusTarget != caster)
+            {
+                await caster.Visuals.PlayAttackDashAsync(
+                    focusTarget.InstanceRoot.transform.position,
+                    skill.CastDurationSeconds,
+                    skill.IsNonContact,
+                    ct);
+            }
+
+            var ctx = new SkillExecutionContext
+            {
+                Caster = caster,
+                Targets = resolvedTargets,
+                Skill = skill,
+                TemperTier = validTemper,
+                IsInterruptBurst = isInterruptBurst,
+                Queue = Queue,
+                LogEvent = Log,
+                SpawnFloatingText = (u, txt, col) => OnFloatingText?.Invoke(u, txt, col)
+            };
+
+            if (skill.Effects != null)
+            {
+                foreach (SkillEffectSO effect in skill.Effects)
+                {
+                    if (!caster.IsAlive) break; // Stop executing effects if backlash killed caster!
+                    if (effect != null) effect.Execute(ctx);
+                }
+            }
+
+            if (battleCamera != null)
+                battleCamera.TriggerShake(isInterruptBurst ? 0.30f : (validTemper > 0 ? 0.16f : 0.08f), 0.16f);
+
+            foreach (CombatUnitRuntime t in resolvedTargets)
+            {
+                if (t == null) continue;
+                if (t != caster && t.Faction != caster.Faction && t.IsAlive && t.Visuals != null)
+                    _ = t.Visuals.PlayHitReactAsync(t.IsPhased && validTemper == 0, ct);
+                if (t.Visuals != null) t.Visuals.RefreshStateVisuals(t);
+            }
+
+            await Awaitable.WaitForSecondsAsync(0.28f, ct);
+
+            if (caster.Visuals != null)
+            {
+                caster.Visuals.SetTemperCoating(0);
+                caster.Visuals.RefreshStateVisuals(caster);
+                if (caster.IsAlive)
+                    await caster.Visuals.ReturnHomeAsync(0.20f, ct);
+            }
+
+            if (battleCamera != null) battleCamera.FocusOverview();
+            OnBattleStateChanged?.Invoke();
+        }
+
+        private SkillDefinitionSO ChooseEnemySkill(CombatUnitRuntime enemy)
+        {
+            bool fruitSilenced = enemy.HasStatus(StatusType.SilencedFruit);
+
+            if (!enemy.IsUnbitten
+                && !fruitSilenced
+                && enemy.EquippedFruit.FruitClass == DriftfruitClass.PhaseElemental
+                && enemy.PhaseStacks == 0
+                && !enemy.HasStatus(StatusType.Solidified)
+                && enemy.Button3Skill != null)
+            {
+                return enemy.Button3Skill;
+            }
+
+            if (enemy.StyleSkill != null
+                && !(enemy.StyleSkill.IsFruitPower && fruitSilenced)
+                && UnityEngine.Random.value < 0.55f)
+            {
+                return enemy.StyleSkill;
+            }
+
+            return enemy.BasicSkill;
+        }
+
+        private void UpdateEnemyTelegraphs()
+        {
+            foreach (CombatUnitRuntime enemy in EnemyUnits)
+            {
+                if (!enemy.IsAlive)
+                {
+                    enemy.PlannedEnemySkill = null;
+                    enemy.TelegraphedIntent = "Defeated";
+                    continue;
+                }
+
+                // Pre-select the EXACT skill the enemy will execute next so the telegraph never lies!
+                enemy.PlannedEnemySkill = ChooseEnemySkill(enemy);
+                enemy.TelegraphedIntent = enemy.PlannedEnemySkill != null
+                    ? $"NEXT: {enemy.PlannedEnemySkill.SkillName}"
+                    : "NEXT: Strike";
+            }
+        }
+
+        private static bool SkillDealsDamage(SkillDefinitionSO skill)
+        {
+            if (skill == null || skill.Effects == null) return false;
+            foreach (SkillEffectSO eff in skill.Effects)
+            {
+                if (eff is DamageEffectSO) return true;
+            }
+            return false;
+        }
+
+        private CombatUnitRuntime ResolveDefaultTarget(CombatUnitRuntime caster, SkillDefinitionSO skill)
+        {
+            if (skill == null) return null;
+            List<CombatUnitRuntime> foes = caster.Faction == UnitFaction.Player ? EnemyUnits : PlayerUnits;
+            List<CombatUnitRuntime> allies = caster.Faction == UnitFaction.Player ? PlayerUnits : EnemyUnits;
+
+            return skill.TargetType switch
+            {
+                SkillTargetType.Self => caster,
+                SkillTargetType.SingleAlly => allies.Where(a => a.IsAlive).OrderBy(a => (float)a.CurrentHP / a.MaxHP).FirstOrDefault(),
+                SkillTargetType.AllAllies => caster,
+                _ => caster.Faction == UnitFaction.Player && SelectedEnemyTarget != null && SelectedEnemyTarget.IsAlive
+                    ? SelectedEnemyTarget
+                    : foes.FirstOrDefault(f => f.IsAlive)
+            };
+        }
+
+        private List<CombatUnitRuntime> ResolveTargetList(CombatUnitRuntime caster, SkillDefinitionSO skill, CombatUnitRuntime primary)
+        {
+            List<CombatUnitRuntime> foes = caster.Faction == UnitFaction.Player ? EnemyUnits : PlayerUnits;
+            List<CombatUnitRuntime> allies = caster.Faction == UnitFaction.Player ? PlayerUnits : EnemyUnits;
+
+            return skill.TargetType switch
+            {
+                SkillTargetType.Self => new List<CombatUnitRuntime> { caster },
+                SkillTargetType.AllEnemies => foes.Where(f => f.IsAlive).ToList(),
+                SkillTargetType.AllAllies => allies.Where(a => a.IsAlive).ToList(),
+                _ => primary != null ? new List<CombatUnitRuntime> { primary } : new List<CombatUnitRuntime>()
+            };
+        }
+
+        private void SpawnTeam(
+            List<CharacterDefinitionSO> defs,
+            List<DriftfruitSO> fruits,
+            UnitFaction faction,
+            Transform[] spawns,
+            List<CombatUnitRuntime> targetList)
+        {
+            if (defs == null) return;
+            var usedFruits = new HashSet<DriftfruitSO>();
+
+            for (int i = 0; i < defs.Count; i++)
+            {
+                CharacterDefinitionSO def = defs[i];
+                if (def == null) continue;
+
+                bool hasExplicitFruitSlot = fruits != null && i < fruits.Count;
+                DriftfruitSO fruit = hasExplicitFruitSlot ? fruits[i] : def.DefaultEquippedFruit;
+
+                // Enforce 1-of-1 fruit uniqueness within a squad at spawn
+                if (faction == UnitFaction.Player && fruit != null && !usedFruits.Add(fruit))
+                    fruit = null;
+
+                var runtime = new CombatUnitRuntime(
+                    $"{faction}_{i}_{def.CharacterId}",
+                    faction,
+                    def,
+                    fruit,
+                    explicitFruitOverride: hasExplicitFruitSlot);
+
+                Vector3 spawnPos = (spawns != null && i < spawns.Length && spawns[i] != null)
+                    ? spawns[i].position
+                    : new Vector3((i - 1) * 2.4f, 0f, faction == UnitFaction.Player ? -3.0f : 3.5f);
+
+                Quaternion spawnRot = Quaternion.LookRotation(
+                    faction == UnitFaction.Player ? Vector3.forward : Vector3.back,
+                    Vector3.up);
+
+                GameObject root = def.CharacterPrefab != null
+                    ? Instantiate(def.CharacterPrefab, spawnPos, spawnRot)
+                    : CreateProceduralFighterRig(runtime, spawnPos, spawnRot);
+
+                runtime.InstanceRoot = root;
+                runtime.Visuals = root.GetComponent<UnitVisualController>();
+                if (runtime.Visuals != null) runtime.Visuals.RefreshStateVisuals(runtime);
+                targetList.Add(runtime);
+            }
+        }
+
+        private GameObject CreateProceduralFighterRig(CombatUnitRuntime unit, Vector3 pos, Quaternion rot)
+        {
+            bool isBoss = unit.CharacterDef.IsBoss;
+            float scale = isBoss ? 1.35f : 1.0f;
+            var createdMats = new List<Material>();
+
+            var root = new GameObject($"Unit_{unit.DisplayName}");
+            root.transform.SetPositionAndRotation(pos, rot);
+
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit == null) lit = Shader.Find("Sprites/Default");
+
+            // Body capsule
+            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            Destroy(body.GetComponent<Collider>());
+            body.name = "Body";
+            body.transform.SetParent(root.transform, false);
+            body.transform.localPosition = new Vector3(0f, 1.0f * scale, 0f);
+            body.transform.localScale = new Vector3(0.75f * scale, 1.0f * scale, 0.75f * scale);
+            var bodyMat = CreateLitMat(lit, unit.CharacterDef.SignatureAccentColor, Color.black, createdMats);
+            body.GetComponent<Renderer>().sharedMaterial = bodyMat;
+
+            // Stylized Head
+            GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(head.GetComponent<Collider>());
+            head.name = "HeadSocket";
+            head.transform.SetParent(root.transform, false);
+            head.transform.localPosition = new Vector3(0f, 2.05f * scale, 0f);
+            head.transform.localScale = Vector3.one * (0.55f * scale);
+            head.GetComponent<Renderer>().sharedMaterial = CreateLitMat(lit, Color.Lerp(unit.CharacterDef.SignatureAccentColor, Color.white, 0.55f), Color.black, createdMats);
+
+            // Weapon blade / halberd
+            GameObject weapon = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(weapon.GetComponent<Collider>());
+            weapon.name = "Weapon";
+            weapon.transform.SetParent(root.transform, false);
+            weapon.transform.localPosition = new Vector3(0.62f * scale, 1.15f * scale, 0.45f * scale);
+            weapon.transform.localRotation = Quaternion.Euler(22f, 0f, -12f);
+            weapon.transform.localScale = new Vector3(0.14f * scale, 1.45f * scale, 0.20f * scale);
+            weapon.GetComponent<Renderer>().sharedMaterial = CreateLitMat(lit, new Color(0.78f, 0.84f, 0.92f), Color.black, createdMats);
+
+            // Phase Veil translucent shell (URP 17 properly configured transparent material)
+            GameObject phaseShell = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(phaseShell.GetComponent<Collider>());
+            phaseShell.name = "PhaseVeilShell";
+            phaseShell.transform.SetParent(root.transform, false);
+            phaseShell.transform.localPosition = new Vector3(0f, 1.2f * scale, 0f);
+            phaseShell.transform.localScale = Vector3.one * (1.75f * scale);
+            var phaseMat = new Material(lit);
+            ConfigureUrpTransparentMaterial(phaseMat, new Color(0.15f, 0.62f, 1.0f, 0.32f), new Color(0.2f, 0.7f, 1.4f));
+            createdMats.Add(phaseMat);
+            phaseShell.GetComponent<Renderer>().sharedMaterial = phaseMat;
+            phaseShell.SetActive(false);
+
+            // Shift-Class modular wing blades (1 shared material for both wings)
+            GameObject shiftWings = new GameObject("ShiftWings");
+            shiftWings.transform.SetParent(root.transform, false);
+            shiftWings.transform.localPosition = new Vector3(0f, 1.35f * scale, -0.35f * scale);
+            var wingMat = CreateLitMat(lit, new Color(0.12f, 0.08f, 0.22f), new Color(0.75f, 0.20f, 1.0f) * 1.4f, createdMats);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                GameObject wing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(wing.GetComponent<Collider>());
+                wing.transform.SetParent(shiftWings.transform, false);
+                wing.transform.localPosition = new Vector3(side * 0.85f * scale, 0.25f * scale, -0.15f * scale);
+                wing.transform.localRotation = Quaternion.Euler(0f, side * -22f, side * 32f);
+                wing.transform.localScale = new Vector3(1.2f * scale, 0.16f * scale, 0.45f * scale);
+                wing.GetComponent<Renderer>().sharedMaterial = wingMat;
+            }
+            shiftWings.SetActive(false);
+
+            // Temper molten-gold aura ring
+            GameObject temperAura = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(temperAura.GetComponent<Collider>());
+            temperAura.name = "TemperAura";
+            temperAura.transform.SetParent(root.transform, false);
+            temperAura.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+            temperAura.transform.localScale = new Vector3(1.7f * scale, 0.04f, 1.7f * scale);
+            temperAura.GetComponent<Renderer>().sharedMaterial = CreateLitMat(lit, new Color(1.0f, 0.65f, 0.12f), new Color(1.0f, 0.55f, 0.10f) * 2.2f, createdMats);
+            temperAura.SetActive(false);
+
+            // Turn highlight ring
+            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(ring.GetComponent<Collider>());
+            ring.name = "TurnRing";
+            ring.transform.SetParent(root.transform, false);
+            ring.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+            ring.transform.localScale = new Vector3(1.45f * scale, 0.02f, 1.45f * scale);
+            ring.GetComponent<Renderer>().sharedMaterial = CreateLitMat(lit, new Color(0.25f, 0.92f, 1.0f), new Color(0.15f, 0.85f, 1.0f) * 1.5f, createdMats);
+            ring.SetActive(false);
+
+            var visual = root.AddComponent<UnitVisualController>();
+            visual.RegisterOwnedMaterials(createdMats);
+            visual.ConfigurePrototypeParts(
+                body.GetComponent<Renderer>(),
+                weapon.GetComponent<Renderer>(),
+                phaseShell,
+                shiftWings,
+                temperAura,
+                ring,
+                head.transform,
+                body.transform,
+                weapon.transform);
+
+            return root;
+        }
+
+        private static Material CreateLitMat(Shader shader, Color baseColor, Color emission, List<Material> tracker)
+        {
+            var mat = new Material(shader);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseColor);
+            if (emission.maxColorComponent > 0.01f && mat.HasProperty("_EmissionColor"))
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", emission);
+            }
+            tracker.Add(mat);
+            return mat;
+        }
+
+        private static void ConfigureUrpTransparentMaterial(Material mat, Color rgba, Color emission)
+        {
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.SetInt("_ZWrite", 0);
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", rgba);
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", emission);
+            }
+        }
+
+        private void CleanupSpawnedUnits()
+        {
+            foreach (CombatUnitRuntime u in PlayerUnits)
+                if (u != null && u.InstanceRoot != null) Destroy(u.InstanceRoot);
+            foreach (CombatUnitRuntime u in EnemyUnits)
+                if (u != null && u.InstanceRoot != null) Destroy(u.InstanceRoot);
+        }
+
+        private static bool HasAlive(List<CombatUnitRuntime> list) => list.Any(u => u != null && u.IsAlive);
+
+        private void SetState(BattleState next)
+        {
+            CurrentState = next;
+            OnBattleStateChanged?.Invoke();
+        }
+
+        private void Log(string msg)
+        {
+            Debug.Log($"[BeyondTheBlue] {msg}");
+            OnLogMessage?.Invoke(msg);
+        }
+    }
+}

@@ -1,0 +1,309 @@
+using System.Collections.Generic;
+using System.Threading;
+using BeyondTheBlue.Core;
+using UnityEngine;
+
+namespace BeyondTheBlue.Combat
+{
+    /// <summary>
+    /// Modular O(N+M) visual presenter and standardized socket rig for both prototype rigs and Humanoid models.
+    /// Uses explicit UnityEngine.Object null checks and cleans up all owned runtime materials cleanly.
+    /// </summary>
+    public class UnitVisualController : MonoBehaviour
+    {
+        [Header("Standardized Socket Rig")]
+        [SerializeField] private Transform rightHandSocket;
+        [SerializeField] private Transform leftHandSocket;
+        [SerializeField] private Transform weaponTipSocket;
+        [SerializeField] private Transform chestCoreSocket;
+        [SerializeField] private Transform headAuraSocket;
+        [SerializeField] private Transform feetGroundSocket;
+
+        [Header("Rig Renderers & State Attachments")]
+        [SerializeField] private Renderer bodyRenderer;
+        [SerializeField] private Renderer weaponRenderer;
+        [SerializeField] private GameObject phaseShellObject;
+        [SerializeField] private GameObject shiftWingsObject;
+        [SerializeField] private GameObject temperAuraObject;
+        [SerializeField] private GameObject selectionRingObject;
+
+        private readonly List<Material> _ownedRuntimeMaterials = new List<Material>();
+        private Vector3 _homePosition;
+        private Quaternion _homeRotation;
+        private Vector3 _originalScale = Vector3.one;
+        private Material _bodyMatInstance;
+        private Material _weaponMatInstance;
+        private Color _originalBodyColor = Color.white;
+        private Color _originalBodyEmission = Color.black;
+        private Color _originalWeaponColor = Color.gray;
+        private Color _originalWeaponEmission = Color.black;
+        private CancellationTokenSource _hitReactCts;
+
+        private void Awake()
+        {
+            _homePosition = transform.position;
+            _homeRotation = transform.rotation;
+            _originalScale = transform.localScale;
+            AutoBindHumanoidSockets();
+            if (Application.isPlaying)
+                CacheMaterialsRuntime();
+        }
+
+        private void OnDestroy()
+        {
+            _hitReactCts?.Cancel();
+            _hitReactCts?.Dispose();
+            _hitReactCts = null;
+
+            foreach (Material mat in _ownedRuntimeMaterials)
+            {
+                if (mat != null) Destroy(mat);
+            }
+            _ownedRuntimeMaterials.Clear();
+            _bodyMatInstance = null;
+            _weaponMatInstance = null;
+        }
+
+        public void RegisterOwnedMaterials(IEnumerable<Material> materials)
+        {
+            if (materials == null) return;
+            foreach (Material m in materials)
+            {
+                if (m != null && !_ownedRuntimeMaterials.Contains(m))
+                    _ownedRuntimeMaterials.Add(m);
+            }
+        }
+
+        public void ConfigurePrototypeParts(
+            Renderer body,
+            Renderer weapon,
+            GameObject phaseShell,
+            GameObject shiftWings,
+            GameObject temperAura,
+            GameObject selectionRing,
+            Transform headSocket,
+            Transform chestSocket,
+            Transform handSocket)
+        {
+            bodyRenderer = body;
+            weaponRenderer = weapon;
+            phaseShellObject = phaseShell;
+            shiftWingsObject = shiftWings;
+            temperAuraObject = temperAura;
+            selectionRingObject = selectionRing;
+            headAuraSocket = headSocket;
+            chestCoreSocket = chestSocket;
+            rightHandSocket = handSocket;
+            weaponTipSocket = handSocket != null ? handSocket : transform;
+            feetGroundSocket = transform;
+
+            _homePosition = transform.position;
+            _homeRotation = transform.rotation;
+            _originalScale = transform.localScale;
+
+            // Never call renderer.material in EditMode!
+            if (Application.isPlaying)
+                CacheMaterialsRuntime();
+        }
+
+        private void AutoBindHumanoidSockets()
+        {
+            Animator anim = GetComponentInChildren<Animator>();
+            if (anim != null && anim.isHuman)
+            {
+                if (rightHandSocket == null) rightHandSocket = anim.GetBoneTransform(HumanBodyBones.RightHand);
+                if (leftHandSocket == null) leftHandSocket = anim.GetBoneTransform(HumanBodyBones.LeftHand);
+                if (chestCoreSocket == null) chestCoreSocket = anim.GetBoneTransform(HumanBodyBones.UpperChest);
+                if (headAuraSocket == null) headAuraSocket = anim.GetBoneTransform(HumanBodyBones.Head);
+            }
+            if (feetGroundSocket == null) feetGroundSocket = transform;
+            if (weaponTipSocket == null) weaponTipSocket = rightHandSocket != null ? rightHandSocket : transform;
+        }
+
+        private void CacheMaterialsRuntime()
+        {
+            if (bodyRenderer == null)
+                bodyRenderer = GetComponentInChildren<SkinnedMeshRenderer>();
+
+            if (bodyRenderer != null && _bodyMatInstance == null)
+            {
+                _bodyMatInstance = bodyRenderer.material;
+                if (!_ownedRuntimeMaterials.Contains(_bodyMatInstance))
+                    _ownedRuntimeMaterials.Add(_bodyMatInstance);
+                _originalBodyColor = GetMatColor(_bodyMatInstance);
+                _originalBodyEmission = GetMatEmission(_bodyMatInstance);
+            }
+
+            if (weaponRenderer != null && _weaponMatInstance == null)
+            {
+                _weaponMatInstance = weaponRenderer.material;
+                if (!_ownedRuntimeMaterials.Contains(_weaponMatInstance))
+                    _ownedRuntimeMaterials.Add(_weaponMatInstance);
+                _originalWeaponColor = GetMatColor(_weaponMatInstance);
+                _originalWeaponEmission = GetMatEmission(_weaponMatInstance);
+            }
+        }
+
+        public Transform GetSocket(SocketType socket)
+        {
+            return socket switch
+            {
+                SocketType.RightHand => rightHandSocket != null ? rightHandSocket : transform,
+                SocketType.LeftHand => leftHandSocket != null ? leftHandSocket : transform,
+                SocketType.WeaponTip => weaponTipSocket != null ? weaponTipSocket : transform,
+                SocketType.ChestCore => chestCoreSocket != null ? chestCoreSocket : transform,
+                SocketType.HeadAura => headAuraSocket != null ? headAuraSocket : transform,
+                _ => feetGroundSocket != null ? feetGroundSocket : transform
+            };
+        }
+
+        public void SetActiveTurnHighlight(bool active)
+        {
+            if (selectionRingObject != null)
+                selectionRingObject.SetActive(active);
+        }
+
+        public void SetTemperCoating(int temperTier)
+        {
+            bool active = temperTier > 0;
+            if (temperAuraObject != null)
+                temperAuraObject.SetActive(active);
+
+            Color moltenGold = temperTier >= 2
+                ? new Color(1.0f, 0.42f, 0.12f)
+                : new Color(0.96f, 0.72f, 0.18f);
+
+            if (_bodyMatInstance != null && _bodyMatInstance.HasProperty("_TemperAmount"))
+            {
+                _bodyMatInstance.SetFloat("_TemperAmount", temperTier >= 2 ? 0.95f : (temperTier == 1 ? 0.55f : 0f));
+                if (_bodyMatInstance.HasProperty("_TemperColor"))
+                    _bodyMatInstance.SetColor("_TemperColor", moltenGold * (temperTier >= 2 ? 2.2f : 1.4f));
+            }
+
+            if (_weaponMatInstance != null)
+            {
+                SetMatColor(_weaponMatInstance, active ? moltenGold : _originalWeaponColor);
+                SetMatEmission(_weaponMatInstance, active ? moltenGold * (temperTier >= 2 ? 2.4f : 1.5f) : _originalWeaponEmission);
+            }
+        }
+
+        public void RefreshStateVisuals(CombatUnitRuntime unit)
+        {
+            if (unit == null || this == null) return;
+
+            if (phaseShellObject != null)
+                phaseShellObject.SetActive(unit.IsAlive && unit.IsPhased);
+
+            if (shiftWingsObject != null)
+                shiftWingsObject.SetActive(unit.IsAlive && unit.HasStatus(StatusType.ShiftStance));
+
+            if (!unit.IsAlive)
+            {
+                transform.localScale = new Vector3(_originalScale.x, _originalScale.y * 0.25f, _originalScale.z);
+                if (selectionRingObject != null) selectionRingObject.SetActive(false);
+                SetTemperCoating(0);
+            }
+            else
+            {
+                transform.localScale = _originalScale;
+            }
+        }
+
+        public async Awaitable PlayAttackDashAsync(Vector3 targetPosition, float durationSeconds, bool isNonContact, CancellationToken ct)
+        {
+            Vector3 start = _homePosition;
+            Vector3 dir = targetPosition - start;
+            dir.y = 0f;
+            float dist = dir.magnitude;
+            Vector3 dest = isNonContact || dist < 1.8f
+                ? start + (dist > 0.01f ? dir.normalized * 0.45f : transform.forward * 0.45f)
+                : targetPosition - (dir.normalized * 1.8f);
+
+            float half = Mathf.Max(0.12f, durationSeconds * 0.35f);
+            await LerpPositionAsync(start, dest, half, ct);
+        }
+
+        public async Awaitable ReturnHomeAsync(float durationSeconds, CancellationToken ct)
+        {
+            await LerpPositionAsync(transform.position, _homePosition, Mathf.Max(0.12f, durationSeconds), ct);
+            if (this != null) transform.rotation = _homeRotation;
+        }
+
+        public async Awaitable PlayHitReactAsync(bool wasPhased, CancellationToken battleCt)
+        {
+            _hitReactCts?.Cancel();
+            _hitReactCts?.Dispose();
+            _hitReactCts = CancellationTokenSource.CreateLinkedTokenSource(battleCt, destroyCancellationToken);
+            CancellationToken ct = _hitReactCts.Token;
+
+            try
+            {
+                Vector3 offset = -transform.forward * (wasPhased ? 0.15f : 0.45f);
+                if (_bodyMatInstance != null)
+                {
+                    Color flash = wasPhased ? new Color(0.30f, 0.78f, 1.0f) : Color.white;
+                    SetMatEmission(_bodyMatInstance, flash * 1.6f);
+                }
+
+                await LerpPositionAsync(_homePosition, _homePosition + offset, 0.08f, ct);
+                await LerpPositionAsync(transform.position, _homePosition, 0.12f, ct);
+            }
+            catch (System.OperationCanceledException)
+            {
+                if (this != null) transform.position = _homePosition;
+            }
+            finally
+            {
+                if (_bodyMatInstance != null)
+                    SetMatEmission(_bodyMatInstance, _originalBodyEmission);
+            }
+        }
+
+        private async Awaitable LerpPositionAsync(Vector3 from, Vector3 to, float seconds, CancellationToken ct)
+        {
+            if (seconds <= 0.001f)
+            {
+                if (this != null) transform.position = to;
+                return;
+            }
+
+            float elapsed = 0f;
+            while (elapsed < seconds)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (this == null) return;
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / seconds));
+                transform.position = Vector3.Lerp(from, to, t);
+                await Awaitable.NextFrameAsync(ct);
+            }
+            if (this != null) transform.position = to;
+        }
+
+        private static Color GetMatColor(Material mat)
+        {
+            if (mat.HasProperty("_BaseColor")) return mat.GetColor("_BaseColor");
+            if (mat.HasProperty("_Color")) return mat.GetColor("_Color");
+            return Color.white;
+        }
+
+        private static Color GetMatEmission(Material mat)
+        {
+            return mat.HasProperty("_EmissionColor") ? mat.GetColor("_EmissionColor") : Color.black;
+        }
+
+        private static void SetMatColor(Material mat, Color c)
+        {
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
+            else if (mat.HasProperty("_Color")) mat.SetColor("_Color", c);
+        }
+
+        private static void SetMatEmission(Material mat, Color emission)
+        {
+            if (!mat.HasProperty("_EmissionColor")) return;
+            if (emission.maxColorComponent > 0.01f) mat.EnableKeyword("_EMISSION");
+            else mat.DisableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", emission);
+        }
+    }
+}

@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b88d7456f5a87441aaa50449c7a30bb, type: 3}
+  m_Name: Fruit_PrismShatter
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.DriftfruitSO
+  FruitId: fruit_prism_shatter
+  DisplayName: Prism-Shatter Fruit
+  LoreSummary: 'Paradox-Class: Refracts light to shred defense, delay enemy turns, and plant Echo Marks.'
+  Rarity: 5
+  FruitClass: 0
+  FruitElement: 3
+  CounterElement: 2
+  StartingPhaseStacks: 0
+  FruitSkill: {fileID: 11400000, guid: 5c1e3da0648bb434cb75103e370b9a17, type: 2}
+  OverrideBurstSkill: {fileID: 0}
+  AuraColor: {r: 1, g: 0.85, b: 0.3, a: 1}
+  OptionalCastOverride: {fileID: 0}
+  PhaseShellMaterial: {fileID: 0}
+  BodyAuraVfxPrefab: {fileID: 0}
+  ShiftAttachmentPrefab: {fileID: 0}
+  AttachmentSocket: 3

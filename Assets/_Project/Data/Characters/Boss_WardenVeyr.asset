@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b0d87a46bd0f544885ed7a58327941d, type: 3}
+  m_Name: Boss_WardenVeyr
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.CharacterDefinitionSO
+  CharacterId: boss_warden_veyr
+  DisplayName: Warden Veyr
+  Title: Rift-Mist Tyrant
+  Rarity: 5
+  NativeElement: 2
+  SignatureAccentColor: {r: 0.14, g: 0.25, b: 0.52, a: 1}
+  CharacterPrefab: {fileID: 0}
+  BaseOverrides: {fileID: 0}
+  Level: 80
+  MaxHP: 11500
+  BaseAttack: 440
+  BaseDefense: 520
+  BaseSpeed: 114
+  MaxEnergy: 100
+  BaseCritRate: 0.25
+  BaseCritDamage: 1.5
+  MaxGuard: 80
+  Weaknesses: 050000000300000001000000i
+  IsBoss: 1
+  BasicSkill: {fileID: 11400000, guid: f3962a2fdebefe242a6bc07a81d33604, type: 2}
+  StyleSkill: {fileID: 11400000, guid: 2d2fb158140d4b14a92aa8da02618269, type: 2}
+  PersonalBurst: {fileID: 11400000, guid: 2d2fb158140d4b14a92aa8da02618269, type: 2}
+  CanEquipFruit: 1
+  DefaultEquippedFruit: {fileID: 11400000, guid: b1cb2b1129a39d54a8fc48ac3aeb139b, type: 2}
+  UnbittenOathSkill: {fileID: 0}
+  UnbittenMaxMettle: 5
+  UnbittenBreakBonus: 0.2

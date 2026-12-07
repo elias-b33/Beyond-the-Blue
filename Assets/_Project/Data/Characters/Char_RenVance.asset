@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b0d87a46bd0f544885ed7a58327941d, type: 3}
+  m_Name: Char_RenVance
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.CharacterDefinitionSO
+  CharacterId: char_ren_vance
+  DisplayName: Ren Vance
+  Title: Sky-Runner
+  Rarity: 4
+  NativeElement: 1
+  SignatureAccentColor: {r: 0.22, g: 0.78, b: 0.96, a: 1}
+  CharacterPrefab: {fileID: 0}
+  BaseOverrides: {fileID: 0}
+  Level: 80
+  MaxHP: 2200
+  BaseAttack: 700
+  BaseDefense: 380
+  BaseSpeed: 132
+  MaxEnergy: 100
+  BaseCritRate: 0.25
+  BaseCritDamage: 1.5
+  MaxGuard: 0
+  Weaknesses: 0500000003000000i
+  IsBoss: 0
+  BasicSkill: {fileID: 11400000, guid: c3275e09355fd5a47b668c418a2242e5, type: 2}
+  StyleSkill: {fileID: 11400000, guid: 8f745392c2c39254781f6814370517d9, type: 2}
+  PersonalBurst: {fileID: 11400000, guid: 13d787694d1ee4e458d4342faca4e2ff, type: 2}
+  CanEquipFruit: 1
+  DefaultEquippedFruit: {fileID: 11400000, guid: d52dda9fb8b27f04b9eecad831dcf1eb, type: 2}
+  UnbittenOathSkill: {fileID: 11400000, guid: ee1a5b16665f27b4fbc8eaa6eb7a8a88, type: 2}
+  UnbittenMaxMettle: 5
+  UnbittenBreakBonus: 0.2

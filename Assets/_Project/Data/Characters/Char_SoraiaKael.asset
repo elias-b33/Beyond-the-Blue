@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b0d87a46bd0f544885ed7a58327941d, type: 3}
+  m_Name: Char_SoraiaKael
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.CharacterDefinitionSO
+  CharacterId: char_soraia_kael
+  DisplayName: Soraia Kael
+  Title: Unbitten Breaker
+  Rarity: 5
+  NativeElement: 5
+  SignatureAccentColor: {r: 0.95, g: 0.36, b: 0.24, a: 1}
+  CharacterPrefab: {fileID: 7980325984786926630, guid: 61bc77fd5b22ee14a9518ebd71494f14, type: 3}
+  BaseOverrides: {fileID: 0}
+  Level: 80
+  MaxHP: 2800
+  BaseAttack: 790
+  BaseDefense: 460
+  BaseSpeed: 124
+  MaxEnergy: 100
+  BaseCritRate: 0.25
+  BaseCritDamage: 1.5
+  MaxGuard: 0
+  Weaknesses: 0500000003000000i
+  IsBoss: 0
+  BasicSkill: {fileID: 11400000, guid: 1963657be80fecd418963ce266f8a3eb, type: 2}
+  StyleSkill: {fileID: 11400000, guid: 7b35bad6e0ac8d54ebed6432852050dc, type: 2}
+  PersonalBurst: {fileID: 11400000, guid: 16d6041de60a8434ea0b354b978ca28c, type: 2}
+  CanEquipFruit: 0
+  DefaultEquippedFruit: {fileID: 0}
+  UnbittenOathSkill: {fileID: 11400000, guid: ee1a5b16665f27b4fbc8eaa6eb7a8a88, type: 2}
+  UnbittenMaxMettle: 5
+  UnbittenBreakBonus: 0.2

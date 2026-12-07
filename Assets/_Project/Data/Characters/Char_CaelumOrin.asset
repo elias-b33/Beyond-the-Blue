@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b0d87a46bd0f544885ed7a58327941d, type: 3}
+  m_Name: Char_CaelumOrin
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.CharacterDefinitionSO
+  CharacterId: char_caelum_orin
+  DisplayName: Caelum Orin
+  Title: Deep-Blue Diver
+  Rarity: 4
+  NativeElement: 2
+  SignatureAccentColor: {r: 0.22, g: 0.85, b: 0.65, a: 1}
+  CharacterPrefab: {fileID: 0}
+  BaseOverrides: {fileID: 0}
+  Level: 80
+  MaxHP: 2500
+  BaseAttack: 560
+  BaseDefense: 440
+  BaseSpeed: 118
+  MaxEnergy: 100
+  BaseCritRate: 0.25
+  BaseCritDamage: 1.5
+  MaxGuard: 0
+  Weaknesses: 0500000003000000i
+  IsBoss: 0
+  BasicSkill: {fileID: 11400000, guid: c3275e09355fd5a47b668c418a2242e5, type: 2}
+  StyleSkill: {fileID: 11400000, guid: e0b47993bf6c63b49b58684b1e569b5f, type: 2}
+  PersonalBurst: {fileID: 11400000, guid: 90a8c7d5d0d480d439b704f7e3b50e72, type: 2}
+  CanEquipFruit: 0
+  DefaultEquippedFruit: {fileID: 0}
+  UnbittenOathSkill: {fileID: 11400000, guid: a86b3f493908c3b4690ab2e62c4a1710, type: 2}
+  UnbittenMaxMettle: 5
+  UnbittenBreakBonus: 0.2

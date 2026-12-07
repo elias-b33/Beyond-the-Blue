@@ -1,0 +1,770 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BeyondTheBlue.Combat;
+using BeyondTheBlue.Core;
+using BeyondTheBlue.Data;
+using BeyondTheBlue.Gacha;
+using BeyondTheBlue.UI;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+
+namespace BeyondTheBlue.Editor
+{
+    /// <summary>
+    /// One-click & batchmode project generator for Beyond the Blue (Step 0 Prototype).
+    /// Creates all starter ScriptableObjects, builds Step0_SkyArena.unity, and runs math/gacha self-tests.
+    /// </summary>
+    public static class BeyondTheBlueSetupTool
+    {
+        private const string DataRoot = "Assets/_Project/Data";
+        private const string ScenePath = "Assets/_Project/Scenes/Step0_SkyArena.unity";
+
+        [MenuItem("Beyond The Blue/0. Open Step 0 Sky Arena Scene")]
+        public static void OpenStep0SceneMenu()
+        {
+            if (!File.Exists(ScenePath))
+            {
+                BuildStarterDataAndScene();
+            }
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            Selection.activeObject = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
+            Debug.Log("[BeyondTheBlue] Opened Step0_SkyArena.unity — press Play!");
+        }
+
+        [MenuItem("Beyond The Blue/1. Setup Everything (Data + Step 0 Sky Arena)")]
+        public static void SetupEverythingMenu()
+        {
+            BuildStarterDataAndScene();
+            VerifyCoreMathAndGacha();
+            Debug.Log("[BeyondTheBlue] Setup complete! Press Play in Step0_SkyArena.unity to test combat, Fruit swapping [F], and Model-C Gacha [G].");
+        }
+
+        [MenuItem("Beyond The Blue/2. Run Combat & Gacha Verification Tests")]
+        public static void RunVerificationMenu()
+        {
+            VerifyCoreMathAndGacha();
+        }
+
+        /// <summary>
+        /// Called via Unity -batchmode -executeMethod BeyondTheBlue.Editor.BeyondTheBlueSetupTool.RunBatchSetup -quit
+        /// </summary>
+        public static void RunBatchSetup()
+        {
+            try
+            {
+                BuildStarterDataAndScene();
+                VerifyCoreMathAndGacha();
+                Debug.Log("[BeyondTheBlue] BATCH SETUP & VERIFICATION PASSED WITH 0 ERRORS.");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[BeyondTheBlue] BATCH SETUP FAILED: {ex}");
+                EditorApplication.Exit(1);
+            }
+        }
+
+        private static void BuildStarterDataAndScene()
+        {
+            EnsureFolders();
+
+            // 1. Build Composable Skill Effects & Skills
+            SkillDefinitionSO skillBasicBlade = CreateSkill("Skill_Basic_SkyBlade", "Sky-Edge Slash",
+                SkillTargetType.SingleEnemy, ElementType.Gale, isBasic: true, isBurst: false, isFruit: false, isNonContact: false,
+                spCost: 0, energyGain: 25, poise: 12,
+                new SkillEffectSO[] { CreateDamageEffect("Eff_BasicBlade_Dmg", 1.0f, 1) });
+
+            SkillDefinitionSO skillRenStyle = CreateSkill("Skill_Style_WindStep", "Tailwind Rend",
+                SkillTargetType.SingleEnemy, ElementType.Gale, isBasic: false, isBurst: false, isFruit: false, isNonContact: false,
+                spCost: 1, energyGain: 30, poise: 22,
+                new SkillEffectSO[]
+                {
+                    CreateDamageEffect("Eff_WindStep_Dmg", 1.55f, 2),
+                    CreateStatusEffect("Eff_WindStep_Echo", StatusType.EchoMark, 2)
+                });
+
+            SkillDefinitionSO skillRenBurst = CreateSkill("Skill_Burst_HorizonCleaver", "Horizon Cleaver",
+                SkillTargetType.SingleEnemy, ElementType.Gale, isBasic: false, isBurst: true, isFruit: false, isNonContact: false,
+                spCost: 0, energyGain: 0, poise: 34,
+                new SkillEffectSO[] { CreateDamageEffect("Eff_HorizonCleaver_Dmg", 2.85f, 3) });
+
+            // Unbitten Soraia Kael (Pure Unbitten Halberd Breaker)
+            SkillDefinitionSO skillBasicHalberd = CreateSkill("Skill_Basic_BrineHalberd", "Iron-Keel Thrust",
+                SkillTargetType.SingleEnemy, ElementType.Iron, isBasic: true, isBurst: false, isFruit: false, isNonContact: false,
+                spCost: 0, energyGain: 25, poise: 15,
+                new SkillEffectSO[] { CreateDamageEffect("Eff_BasicHalberd_Dmg", 1.05f, 1) });
+
+            SkillDefinitionSO skillSoraiaStyle = CreateSkill("Skill_Style_TideSplitter", "Meridian Cleaver",
+                SkillTargetType.SingleEnemy, ElementType.Iron, isBasic: false, isBurst: false, isFruit: false, isNonContact: false,
+                spCost: 1, energyGain: 35, poise: 28,
+                new SkillEffectSO[] { CreateDamageEffect("Eff_TideSplitter_Dmg", 1.80f, 2) });
+
+            SkillDefinitionSO skillSoraiaOath = CreateSkill("Skill_Oath_NullBrinePin", "Null-Brine Seal",
+                SkillTargetType.SingleEnemy, ElementType.Iron, isBasic: false, isBurst: false, isFruit: false, isNonContact: false,
+                spCost: 1, energyGain: 30, poise: 24,
+                new SkillEffectSO[]
+                {
+                    CreateDamageEffect("Eff_NullBrine_Dmg", 1.35f, 1),
+                    CreateStatusEffect("Eff_NullBrine_Silence", StatusType.SilencedFruit, 2)
+                });
+
+            SkillDefinitionSO skillSoraiaBurst = CreateSkill("Skill_Burst_ShatterTheGate", "Decree: Gatebreaker",
+                SkillTargetType.SingleEnemy, ElementType.Iron, isBasic: false, isBurst: true, isFruit: false, isNonContact: false,
+                spCost: 0, energyGain: 0, poise: 40,
+                new SkillEffectSO[] { CreateDamageEffect("Eff_Gatebreaker_Dmg", 3.10f, 1) });
+
+            // Unbitten Support Caelum Orin
+            SkillDefinitionSO skillCaelumStyle = CreateSkill("Skill_Style_AbyssalMending", "Pressure-Dome Mend",
+                SkillTargetType.AllAllies, ElementType.Abyss, isBasic: false, isBurst: false, isFruit: false, isNonContact: true,
+                spCost: 1, energyGain: 30, poise: 0,
+                new SkillEffectSO[]
+                {
+                    CreateHealEffect("Eff_DomeMend_Heal", 0.25f, 180),
+                    CreateStatusEffect("Eff_DomeMend_AtkUp", StatusType.AtkUp, 2)
+                });
+
+            SkillDefinitionSO skillCaelumOath = CreateSkill("Skill_Oath_GlimpseAdvance", "Glimpse Rally",
+                SkillTargetType.AllAllies, ElementType.Abyss, isBasic: false, isBurst: false, isFruit: false, isNonContact: true,
+                spCost: 1, energyGain: 30, poise: 0,
+                new SkillEffectSO[] { CreateModifyAVEffect("Eff_GlimpseRally_AV", 0.30f) });
+
+            SkillDefinitionSO skillCaelumBurst = CreateSkill("Skill_Burst_DeepHorizon", "Sanctuary Pulse",
+                SkillTargetType.AllAllies, ElementType.Abyss, isBasic: false, isBurst: true, isFruit: false, isNonContact: true,
+                spCost: 0, energyGain: 0, poise: 0,
+                new SkillEffectSO[]
+                {
+                    CreateHealEffect("Eff_Sanctuary_Heal", 0.35f, 220),
+                    CreateModifyAVEffect("Eff_Sanctuary_AV", 0.25f)
+                });
+
+            // 3 Driftfruit Active Skills (Paradox, Shift, Phase)
+            SkillDefinitionSO skillFruitPrism = CreateSkill("Skill_Fruit_PrismShatter", "Prism Unravel",
+                SkillTargetType.SingleEnemy, ElementType.Solar, isBasic: false, isBurst: false, isFruit: true, isNonContact: true,
+                spCost: 1, energyGain: 30, poise: 15,
+                new SkillEffectSO[]
+                {
+                    CreateStatusEffect("Eff_Prism_DefShred", StatusType.DefShred, 2),
+                    CreateModifyAVEffect("Eff_Prism_Delay", -0.20f),
+                    CreateStatusEffect("Eff_Prism_Echo", StatusType.EchoMark, 2)
+                });
+
+            SkillDefinitionSO skillFruitRaptor = CreateSkill("Skill_Fruit_ObsidianRaptor", "Raptor Shift",
+                SkillTargetType.Self, ElementType.Gale, isBasic: false, isBurst: false, isFruit: true, isNonContact: true,
+                spCost: 0, energyGain: 25, poise: 0,
+                new SkillEffectSO[]
+                {
+                    CreateStatusEffect("Eff_Raptor_Stance", StatusType.ShiftStance, 2),
+                    CreateModifyAVEffect("Eff_Raptor_Advance", 0.25f)
+                });
+
+            SkillDefinitionSO skillFruitMist = CreateSkill("Skill_Fruit_RiftMist", "Abyss-Mist Shroud",
+                SkillTargetType.Self, ElementType.Abyss, isBasic: false, isBurst: false, isFruit: true, isNonContact: true,
+                spCost: 1, energyGain: 25, poise: 0,
+                new SkillEffectSO[] { CreateRestorePhaseEffect("Eff_Mist_Restore", 2, 3) });
+
+            // Boss Skills (Warden Veyr — Rift-Mist Tyrant)
+            SkillDefinitionSO skillBossBasic = CreateSkill("Skill_Boss_MistLash", "Rift-Mist Lash",
+                SkillTargetType.SingleEnemy, ElementType.Abyss, isBasic: true, isBurst: false, isFruit: false, isNonContact: false,
+                spCost: 0, energyGain: 20, poise: 0,
+                new SkillEffectSO[] { CreateDamageEffect("Eff_BossLash_Dmg", 1.05f, 1) });
+
+            SkillDefinitionSO skillBossHeavy = CreateSkill("Skill_Boss_AbyssalTide", "Meridian Flood (AoE)",
+                SkillTargetType.AllEnemies, ElementType.Abyss, isBasic: false, isBurst: false, isFruit: true, isNonContact: false,
+                spCost: 0, energyGain: 25, poise: 0,
+                new SkillEffectSO[]
+                {
+                    CreateDamageEffect("Eff_BossFlood_Dmg", 0.92f, 2),
+                    CreateStatusEffect("Eff_BossFlood_Silence", StatusType.SilencedFruit, 1)
+                });
+
+            // 2. Build 3 Starter Driftfruits
+            DriftfruitSO fruitPrism = CreateFruit("Fruit_PrismShatter", "fruit_prism_shatter", "Prism-Shatter Fruit",
+                "Paradox-Class: Refracts light to shred defense, delay enemy turns, and plant Echo Marks.",
+                Rarity.FiveStar, DriftfruitClass.ParadoxUtility, ElementType.Solar, ElementType.Abyss, 0,
+                skillFruitPrism, new Color(1.0f, 0.85f, 0.30f));
+
+            DriftfruitSO fruitRaptor = CreateFruit("Fruit_ObsidianRaptor", "fruit_obsidian_raptor", "Obsidian-Raptor Fruit",
+                "Shift-Class: Manifests obsidian wing-blades for a 2-turn high-speed predator stance.",
+                Rarity.FourStar, DriftfruitClass.ShiftTransform, ElementType.Gale, ElementType.Iron, 0,
+                skillFruitRaptor, new Color(0.68f, 0.25f, 1.0f));
+
+            DriftfruitSO fruitMist = CreateFruit("Fruit_RiftMist", "fruit_rift_mist", "Rift-Mist Fruit",
+                "Phase-Class: Dissolves the body into deep-cobalt mist (2 Phase Stacks, -80% uncoated DMG).",
+                Rarity.FiveStar, DriftfruitClass.PhaseElemental, ElementType.Abyss, ElementType.Solar, 2,
+                skillFruitMist, new Color(0.18f, 0.65f, 1.0f));
+
+            // 3. Build Playable Heroes & Phase Boss (Wire Kael_Clean.fbx with Honkai-style AnimeToon shader if present!)
+            GameObject kaelPrefab = BuildOrUpdateKaelPrefab();
+
+            CharacterDefinitionSO charRen = CreateCharacter("Char_RenVance", "char_ren_vance", "Ren Vance", "Sky-Runner",
+                Rarity.FourStar, ElementType.Gale, new Color(0.22f, 0.78f, 0.96f),
+                maxHp: 2200, atk: 700, def: 380, spd: 132, maxGuard: 0, isBoss: false,
+                canEquipFruit: true, defaultFruit: fruitPrism,
+                basic: skillBasicBlade, style: skillRenStyle, oath: skillSoraiaOath, burst: skillRenBurst);
+
+            CharacterDefinitionSO charSoraia = CreateCharacter("Char_SoraiaKael", "char_soraia_kael", "Soraia Kael", "Unbitten Breaker",
+                Rarity.FiveStar, ElementType.Iron, new Color(0.95f, 0.36f, 0.24f),
+                maxHp: 2800, atk: 790, def: 460, spd: 124, maxGuard: 0, isBoss: false,
+                canEquipFruit: false, defaultFruit: null,
+                basic: skillBasicHalberd, style: skillSoraiaStyle, oath: skillSoraiaOath, burst: skillSoraiaBurst);
+            if (kaelPrefab != null)
+            {
+                charSoraia.CharacterPrefab = kaelPrefab;
+                EditorUtility.SetDirty(charSoraia);
+            }
+
+            CharacterDefinitionSO charCaelum = CreateCharacter("Char_CaelumOrin", "char_caelum_orin", "Caelum Orin", "Deep-Blue Diver",
+                Rarity.FourStar, ElementType.Abyss, new Color(0.22f, 0.85f, 0.65f),
+                maxHp: 2500, atk: 560, def: 440, spd: 118, maxGuard: 0, isBoss: false,
+                canEquipFruit: false, defaultFruit: null,
+                basic: skillBasicBlade, style: skillCaelumStyle, oath: skillCaelumOath, burst: skillCaelumBurst);
+
+            CharacterDefinitionSO charNyx = CreateCharacter("Char_NyxValen", "char_nyx_valen", "Nyx Valen", "Gate Cartographer",
+                Rarity.FiveStar, ElementType.Solar, new Color(0.75f, 0.45f, 1.0f),
+                maxHp: 2300, atk: 760, def: 390, spd: 138, maxGuard: 0, isBoss: false,
+                canEquipFruit: true, defaultFruit: fruitRaptor,
+                basic: skillBasicBlade, style: skillRenStyle, oath: skillCaelumOath, burst: skillRenBurst);
+
+            CharacterDefinitionSO bossVeyr = CreateCharacter("Boss_WardenVeyr", "boss_warden_veyr", "Warden Veyr", "Rift-Mist Tyrant",
+                Rarity.FiveStar, ElementType.Abyss, new Color(0.14f, 0.25f, 0.52f),
+                maxHp: 11500, atk: 440, def: 520, spd: 114, maxGuard: 80, isBoss: true,
+                canEquipFruit: true, defaultFruit: fruitMist,
+                basic: skillBossBasic, style: skillBossHeavy, oath: null, burst: skillBossHeavy);
+            bossVeyr.Weaknesses = new[] { ElementType.Iron, ElementType.Solar, ElementType.Gale };
+            EditorUtility.SetDirty(bossVeyr);
+
+            // 4. Build Model-C Unified Launch Banner
+            BannerDefinitionSO banner = LoadOrCreateAsset<BannerDefinitionSO>($"{DataRoot}/Banners/Banner_HorizonGate.asset");
+            banner.BannerId = "banner_horizon_gate_01";
+            banner.BannerName = "Echoes of the Meridian Gate";
+            banner.FeaturedFiveStarCharacter = charSoraia;
+            banner.FeaturedFiveStarFruit = fruitMist;
+            banner.StandardFiveStarCharacters = new List<CharacterDefinitionSO> { charNyx };
+            banner.FourStarCharacters = new List<CharacterDefinitionSO> { charRen, charCaelum };
+            banner.FiveStarFruits = new List<DriftfruitSO> { fruitMist, fruitPrism };
+            banner.FourStarFruits = new List<DriftfruitSO> { fruitRaptor };
+            EditorUtility.SetDirty(banner);
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            // 5. Build Playable Step 0 Sky Island Combat Scene
+            BuildSkyArenaScene(
+                new List<CharacterDefinitionSO> { charRen, charSoraia, charCaelum },
+                new List<DriftfruitSO> { fruitPrism, null, null },
+                new List<CharacterDefinitionSO> { bossVeyr },
+                new List<DriftfruitSO> { fruitPrism, fruitRaptor, fruitMist },
+                banner);
+        }
+
+        private static void BuildSkyArenaScene(
+            List<CharacterDefinitionSO> players,
+            List<DriftfruitSO> startingFruits,
+            List<CharacterDefinitionSO> enemies,
+            List<DriftfruitSO> testFruits,
+            BannerDefinitionSO banner)
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+
+            // Directional Sun (Warm High-Blue Daylight + URP Light Data)
+            var sunGo = new GameObject("SunLight");
+            Light sun = sunGo.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.65f;
+            sun.color = new Color(1.0f, 0.96f, 0.88f);
+            sunGo.AddComponent<UniversalAdditionalLightData>();
+            sunGo.transform.rotation = Quaternion.Euler(42f, -32f, 0f);
+
+            // Sky Camera + URP Camera Data + BattleCameraController
+            var camGo = new GameObject("Main Camera");
+            camGo.tag = "MainCamera";
+            Camera cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.28f, 0.64f, 0.94f);
+            cam.fieldOfView = 52f;
+            camGo.AddComponent<UniversalAdditionalCameraData>();
+            camGo.AddComponent<AudioListener>();
+            camGo.transform.position = new Vector3(0.5f, 4.6f, -8.5f);
+            camGo.transform.LookAt(new Vector3(0f, 1.3f, 1.5f));
+            BattleCameraController camCtrl = camGo.AddComponent<BattleCameraController>();
+
+            // Floating High-Blue Sky Island Platform
+            var envRoot = new GameObject("Environment_HighBlueSkyIsland");
+
+            GameObject island = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            island.name = "SkyIsland_Deck";
+            island.transform.SetParent(envRoot.transform);
+            island.transform.position = new Vector3(0f, -0.5f, 0.5f);
+            island.transform.localScale = new Vector3(15f, 0.5f, 15f);
+            ApplySceneMaterial(island, lit, new Color(0.76f, 0.82f, 0.88f), Color.black);
+
+            // Meridian Gate Arch Backdrop
+            CreateArchPillar(envRoot.transform, lit, new Vector3(-5.2f, 3.8f, 7.6f), new Vector3(1.1f, 7.8f, 1.1f));
+            CreateArchPillar(envRoot.transform, lit, new Vector3(5.2f, 3.8f, 7.6f), new Vector3(1.1f, 7.8f, 1.1f));
+            GameObject lintel = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            lintel.name = "MeridianGate_TopArch";
+            lintel.transform.SetParent(envRoot.transform);
+            lintel.transform.position = new Vector3(0f, 7.8f, 7.6f);
+            lintel.transform.localScale = new Vector3(12.2f, 0.9f, 1.3f);
+            ApplySceneMaterial(lintel, lit, new Color(0.22f, 0.45f, 0.72f), new Color(0.15f, 0.55f, 1.0f) * 0.65f);
+
+            // Stylized Cloud Sea Floor Below
+            GameObject clouds = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            clouds.name = "HighBlue_CloudSea";
+            clouds.transform.SetParent(envRoot.transform);
+            clouds.transform.position = new Vector3(0f, -6.5f, 0f);
+            clouds.transform.localScale = new Vector3(24f, 1f, 24f);
+            ApplySceneMaterial(clouds, lit, new Color(0.86f, 0.94f, 1.0f), new Color(0.45f, 0.72f, 0.95f) * 0.3f);
+
+            // Spawn Markers
+            var spawnsRoot = new GameObject("BattleSpawnPoints");
+            Transform[] pSpawns =
+            {
+                CreateSpawnMarker(spawnsRoot.transform, "PlayerSpawn_0", new Vector3(-2.6f, 0f, -3.2f)),
+                CreateSpawnMarker(spawnsRoot.transform, "PlayerSpawn_1", new Vector3(0.0f, 0f, -3.6f)),
+                CreateSpawnMarker(spawnsRoot.transform, "PlayerSpawn_2", new Vector3(2.6f, 0f, -3.2f))
+            };
+            Transform[] eSpawns =
+            {
+                CreateSpawnMarker(spawnsRoot.transform, "EnemySpawn_Boss", new Vector3(0.0f, 0f, 3.4f))
+            };
+
+            // Battle Manager + Step 0 HUD
+            var battleGo = new GameObject("BattleSystem");
+            CombatStateMachine sm = battleGo.AddComponent<CombatStateMachine>();
+            sm.ConfigureEncounter(players, startingFruits, enemies, testFruits, pSpawns, eSpawns, camCtrl);
+
+            Step0BattleHUD hud = battleGo.AddComponent<Step0BattleHUD>();
+            hud.Configure(sm, banner);
+
+            // Save Scene & Register as Scene 0 while preserving any other scenes
+            EnsureFolderPath("Assets/_Project/Scenes");
+            EditorSceneManager.SaveScene(scene, ScenePath);
+
+            var scenes = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
+            scenes.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// Automated verification of CombatMath & Model-C GachaEngine invariants.
+        /// </summary>
+        private static void VerifyCoreMathAndGacha()
+        {
+            // 1. Verify CombatMath: Phase DR vs Temper T2 Piercing + Solidified + Unbitten Break Bonus
+            var testFruit = ScriptableObject.CreateInstance<DriftfruitSO>();
+            testFruit.FruitClass = DriftfruitClass.PhaseElemental;
+            testFruit.StartingPhaseStacks = 2;
+            testFruit.CounterElement = ElementType.Solar;
+
+            var bossDef = ScriptableObject.CreateInstance<CharacterDefinitionSO>();
+            bossDef.DisplayName = "TestBoss";
+            bossDef.Level = 80;
+            bossDef.MaxHP = 10000;
+            bossDef.BaseDefense = 1000;
+            bossDef.MaxGuard = 80;
+            bossDef.Weaknesses = new[] { ElementType.Iron };
+            bossDef.CanEquipFruit = true;
+            bossDef.DefaultEquippedFruit = testFruit;
+
+            var heroDef = ScriptableObject.CreateInstance<CharacterDefinitionSO>();
+            heroDef.DisplayName = "TestUnbitten";
+            heroDef.Level = 80;
+            heroDef.BaseAttack = 1000;
+            heroDef.CanEquipFruit = false;
+            heroDef.UnbittenBreakBonus = 0.20f;
+            heroDef.BaseCritRate = 0f;
+
+            var boss = new CombatUnitRuntime("b1", UnitFaction.Enemy, bossDef, testFruit);
+            var hero = new CombatUnitRuntime("p1", UnitFaction.Player, heroDef, null);
+
+            // Uncoated hit against Phased boss: 0.20x DMG and 0 Guard DMG!
+            DamageResolution uncoated = CombatMath.ResolveAttack(hero, boss, 1.0f, 20f, ElementType.Iron, temperTier: 0, random01Provider: () => 0.99f);
+            AssertTrue(uncoated.WasUncoatedPhased, "Uncoated hit must be flagged as Phase-mitigated.");
+            AssertTrue(uncoated.GuardDamage == 0, $"Uncoated hit vs Phased boss must deal 0 Guard DMG, got {uncoated.GuardDamage}.");
+
+            // Temper T2 hit: pierces Phase, strips 2 stacks, deals boosted Guard DMG!
+            DamageResolution tempered = CombatMath.ResolveAttack(hero, boss, 1.0f, 20f, ElementType.Iron, temperTier: 2, random01Provider: () => 0.99f);
+            AssertTrue(!tempered.WasUncoatedPhased, "Temper T2 must pierce Phase mitigation.");
+            AssertTrue(tempered.PhaseStacksStripped == 2, $"Temper T2 must strip 2 Phase stacks, got {tempered.PhaseStacksStripped}.");
+            AssertTrue(tempered.GuardDamage == 44, $"Expected Unbitten Temper T2 Guard DMG = 44, got {tempered.GuardDamage}.");
+            AssertTrue(tempered.FinalDamage > uncoated.FinalDamage * 5, "Temper T2 piercing damage must vastly exceed phased uncoated damage.");
+
+            bool solidified = boss.StripPhaseStacks(tempered.PhaseStacksStripped);
+            AssertTrue(solidified && boss.HasStatus(StatusType.Solidified), "Stripping final Phase stack must trigger [Solidified].");
+
+            // Verify players with MaxGuard == 0 do NOT take reduced 0.90x Guard-Intact damage
+            DamageResolution bossHit = CombatMath.ResolveAttack(boss, hero, 1.0f, 0f, ElementType.Abyss, temperTier: 0, random01Provider: () => 0.99f);
+            AssertTrue(bossHit.GuardDamage == 0, "Player units have no Guard Bar.");
+
+            // 2. Verify Model-C GachaEngine: Dual-Track Independent Pity + Zero Duplicate Fruits!
+            var engine = new GachaEngine(seed: 42);
+            var save = new PlayerSaveData { Gems = 160 * 500 };
+            var pool = new BannerPoolSnapshot
+            {
+                FeaturedFiveStarCharId = "c_feat",
+                FeaturedFiveStarCharName = "Featured 5* Hero",
+                FeaturedFiveStarFruitId = "f_feat",
+                FeaturedFiveStarFruitName = "Featured 5* Fruit",
+                StandardFiveStarChars = new List<(string, string)> { ("c_std", "Std 5* Hero") },
+                FourStarChars = new List<(string, string)> { ("c_4a", "4* Hero A") },
+                FiveStarFruits = new List<(string, string)> { ("f_feat", "Featured 5* Fruit"), ("f_b", "5* Fruit B") },
+                FourStarFruits = new List<(string, string)> { ("f_4a", "4* Fruit A") }
+            };
+
+            var seenFruitIds = new HashSet<string>();
+            int maxObservedCharPity = 0;
+            int maxObservedFruitPity = 0;
+            for (int i = 0; i < 500; i++)
+            {
+                bool fiveStarFruitsRemaining = !(save.OwnedFruitIds.Contains("f_feat") && save.OwnedFruitIds.Contains("f_b"));
+                var pulls = engine.ExecutePulls(save, pool, 1, spendGems: true);
+                maxObservedCharPity = Math.Max(maxObservedCharPity, save.Pity.FiveStarCharPity);
+                if (fiveStarFruitsRemaining)
+                    maxObservedFruitPity = Math.Max(maxObservedFruitPity, save.Pity.FiveStarFruitPity);
+
+                foreach (PullResult r in pulls)
+                {
+                    if (r.Kind == PullItemKind.Driftfruit)
+                        AssertTrue(seenFruitIds.Add(r.ItemId), $"DUPLICATE FRUIT DETECTED: {r.ItemId}!");
+                }
+            }
+
+            AssertTrue(maxObservedCharPity < BattleConstants.FiveStarCharHardPity, $"5* Char pity exceeded hard cap: {maxObservedCharPity}");
+            AssertTrue(maxObservedFruitPity < BattleConstants.FiveStarFruitHardPity, $"5* Fruit pity exceeded hard cap: {maxObservedFruitPity}");
+            AssertTrue(seenFruitIds.Count == 3, $"Expected all 3 finite Fruits owned over 500 pulls, got {seenFruitIds.Count}.");
+
+            // 3. Verify all Skill assets have non-null serialized Effect ScriptableObjects!
+            string[] skillGuids = AssetDatabase.FindAssets("t:SkillDefinitionSO", new[] { $"{DataRoot}/Skills" });
+            AssertTrue(skillGuids.Length >= 10, $"Expected >=10 Skill assets, found {skillGuids.Length}");
+            foreach (string guid in skillGuids)
+            {
+                var sk = AssetDatabase.LoadAssetAtPath<SkillDefinitionSO>(AssetDatabase.GUIDToAssetPath(guid));
+                AssertTrue(sk != null && sk.Effects != null && sk.Effects.Count > 0, $"Skill {guid} missing Effects!");
+                foreach (var eff in sk.Effects)
+                    AssertTrue(eff != null, $"Skill {sk.SkillName} has a NULL Effect reference (broken MonoScript)!");
+            }
+
+            UnityEngine.Object.DestroyImmediate(testFruit);
+            UnityEngine.Object.DestroyImmediate(bossDef);
+            UnityEngine.Object.DestroyImmediate(heroDef);
+
+            Debug.Log("[BeyondTheBlue] All CombatMath & Model-C GachaEngine verification assertions PASSED.");
+        }
+
+        private static void AssertTrue(bool condition, string errorMessage)
+        {
+            if (!condition) throw new InvalidOperationException($"VERIFICATION FAILED: {errorMessage}");
+        }
+
+        private static GameObject BuildOrUpdateKaelPrefab()
+        {
+            const string fbxPath = "Assets/_Project/Art/Characters/Kael/Kael_Clean.fbx";
+            const string baseTexPath = "Assets/_Project/Art/Characters/Kael/Kael_BaseMap.png";
+            const string normTexPath = "Assets/_Project/Art/Characters/Kael/Kael_NormalMap.png";
+            const string ormTexPath = "Assets/_Project/Art/Characters/Kael/Kael_ORM.png";
+            const string matPath = "Assets/_Project/Art/Characters/Kael/Mat_Kael_AnimeToon.mat";
+            const string prefabDir = "Assets/_Project/Prefabs";
+            const string prefabPath = prefabDir + "/Prefab_SoraiaKael.prefab";
+
+            if (!File.Exists(fbxPath)) return null;
+
+            // Configure FBX as Unity Humanoid Avatar
+            var modelImp = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+            if (modelImp != null && modelImp.animationType != ModelImporterAnimationType.Human)
+            {
+                modelImp.animationType = ModelImporterAnimationType.Human;
+                modelImp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                modelImp.materialImportMode = ModelImporterMaterialImportMode.None;
+                modelImp.SaveAndReimport();
+            }
+
+            // Configure Normal & Linear ORM texture import settings
+            var normImp = AssetImporter.GetAtPath(normTexPath) as TextureImporter;
+            if (normImp != null && normImp.textureType != TextureImporterType.NormalMap)
+            {
+                normImp.textureType = TextureImporterType.NormalMap;
+                normImp.SaveAndReimport();
+            }
+
+            var ormImp = AssetImporter.GetAtPath(ormTexPath) as TextureImporter;
+            if (ormImp != null && ormImp.sRGBTexture)
+            {
+                ormImp.sRGBTexture = false;
+                ormImp.SaveAndReimport();
+            }
+
+            // Create Honkai-style AnimeToon material
+            Shader toon = Shader.Find("BeyondTheBlue/AnimeToon") ?? Shader.Find("Universal Render Pipeline/Lit");
+            Material toonMat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (toonMat == null)
+            {
+                toonMat = new Material(toon);
+                AssetDatabase.CreateAsset(toonMat, matPath);
+            }
+            else
+            {
+                toonMat.shader = toon;
+            }
+
+            Texture2D baseTex = AssetDatabase.LoadAssetAtPath<Texture2D>(baseTexPath);
+            Texture2D normTex = AssetDatabase.LoadAssetAtPath<Texture2D>(normTexPath);
+            Texture2D ormTex = AssetDatabase.LoadAssetAtPath<Texture2D>(ormTexPath);
+
+            if (baseTex != null) toonMat.SetTexture("_BaseMap", baseTex);
+            if (normTex != null) toonMat.SetTexture("_BumpMap", normTex);
+            if (ormTex != null) toonMat.SetTexture("_ORMMap", ormTex);
+            EditorUtility.SetDirty(toonMat);
+
+            GameObject fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            if (fbxAsset == null) return null;
+
+            if (!Directory.Exists(prefabDir)) Directory.CreateDirectory(prefabDir);
+
+            GameObject tempRoot = (GameObject)PrefabUtility.InstantiatePrefab(fbxAsset);
+            tempRoot.name = "Prefab_SoraiaKael";
+
+            SkinnedMeshRenderer smr = tempRoot.GetComponentInChildren<SkinnedMeshRenderer>();
+            if (smr != null)
+            {
+                smr.sharedMaterial = toonMat;
+                smr.updateWhenOffscreen = true;
+            }
+
+            // Add TemperAura + TurnRing rings cleanly under root
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            GameObject temperAura = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            UnityEngine.Object.DestroyImmediate(temperAura.GetComponent<Collider>());
+            temperAura.name = "TemperAura";
+            temperAura.transform.SetParent(tempRoot.transform, false);
+            temperAura.transform.localPosition = new Vector3(0f, 0.05f, 0f);
+            temperAura.transform.localScale = new Vector3(1.55f, 0.03f, 1.55f);
+            ApplySceneMaterial(temperAura, lit, new Color(1.0f, 0.65f, 0.12f), new Color(1.0f, 0.55f, 0.10f) * 2.2f);
+            temperAura.SetActive(false);
+
+            GameObject turnRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            UnityEngine.Object.DestroyImmediate(turnRing.GetComponent<Collider>());
+            turnRing.name = "TurnRing";
+            turnRing.transform.SetParent(tempRoot.transform, false);
+            turnRing.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            turnRing.transform.localScale = new Vector3(1.35f, 0.02f, 1.35f);
+            ApplySceneMaterial(turnRing, lit, new Color(0.25f, 0.92f, 1.0f), new Color(0.15f, 0.85f, 1.0f) * 1.5f);
+            turnRing.SetActive(false);
+
+            UnitVisualController visuals = tempRoot.AddComponent<UnitVisualController>();
+            Animator anim = tempRoot.GetComponentInChildren<Animator>();
+            Transform headBone = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : tempRoot.transform;
+            Transform chestBone = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.UpperChest) : tempRoot.transform;
+            Transform handBone = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightHand) : tempRoot.transform;
+
+            visuals.ConfigurePrototypeParts(smr, null, null, null, temperAura, turnRing, headBone, chestBone, handBone);
+
+            GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(tempRoot, prefabPath);
+            UnityEngine.Object.DestroyImmediate(tempRoot);
+            Debug.Log("[BeyondTheBlue] Built Humanoid Prefab_SoraiaKael with BTB_AnimeToon shader!");
+            return savedPrefab;
+        }
+
+        private static void EnsureFolders()
+        {
+            string[] dirs =
+            {
+                "Assets/_Project/Data/Effects",
+                "Assets/_Project/Data/Skills",
+                "Assets/_Project/Data/Fruits",
+                "Assets/_Project/Data/Characters",
+                "Assets/_Project/Data/Banners",
+                "Assets/_Project/Prefabs",
+                "Assets/_Project/Scenes"
+            };
+            foreach (string d in dirs) EnsureFolderPath(d);
+        }
+
+        private static void EnsureFolderPath(string unityPath)
+        {
+            string[] parts = unityPath.Split('/');
+            string current = parts[0];
+            for (int i = 1; i < parts.Length; i++)
+            {
+                string next = $"{current}/{parts[i]}";
+                if (!AssetDatabase.IsValidFolder(next))
+                    AssetDatabase.CreateFolder(current, parts[i]);
+                current = next;
+            }
+        }
+
+        private static T LoadOrCreateAsset<T>(string path) where T : ScriptableObject
+        {
+            T existing = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (existing != null) return existing;
+            T created = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(created, path);
+            return created;
+        }
+
+        private static DamageEffectSO CreateDamageEffect(string assetName, float mult, int hits)
+        {
+            var e = LoadOrCreateAsset<DamageEffectSO>($"{DataRoot}/Effects/{assetName}.asset");
+            e.AttackMultiplier = mult;
+            e.HitCount = hits;
+            EditorUtility.SetDirty(e);
+            return e;
+        }
+
+        private static ApplyStatusEffectSO CreateStatusEffect(string assetName, StatusType status, int turns)
+        {
+            var e = LoadOrCreateAsset<ApplyStatusEffectSO>($"{DataRoot}/Effects/{assetName}.asset");
+            e.Status = status;
+            e.DurationTurns = turns;
+            EditorUtility.SetDirty(e);
+            return e;
+        }
+
+        private static ModifyActionValueEffectSO CreateModifyAVEffect(string assetName, float pct)
+        {
+            var e = LoadOrCreateAsset<ModifyActionValueEffectSO>($"{DataRoot}/Effects/{assetName}.asset");
+            e.ActionAdvancePercent = pct;
+            EditorUtility.SetDirty(e);
+            return e;
+        }
+
+        private static HealEffectSO CreateHealEffect(string assetName, float pct, int flat)
+        {
+            var e = LoadOrCreateAsset<HealEffectSO>($"{DataRoot}/Effects/{assetName}.asset");
+            e.MaxHpPercent = pct;
+            e.FlatHeal = flat;
+            EditorUtility.SetDirty(e);
+            return e;
+        }
+
+        private static RestorePhaseEffectSO CreateRestorePhaseEffect(string assetName, int stacks, int cap)
+        {
+            var e = LoadOrCreateAsset<RestorePhaseEffectSO>($"{DataRoot}/Effects/{assetName}.asset");
+            e.StacksToAdd = stacks;
+            e.MaxStacksCap = cap;
+            EditorUtility.SetDirty(e);
+            return e;
+        }
+
+        private static SkillDefinitionSO CreateSkill(
+            string assetName, string displayName, SkillTargetType target, ElementType elem,
+            bool isBasic, bool isBurst, bool isFruit, bool isNonContact,
+            int spCost, int energyGain, int poise, SkillEffectSO[] effects)
+        {
+            var s = LoadOrCreateAsset<SkillDefinitionSO>($"{DataRoot}/Skills/{assetName}.asset");
+            s.SkillId = assetName.ToLowerInvariant();
+            s.SkillName = displayName;
+            s.TargetType = target;
+            s.SkillElement = elem;
+            s.IsBasicAttack = isBasic;
+            s.IsBurst = isBurst;
+            s.IsFruitPower = isFruit;
+            s.IsNonContact = isNonContact;
+            s.SpCost = spCost;
+            s.EnergyGain = energyGain;
+            s.BasePoiseDamage = poise;
+            s.Effects = new List<SkillEffectSO>(effects);
+            EditorUtility.SetDirty(s);
+            return s;
+        }
+
+        private static DriftfruitSO CreateFruit(
+            string assetName, string id, string displayName, string lore, Rarity rarity,
+            DriftfruitClass cls, ElementType elem, ElementType counter, int phaseStacks,
+            SkillDefinitionSO skill, Color auraColor)
+        {
+            var f = LoadOrCreateAsset<DriftfruitSO>($"{DataRoot}/Fruits/{assetName}.asset");
+            f.FruitId = id;
+            f.DisplayName = displayName;
+            f.LoreSummary = lore;
+            f.Rarity = rarity;
+            f.FruitClass = cls;
+            f.FruitElement = elem;
+            f.CounterElement = counter;
+            f.StartingPhaseStacks = phaseStacks;
+            f.FruitSkill = skill;
+            f.AuraColor = auraColor;
+            EditorUtility.SetDirty(f);
+            return f;
+        }
+
+        private static CharacterDefinitionSO CreateCharacter(
+            string assetName, string id, string displayName, string title, Rarity rarity,
+            ElementType elem, Color accent, int maxHp, int atk, int def, int spd, int maxGuard, bool isBoss,
+            bool canEquipFruit, DriftfruitSO defaultFruit,
+            SkillDefinitionSO basic, SkillDefinitionSO style, SkillDefinitionSO oath, SkillDefinitionSO burst)
+        {
+            var c = LoadOrCreateAsset<CharacterDefinitionSO>($"{DataRoot}/Characters/{assetName}.asset");
+            c.CharacterId = id;
+            c.DisplayName = displayName;
+            c.Title = title;
+            c.Rarity = rarity;
+            c.NativeElement = elem;
+            c.SignatureAccentColor = accent;
+            c.MaxHP = maxHp;
+            c.BaseAttack = atk;
+            c.BaseDefense = def;
+            c.BaseSpeed = spd;
+            c.MaxGuard = maxGuard;
+            c.IsBoss = isBoss;
+            c.CanEquipFruit = canEquipFruit;
+            c.DefaultEquippedFruit = defaultFruit;
+            c.BasicSkill = basic;
+            c.StyleSkill = style;
+            c.UnbittenOathSkill = oath;
+            c.PersonalBurst = burst;
+            EditorUtility.SetDirty(c);
+            return c;
+        }
+
+        private static void CreateArchPillar(Transform parent, Shader lit, Vector3 pos, Vector3 scale)
+        {
+            GameObject p = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            p.name = "MeridianGate_Pillar";
+            p.transform.SetParent(parent);
+            p.transform.position = pos;
+            p.transform.localScale = scale;
+            ApplySceneMaterial(p, lit, new Color(0.68f, 0.74f, 0.82f), Color.black);
+        }
+
+        private static Transform CreateSpawnMarker(Transform parent, string name, Vector3 pos)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent);
+            go.transform.position = pos;
+            return go.transform;
+        }
+
+        private static void ApplySceneMaterial(GameObject go, Shader lit, Color baseColor, Color emission)
+        {
+            string matPath = $"Assets/_Project/Data/Mat_{go.name}.mat";
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(lit);
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            mat.SetColor("_BaseColor", baseColor);
+            if (emission.maxColorComponent > 0.01f)
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", emission);
+            }
+            else
+            {
+                mat.DisableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", Color.black);
+            }
+            EditorUtility.SetDirty(mat);
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+        }
+    }
+}
+#endif

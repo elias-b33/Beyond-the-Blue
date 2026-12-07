@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ce887f66f696a2d41a900eafd2e70e1b, type: 3}
+  m_Name: Banner_HorizonGate
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.BannerDefinitionSO
+  BannerId: banner_horizon_gate_01
+  BannerName: Echoes of the Meridian Gate
+  FeaturedFiveStarCharacter: {fileID: 11400000, guid: b2e81b2a6e9968048a7d14b026ad87ae, type: 2}
+  FeaturedFiveStarFruit: {fileID: 11400000, guid: b1cb2b1129a39d54a8fc48ac3aeb139b, type: 2}
+  StandardFiveStarCharacters:
+  - {fileID: 11400000, guid: b68b053c7109f204a8301944335b612c, type: 2}
+  FourStarCharacters:
+  - {fileID: 11400000, guid: babbf5ab4ea29a64c884f86c71879607, type: 2}
+  - {fileID: 11400000, guid: ae20c4a6ba4a04946a73ae7e1b11f17b, type: 2}
+  FiveStarFruits:
+  - {fileID: 11400000, guid: b1cb2b1129a39d54a8fc48ac3aeb139b, type: 2}
+  - {fileID: 11400000, guid: d52dda9fb8b27f04b9eecad831dcf1eb, type: 2}
+  FourStarFruits:
+  - {fileID: 11400000, guid: 0b9d7b5cff845d24592b730898c20edd, type: 2}
