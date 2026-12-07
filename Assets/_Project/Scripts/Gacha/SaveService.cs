@@ -74,7 +74,41 @@ namespace BeyondTheBlue.Gacha
             if (data.Pity == null) data.Pity = new GachaPityState();
             if (data.OwnedCharacters == null) data.OwnedCharacters = new List<CharacterOwnership>();
             if (data.OwnedFruitIds == null) data.OwnedFruitIds = new List<string>();
+            if (data.ActiveSquadIds == null) data.ActiveSquadIds = new List<string>();
+            if (data.UnlockedDreamIds == null) data.UnlockedDreamIds = new List<string>();
+            EnsureStarterCollection(data);
             return data;
+        }
+
+        public static void EnsureStarterCollection(PlayerSaveData data)
+        {
+            if (data == null) return;
+            EnsureOwnedHero(data, "char_ren_vance", "fruit_prism_shatter");
+            EnsureOwnedHero(data, "char_soraia_kael", "");
+            EnsureOwnedHero(data, "char_caelum_orin", "");
+
+            if (!data.OwnedFruitIds.Contains("fruit_prism_shatter"))
+                data.OwnedFruitIds.Add("fruit_prism_shatter");
+
+            if (data.ActiveSquadIds.Count == 0)
+            {
+                data.ActiveSquadIds.Add("char_ren_vance");
+                data.ActiveSquadIds.Add("char_soraia_kael");
+                data.ActiveSquadIds.Add("char_caelum_orin");
+            }
+        }
+
+        private static void EnsureOwnedHero(PlayerSaveData data, string charId, string defaultFruitId)
+        {
+            if (!data.OwnedCharacters.Exists(c => c != null && c.CharacterId == charId))
+            {
+                data.OwnedCharacters.Add(new CharacterOwnership
+                {
+                    CharacterId = charId,
+                    ImprintLevel = 0,
+                    EquippedFruitId = defaultFruitId
+                });
+            }
         }
     }
 

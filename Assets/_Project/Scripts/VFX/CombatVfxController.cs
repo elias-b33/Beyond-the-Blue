@@ -475,6 +475,74 @@ namespace BeyondTheBlue.VFX
         }
 
         /// <summary>
+        /// Milestone 4 Pull Ritual Beat 1: Concentric astrolabe rings swirling around the Meridian Gate Keystone!
+        /// </summary>
+        public void SpawnPullGateCharge(Vector3 gateCenter, Color outerColor, float duration = 1.45f)
+        {
+            EnsureInitialized();
+            Color core = new Color(3.9f, 3.8f, 3.5f, 1f);
+            SpawnVfxObject("VFX_PullGateRingA", _quadMesh, _tex.ShockRing, gateCenter,
+                Quaternion.identity, outerColor, core, duration, Vector3.one * 0.8f, Vector3.one * 5.8f, false, true, spin: new Vector3(0f, 0f, 95f));
+            SpawnVfxObject("VFX_PullGateRingB", _quadMesh, _tex.ShockRing, gateCenter,
+                Quaternion.Euler(82f, 0f, 0f), outerColor * 0.9f, core, duration, Vector3.one * 1.2f, Vector3.one * 6.8f, false, false, spin: new Vector3(0f, 0f, -110f));
+            SpawnVfxObject("VFX_PullGateStar", _quadMesh, _tex.StarFlare, gateCenter,
+                Quaternion.identity, outerColor, core, duration * 0.9f, Vector3.one * 0.9f, Vector3.one * 3.8f, false, true, spin: new Vector3(0f, 0f, 60f));
+        }
+
+        /// <summary>
+        /// Milestone 4 Pull Ritual Beat 2: Monumental HDR vertical Horizon Beam plunging through the Meridian Gate!
+        /// </summary>
+        public void SpawnPullSkyBeam(Vector3 gateCenter, Color outerColor, float duration = 1.50f)
+        {
+            EnsureInitialized();
+            Color core = new Color(4.2f, 4.0f, 3.6f, 1f);
+            Vector3 beamMid = gateCenter + Vector3.up * 2.2f;
+            SpawnVfxObject("VFX_PullBeamA", _quadMesh, _tex.EnergyPillar, beamMid,
+                Quaternion.Euler(0f, 15f, 0f), outerColor, core, duration, new Vector3(1.5f, 14f, 1f), new Vector3(4.2f, 18f, 1f), false, false);
+            SpawnVfxObject("VFX_PullBeamB", _quadMesh, _tex.EnergyPillar, beamMid,
+                Quaternion.Euler(0f, 105f, 0f), outerColor, core, duration, new Vector3(1.5f, 14f, 1f), new Vector3(4.2f, 18f, 1f), false, false);
+            SpawnVfxObject("VFX_PullDeckRing", _quadMesh, _tex.ShockRing, new Vector3(gateCenter.x, 0.16f, gateCenter.z),
+                Quaternion.Euler(90f, 0f, 0f), outerColor, core, duration, Vector3.one * 1.0f, Vector3.one * 9.5f, false, false, spin: new Vector3(0f, 0f, 80f));
+        }
+
+        /// <summary>
+        /// Milestone 4 Pull Ritual Beat 3: 5-Star UNBITTEN SLASH tearing diagonally across the Meridian Gate + 24 Starlight Shards!
+        /// </summary>
+        public void SpawnPullUnbittenSlash(Vector3 gateCenter, Color primaryColor, Color secondaryColor)
+        {
+            EnsureInitialized();
+            Color whiteHot = new Color(4.3f, 4.1f, 3.6f, 1f);
+
+            // Giant diagonal Gatebreaker Crescent ripping straight across the Meridian Gate archway!
+            Quaternion slashRot = Quaternion.LookRotation(Vector3.back, Vector3.up) * Quaternion.Euler(0f, 0f, -38f);
+            SpawnVfxObject("VFX_PullUnbittenSlashA", _arcMesh, _tex.SlashRibbon, gateCenter - Vector3.forward * 1.1f,
+                slashRot, primaryColor, whiteHot, 0.78f, Vector3.one * 2.15f, Vector3.one * 3.25f, isSweep: true, billboard: false, spin: new Vector3(0f, -35f, 0f));
+
+            Quaternion slashRot2 = Quaternion.LookRotation(Vector3.back, Vector3.up) * Quaternion.Euler(8f, 0f, 34f);
+            SpawnVfxObject("VFX_PullUnbittenSlashB", _arcMesh, _tex.SlashRibbon, gateCenter - Vector3.forward * 1.0f,
+                slashRot2, secondaryColor, whiteHot, 0.74f, Vector3.one * 1.85f, Vector3.one * 2.95f, isSweep: true, billboard: false, spin: new Vector3(0f, 42f, 0f));
+
+            // Towering sovereign sky beam + explosive flare + expanding concentric rings
+            SpawnPullSkyBeam(gateCenter, primaryColor, duration: 1.35f);
+            SpawnVfxObject("VFX_PullMiracleStar", _quadMesh, _tex.StarFlare, gateCenter,
+                Quaternion.identity, primaryColor, whiteHot, 0.85f, Vector3.one * 1.8f, Vector3.one * 8.6f, false, true, spin: new Vector3(0f, 0f, 125f));
+            SpawnVfxObject("VFX_PullMiracleWave", _quadMesh, _tex.ShockRing, gateCenter,
+                Quaternion.identity, secondaryColor, whiteHot, 0.75f, Vector3.one * 1.1f, Vector3.one * 9.8f, false, true);
+
+            // 24 radiant starfall diamond shards bursting through the Meridian Gate!
+            for (int i = 0; i < 24; i++)
+            {
+                float ang = (Mathf.PI * 2f * i) / 24f;
+                Vector3 dir = new Vector3(Mathf.Cos(ang) * 0.85f, Mathf.Sin(ang) * 0.72f + 0.15f, -UnityEngine.Random.Range(0.45f, 1.15f)).normalized;
+                Color shardCol = (i % 3 == 0) ? secondaryColor : primaryColor;
+                SpawnVfxObject("VFX_PullStarShard", _diamondShardMesh, _tex.CrystalShard, gateCenter + dir * 0.75f,
+                    Quaternion.LookRotation(dir), shardCol, whiteHot, UnityEngine.Random.Range(0.65f, 1.15f),
+                    new Vector3(0.24f, 0.68f, 0.24f), Vector3.zero, false, false,
+                    velocity: dir * UnityEngine.Random.Range(5.8f, 11.5f), gravity: 3.5f, spin: new Vector3(420f, 320f, 260f));
+            }
+        }
+
+        /// <summary>
         /// Spawns a frozen mid-impact Temper T2 Slash + Veil Shatter showcase for Editor GPU screenshot verification!
         /// </summary>
         public void SpawnFrozenPreviewShowcase(Vector3 kaelPos, Vector3 bossPos)

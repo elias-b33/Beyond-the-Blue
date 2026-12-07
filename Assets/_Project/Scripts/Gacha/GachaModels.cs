@@ -49,9 +49,15 @@ namespace BeyondTheBlue.Gacha
     {
         public int Gems = 16000; // Start prototype with 100 pulls for immediate testing
         public int MythicEssence;
+        public int BattlesWon;
+        public bool Tier1FirstClearClaimed;
+        public bool Tier2FirstClearClaimed;
+        public bool IntroStorySeen;
         public GachaPityState Pity = new GachaPityState();
         public List<CharacterOwnership> OwnedCharacters = new List<CharacterOwnership>();
         public List<string> OwnedFruitIds = new List<string>();
+        public List<string> ActiveSquadIds = new List<string>();
+        public List<string> UnlockedDreamIds = new List<string>();
     }
 
     /// <summary>

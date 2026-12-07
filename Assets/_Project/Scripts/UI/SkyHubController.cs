@@ -1,0 +1,1591 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using BeyondTheBlue.Audio;
+using BeyondTheBlue.Combat;
+using BeyondTheBlue.Core;
+using BeyondTheBlue.Data;
+using BeyondTheBlue.Gacha;
+using BeyondTheBlue.VFX;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+#endif
+
+namespace BeyondTheBlue.UI
+{
+    public enum SkyHubView
+    {
+        SanctuaryHome = 0,
+        SquadLoadout = 1,
+        HorizonGate = 2,
+        PullRitual = 3,
+        PullResults = 4,
+        InBattle = 5
+    }
+
+    /// <summary>
+    /// Milestone 4: Single-Scene High-Blue Sky Sanctuary Hub + Live Squad/Fruit Loadout + 3D Meridian Gate Pull Ritual.
+    /// Shares one persistent PlayerSaveData profile with Step0BattleHUD and orchestrates clean transitions
+    /// between Sanctuary Hub <-> Live Combat <-> 3D Horizon Gate Pull Ritual with zero leaked units or dim state.
+    /// </summary>
+    public class SkyHubController : MonoBehaviour
+    {
+        [Header("Scene References")]
+        [SerializeField] private CombatStateMachine battle;
+        [SerializeField] private Step0BattleHUD battleHud;
+        [SerializeField] private BattleCameraController battleCamera;
+        [SerializeField] private SkyArenaAtmosphereController atmosphere;
+        [SerializeField] private BannerDefinitionSO activeBanner;
+
+        [Header("Catalog")]
+        [SerializeField] private List<CharacterDefinitionSO> heroCatalog = new List<CharacterDefinitionSO>();
+        [SerializeField] private List<DriftfruitSO> fruitCatalog = new List<DriftfruitSO>();
+
+        // High-Contrast Anime SDF Palette (matches Step0BattleHUD WCAG-AAA standard)
+        private static readonly Color ColBgDark = new Color(0.04f, 0.06f, 0.12f, 0.93f);
+        private static readonly Color ColBgGlass = new Color(0.05f, 0.08f, 0.15f, 0.88f);
+        private static readonly Color ColBgCard = new Color(0.08f, 0.13f, 0.22f, 0.96f);
+        private static readonly Color ColBgCardActive = new Color(0.13f, 0.24f, 0.40f, 0.98f);
+        private static readonly Color ColBgDisabled = new Color(0.05f, 0.07f, 0.12f, 0.78f);
+        private static readonly Color ColTextIce = new Color(0.88f, 0.94f, 1.00f, 1f);
+        private static readonly Color ColTextSoft = new Color(0.72f, 0.83f, 0.95f, 1f);
+        private static readonly Color ColSkyCyan = new Color(0.30f, 0.88f, 1.00f, 1f);
+        private static readonly Color ColGold = new Color(1.00f, 0.80f, 0.22f, 1f);
+        private static readonly Color ColMolten = new Color(0.92f, 0.52f, 0.12f, 1f);
+        private static readonly Color ColCrimson = new Color(0.88f, 0.22f, 0.26f, 1f);
+        private static readonly Color ColCoralWarn = new Color(1.00f, 0.54f, 0.48f, 1f);
+        private static readonly Color ColEmerald = new Color(0.24f, 0.90f, 0.56f, 1f);
+        private static readonly Color ColViolet = new Color(0.78f, 0.58f, 1.00f, 1f);
+
+        private AnimeUiSprites _sprites;
+        private TMP_FontAsset _font;
+        private Canvas _hubCanvas;
+        private RectTransform _canvasRect;
+
+        private PullRitualDirector _ritualDirector;
+        private CombatVfxController _vfx;
+        private CombatAudioService _audio;
+
+        private GachaEngine _gachaEngine;
+        private IEconomyService _economy;
+        private PlayerSaveData _save;
+        private BannerPoolSnapshot _bannerSnap;
+
+        private readonly List<PullResult> _lastPulls = new List<PullResult>();
+        private SkyHubView _currentView = SkyHubView.SanctuaryHome;
+        private int _selectedEncounterTier;
+        private int _selectedSquadSlot = 1; // Default highlight Soraia Kael (center slot)
+        private bool _isStartingPull;
+        private CombatStateMachine _subscribedBattle;
+
+        // Top Resource Bar (shared across Hub views)
+        private GameObject _topResourceBarRoot;
+        private TextMeshProUGUI _resGemsText;
+        private TextMeshProUGUI _resTokensText;
+        private TextMeshProUGUI _resPityText;
+
+        // View 1: Sanctuary Home
+        private GameObject _homeViewRoot;
+        private Button _tier1Btn;
+        private Button _tier2Btn;
+        private Image _tier1Bg;
+        private Image _tier2Bg;
+        private TextMeshProUGUI _tier1Txt;
+        private TextMeshProUGUI _tier2Txt;
+        private TextMeshProUGUI _deploySubtitleText;
+        private TextMeshProUGUI _gateSubtitleText;
+        private TextMeshProUGUI _squadSubtitleText;
+        private readonly List<HomeSquadPill> _homeSquadPills = new List<HomeSquadPill>();
+
+        // View 2: Squad & Driftfruit Loadout
+        private GameObject _loadoutViewRoot;
+        private RectTransform _loadoutSlotsContainer;
+        private RectTransform _loadoutRosterContainer;
+        private RectTransform _loadoutFruitContainer;
+        private TextMeshProUGUI _loadoutHeroTitle;
+        private TextMeshProUGUI _loadoutHeroStats;
+        private TextMeshProUGUI _loadoutPathStatus;
+
+        // View 3: Horizon Gate Banner
+        private GameObject _gateViewRoot;
+        private TextMeshProUGUI _gatePityDetailText;
+        private TextMeshProUGUI _gateStatusToast;
+        private Button _pull1Btn;
+        private Button _pull10Btn;
+        private Button _exchangeCharBtn;
+        private Button _exchangeFruitBtn;
+        private TextMeshProUGUI _exchangeCharTxt;
+        private TextMeshProUGUI _exchangeFruitTxt;
+
+        // View 4: 3D Ritual Overlay
+        private GameObject _ritualOverlayRoot;
+        private Image _ritualBannerAccent;
+        private TextMeshProUGUI _ritualBannerSub;
+        private TextMeshProUGUI _ritualBannerTitle;
+
+        // View 5: Pull Results Showcase Grid
+        private GameObject _resultsViewRoot;
+        private TextMeshProUGUI _resultsHeaderMeta;
+        private RectTransform _resultsGridRoot;
+        private Button _pullAgain10Btn;
+
+        private class HomeSquadPill
+        {
+            public GameObject Root;
+            public Image Accent;
+            public TextMeshProUGUI NameText;
+            public TextMeshProUGUI PathText;
+            public TextMeshProUGUI MetaText;
+        }
+
+        public SkyHubView CurrentView => _currentView;
+        public bool IsHubBlockingBattleInput => _currentView != SkyHubView.InBattle;
+        public Canvas HubCanvas => _hubCanvas;
+        public PlayerSaveData SaveData => _save;
+        public IEconomyService EconomyService => _economy;
+
+        public void Configure(
+            CombatStateMachine stateMachine,
+            Step0BattleHUD hud,
+            BattleCameraController cam,
+            SkyArenaAtmosphereController atmo,
+            BannerDefinitionSO banner,
+            List<CharacterDefinitionSO> heroes,
+            List<DriftfruitSO> fruits)
+        {
+            battle = stateMachine;
+            battleHud = hud;
+            battleCamera = cam;
+            atmosphere = atmo;
+            activeBanner = banner;
+            heroCatalog = heroes ?? new List<CharacterDefinitionSO>();
+            fruitCatalog = fruits ?? new List<DriftfruitSO>();
+        }
+
+        private void Awake()
+        {
+            EnsureCoreServices();
+        }
+
+        private void Start()
+        {
+            EnsureCoreServices();
+            EnsureEventSystem();
+            BuildHubCanvas();
+            BindBattleEvents(battle);
+
+            if (battleHud != null)
+                battleHud.SetHubController(this);
+
+            EnterSanctuaryHome(snapCamera: true);
+        }
+
+        private void OnDestroy()
+        {
+            BindBattleEvents(null);
+            if (_hubCanvas != null)
+            {
+                if (Application.isPlaying) Destroy(_hubCanvas.gameObject);
+                else DestroyImmediate(_hubCanvas.gameObject);
+                _hubCanvas = null;
+            }
+            _sprites?.Dispose();
+            _sprites = null;
+        }
+
+        private void Update()
+        {
+            if (_currentView == SkyHubView.PullRitual && _ritualDirector != null && _ritualDirector.IsPlaying)
+            {
+                bool skipPressed = false;
+#if ENABLE_INPUT_SYSTEM
+                Keyboard kb = Keyboard.current;
+                if (kb != null) skipPressed = kb.spaceKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame;
+#else
+                skipPressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Escape);
+#endif
+                if (skipPressed)
+                    _ritualDirector.RequestSkip();
+            }
+        }
+
+        private void EnsureCoreServices()
+        {
+            if (battle == null) battle = FindAnyObjectByType<CombatStateMachine>();
+            if (battleHud == null) battleHud = FindAnyObjectByType<Step0BattleHUD>();
+            if (battleCamera == null) battleCamera = FindAnyObjectByType<BattleCameraController>();
+            if (atmosphere == null) atmosphere = FindAnyObjectByType<SkyArenaAtmosphereController>();
+
+            if (_vfx == null && battle != null)
+                _vfx = battle.GetComponent<CombatVfxController>() ?? battle.gameObject.AddComponent<CombatVfxController>();
+            if (_audio == null && battle != null)
+                _audio = battle.GetComponent<CombatAudioService>() ?? battle.gameObject.AddComponent<CombatAudioService>();
+            if (_ritualDirector == null)
+                _ritualDirector = GetComponent<PullRitualDirector>() ?? gameObject.AddComponent<PullRitualDirector>();
+
+            if (_gachaEngine == null) _gachaEngine = new GachaEngine();
+            if (_economy == null) _economy = new JsonLocalEconomyService();
+            if (_save == null) _save = _economy.Load();
+            if (_bannerSnap == null && activeBanner != null)
+                _bannerSnap = BannerSnapshotMapper.FromAsset(activeBanner);
+        }
+
+        private void BindBattleEvents(CombatStateMachine target)
+        {
+            if (_subscribedBattle == target) return;
+            if (_subscribedBattle != null)
+                _subscribedBattle.OnBattleEnded -= HandleBattleEnded;
+            _subscribedBattle = target;
+            if (_subscribedBattle != null)
+                _subscribedBattle.OnBattleEnded += HandleBattleEnded;
+        }
+
+        private void HandleBattleEnded(bool won)
+        {
+            if (!won || _save == null) return;
+
+            _save.BattlesWon++;
+            bool isTier2 = battle != null && battle.ActiveEncounterTier >= 1;
+            bool isFirstClear = isTier2 ? !_save.Tier2FirstClearClaimed : !_save.Tier1FirstClearClaimed;
+
+            int gemsAwarded;
+            int tokensAwarded;
+            if (isTier2)
+            {
+                gemsAwarded = isFirstClear ? 2400 : 800;
+                tokensAwarded = isFirstClear ? 15 : 6;
+                _save.Tier2FirstClearClaimed = true;
+            }
+            else
+            {
+                gemsAwarded = isFirstClear ? 1600 : 480;
+                tokensAwarded = isFirstClear ? 10 : 5;
+                _save.Tier1FirstClearClaimed = true;
+            }
+
+            _save.Gems += gemsAwarded;
+            _save.Pity.PermanentResonanceTokens += tokensAwarded;
+            _economy?.Save(_save);
+            _audio?.PlayVictoryFanfare();
+
+            string tag = isFirstClear ? "FIRST CLEAR BONUS!" : "VICTORY BOUNTY";
+            string rewardLine = $"{tag}  +{gemsAwarded:N0} GEMS  |  +{tokensAwarded} RESONANCE TOKENS  (Total: {_save.Gems:N0} Gems)";
+            if (battleHud != null)
+                battleHud.SetVictoryRewardSummary(rewardLine);
+
+            RefreshAllHubWidgets();
+        }
+
+        // ==================== Public Navigation API ====================
+        public void EnterSanctuaryHome(bool snapCamera = false)
+        {
+            EnsureCoreServices();
+            _currentView = SkyHubView.SanctuaryHome;
+            _vfx?.ClearAllActive();
+            atmosphere?.SetDecreeDomainDim(0f);
+            atmosphere?.ResetKeystoneColor();
+
+            if (battleHud != null)
+                battleHud.SetAllGameplayHudVisible(false);
+
+            List<CharacterDefinitionSO> squad = ResolveActiveSquadDefs();
+            battle?.EnterHubMode(squad, showSquadRigs: true);
+
+            // Low-hero sunlit sanctuary framing: Kael front-center, Ren & Caelum flanking, full Meridian Gate arch + Keystone rising behind!
+            if (battleCamera != null)
+            {
+                battleCamera.SetCinematicPose(
+                    new Vector3(0.80f, 2.05f, -6.10f),
+                    new Vector3(0.55f, 2.35f, 2.50f),
+                    fov: 49f,
+                    rollDeg: 0f,
+                    speed: 7.5f,
+                    snapImmediate: snapCamera);
+            }
+
+            SetActiveHubPanel(SkyHubView.SanctuaryHome);
+            RefreshAllHubWidgets();
+        }
+
+        public void OpenSquadLoadout(int focusSlot = -1)
+        {
+            EnsureCoreServices();
+            if (focusSlot >= 0 && focusSlot < 3) _selectedSquadSlot = focusSlot;
+            _currentView = SkyHubView.SquadLoadout;
+            _audio?.PlayUiClick();
+            atmosphere?.SetDecreeDomainDim(0.18f);
+
+            List<CharacterDefinitionSO> squad = ResolveActiveSquadDefs();
+            if (battle != null && (!battle.IsInHubMode || battle.HubPreviewRigs.Count == 0))
+                battle.EnterHubMode(squad, showSquadRigs: true);
+            else
+                battle?.SetHubSquadVisible(true);
+
+            if (battleCamera != null)
+                battleCamera.SetCinematicPose(new Vector3(0.0f, 1.95f, -4.8f), new Vector3(0f, 1.4f, 1.6f), 46f, 0f, 7f);
+
+            SetActiveHubPanel(SkyHubView.SquadLoadout);
+            RefreshAllHubWidgets();
+        }
+
+        public void OpenHorizonGate(bool snapCamera = false)
+        {
+            EnsureCoreServices();
+            _currentView = SkyHubView.HorizonGate;
+            _audio?.PlayUiClick();
+            _vfx?.ClearAllActive();
+            atmosphere?.SetDecreeDomainDim(0.28f);
+            atmosphere?.ResetKeystoneColor();
+
+            if (battleHud != null)
+                battleHud.SetAllGameplayHudVisible(false);
+
+            if (battle != null && !battle.IsInHubMode)
+                battle.EnterHubMode(ResolveActiveSquadDefs(), showSquadRigs: false);
+            else
+                battle?.SetHubSquadVisible(false);
+
+            Vector3 gateCenter = atmosphere != null ? atmosphere.GetMeridianGateCenter() : new Vector3(0f, 5.4f, 7.2f);
+            if (battleCamera != null)
+            {
+                battleCamera.SetCinematicPose(
+                    new Vector3(0.0f, 2.45f, -5.8f),
+                    gateCenter - Vector3.up * 0.65f,
+                    fov: 50f,
+                    rollDeg: 0f,
+                    speed: 7.5f,
+                    snapImmediate: snapCamera);
+            }
+
+            SetActiveHubPanel(SkyHubView.HorizonGate);
+            RefreshAllHubWidgets();
+        }
+
+        public void DeployToBattle()
+        {
+            EnsureCoreServices();
+            _audio?.PlayTemperCharge(1);
+            _currentView = SkyHubView.InBattle;
+            _vfx?.ClearAllActive();
+            atmosphere?.SetDecreeDomainDim(0f);
+            atmosphere?.ResetKeystoneColor();
+
+            List<CharacterDefinitionSO> squad = ResolveActiveSquadDefs();
+            List<DriftfruitSO> fruits = ResolveActiveSquadFruits(squad);
+
+            SetActiveHubPanel(SkyHubView.InBattle);
+            if (battleHud != null)
+            {
+                battleHud.SyncExternalSaveData(_save, _economy);
+                battleHud.SetAllGameplayHudVisible(true);
+            }
+
+            if (battle != null)
+            {
+                battle.SetPartyAndEncounter(squad, fruits, _selectedEncounterTier);
+                battle.RestartBattle();
+            }
+        }
+
+        public void ExecutePullWithRitual(int count)
+        {
+            if (_isStartingPull || (_ritualDirector != null && _ritualDirector.IsPlaying)) return;
+            EnsureCoreServices();
+            if (_save == null || _bannerSnap == null) return;
+
+            int cost = count * BattleConstants.GemsPerPull;
+            if (_save.Gems < cost)
+            {
+                if (_gateStatusToast != null)
+                    _gateStatusToast.text = $"Need {cost:N0} Gems (have {_save.Gems:N0}). Win a battle or click +16,000 Test Gems!";
+                return;
+            }
+
+            var results = _gachaEngine.ExecutePulls(_save, _bannerSnap, count, spendGems: true);
+            if (results == null || results.Count == 0) return;
+
+            _economy?.Save(_save);
+            _lastPulls.Clear();
+            _lastPulls.AddRange(results);
+
+            _ = RunPullRitualAndShowResultsAsync(results);
+        }
+
+        private async Awaitable RunPullRitualAndShowResultsAsync(List<PullResult> results)
+        {
+            _isStartingPull = true;
+            try
+            {
+                _currentView = SkyHubView.PullRitual;
+                battle?.SetHubSquadVisible(false);
+                SetActiveHubPanel(SkyHubView.PullRitual);
+
+                await _ritualDirector.PlayPullRitualAsync(
+                    results,
+                    battleCamera,
+                    atmosphere,
+                    _vfx,
+                    _audio,
+                    onRitualBanner: (sub, title, accent) =>
+                    {
+                        if (_ritualBannerAccent != null) _ritualBannerAccent.color = accent;
+                        if (_ritualBannerSub != null) { _ritualBannerSub.text = sub; _ritualBannerSub.color = accent; }
+                        if (_ritualBannerTitle != null) _ritualBannerTitle.text = title;
+                    },
+                    destroyCancellationToken);
+
+                _currentView = SkyHubView.PullResults;
+                SetActiveHubPanel(SkyHubView.PullResults);
+                RefreshAllHubWidgets();
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected on scene destroy
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+                OpenHorizonGate();
+            }
+            finally
+            {
+                _isStartingPull = false;
+            }
+        }
+
+        // ==================== Editor GPU Preview Helpers ====================
+        public void InitializeForPreviewCapture()
+        {
+            EnsureCoreServices();
+            if (_hubCanvas == null)
+                BuildHubCanvas();
+            RefreshAllHubWidgets();
+            Canvas.ForceUpdateCanvases();
+        }
+
+        public void ShowPreviewView(SkyHubView view, List<PullResult> samplePulls = null, int previewSlot = -1)
+        {
+            InitializeForPreviewCapture();
+            if (previewSlot >= 0 && previewSlot < 3) _selectedSquadSlot = previewSlot;
+            if (samplePulls != null)
+            {
+                _lastPulls.Clear();
+                _lastPulls.AddRange(samplePulls);
+            }
+            _currentView = view;
+            SetActiveHubPanel(view);
+            if (view == SkyHubView.PullRitual)
+            {
+                if (_ritualBannerAccent != null) _ritualBannerAccent.color = ColGold;
+                if (_ritualBannerSub != null) { _ritualBannerSub.text = "DOUBLE MIRACLE!!  //  5* HERO + 5* DRIFTFRUIT"; _ritualBannerSub.color = ColGold; }
+                if (_ritualBannerTitle != null) _ritualBannerTitle.text = "TWIN HORIZON BREAKTHROUGH!";
+            }
+            RefreshAllHubWidgets();
+            Canvas.ForceUpdateCanvases();
+        }
+
+        // ==================== Roster & Loadout Helpers ====================
+        public List<CharacterDefinitionSO> ResolveActiveSquadDefs()
+        {
+            var result = new List<CharacterDefinitionSO>();
+            if (_save != null && _save.ActiveSquadIds != null)
+            {
+                foreach (string id in _save.ActiveSquadIds)
+                {
+                    CharacterDefinitionSO found = FindHeroById(id);
+                    if (found != null && !result.Contains(found))
+                        result.Add(found);
+                }
+            }
+
+            if (result.Count < 3 && heroCatalog != null)
+            {
+                foreach (CharacterDefinitionSO h in heroCatalog)
+                {
+                    if (h != null && !result.Contains(h) && IsHeroOwned(h.CharacterId))
+                    {
+                        result.Add(h);
+                        if (result.Count >= 3) break;
+                    }
+                }
+            }
+            return result;
+        }
+
+        public List<DriftfruitSO> ResolveActiveSquadFruits(List<CharacterDefinitionSO> squad)
+        {
+            var fruits = new List<DriftfruitSO>();
+            var usedIds = new HashSet<string>();
+            if (squad == null) return fruits;
+
+            foreach (CharacterDefinitionSO hero in squad)
+            {
+                if (hero == null || !hero.CanEquipFruit)
+                {
+                    fruits.Add(null);
+                    continue;
+                }
+
+                CharacterOwnership own = GetOwnership(hero.CharacterId);
+                string fId = own != null ? own.EquippedFruitId : "";
+                if (!string.IsNullOrEmpty(fId) && IsFruitOwned(fId) && usedIds.Add(fId))
+                    fruits.Add(FindFruitById(fId));
+                else
+                    fruits.Add(null);
+            }
+            return fruits;
+        }
+
+        private CharacterDefinitionSO FindHeroById(string charId) =>
+            heroCatalog?.FirstOrDefault(c => c != null && c.CharacterId == charId);
+
+        private DriftfruitSO FindFruitById(string fruitId) =>
+            fruitCatalog?.FirstOrDefault(f => f != null && f.FruitId == fruitId);
+
+        private CharacterOwnership GetOwnership(string charId) =>
+            _save?.OwnedCharacters?.FirstOrDefault(c => c != null && c.CharacterId == charId);
+
+        private bool IsHeroOwned(string charId) => GetOwnership(charId) != null;
+
+        private bool IsFruitOwned(string fruitId) =>
+            _save != null && _save.OwnedFruitIds != null && _save.OwnedFruitIds.Contains(fruitId);
+
+        private void AssignHeroToSquadSlot(int slotIndex, string charId)
+        {
+            if (_save == null || !IsHeroOwned(charId) || slotIndex < 0 || slotIndex >= 3) return;
+            if (_save.ActiveSquadIds == null) _save.ActiveSquadIds = new List<string>();
+            while (_save.ActiveSquadIds.Count < 3) _save.ActiveSquadIds.Add("");
+
+            int existingIdx = _save.ActiveSquadIds.IndexOf(charId);
+            if (existingIdx >= 0 && existingIdx != slotIndex)
+            {
+                // Swap slots cleanly so no duplicate hero ever appears twice!
+                string prev = _save.ActiveSquadIds[slotIndex];
+                _save.ActiveSquadIds[slotIndex] = charId;
+                _save.ActiveSquadIds[existingIdx] = prev;
+            }
+            else
+            {
+                _save.ActiveSquadIds[slotIndex] = charId;
+            }
+
+            _economy?.Save(_save);
+            _audio?.PlayUiClick();
+            battle?.SpawnHubSquadPreview(ResolveActiveSquadDefs());
+            RefreshAllHubWidgets();
+        }
+
+        private void EquipFruitOnHero(string charId, string fruitId)
+        {
+            if (_save == null) return;
+            CharacterDefinitionSO def = FindHeroById(charId);
+            if (def == null || !def.CanEquipFruit) return;
+
+            CharacterOwnership own = GetOwnership(charId);
+            if (own == null) return;
+
+            if (string.IsNullOrEmpty(fruitId))
+            {
+                own.EquippedFruitId = "";
+            }
+            else
+            {
+                if (!IsFruitOwned(fruitId)) return;
+                // Enforce strict 1-of-1 unique Driftfruit ownership across all heroes!
+                foreach (CharacterOwnership other in _save.OwnedCharacters)
+                {
+                    if (other != null && other.CharacterId != charId && other.EquippedFruitId == fruitId)
+                        other.EquippedFruitId = "";
+                }
+                own.EquippedFruitId = fruitId;
+            }
+
+            _economy?.Save(_save);
+            _audio?.PlayTemperCharge(string.IsNullOrEmpty(fruitId) ? 2 : 1);
+            RefreshAllHubWidgets();
+        }
+
+        private void TryExchangeDispenser(bool isCharacter)
+        {
+            if (_save == null || activeBanner == null) return;
+            PullResult granted;
+            bool ok = isCharacter
+                ? _gachaEngine.TryExchangeDispenserCharacter(_save, activeBanner.FeaturedFiveStarCharacter.CharacterId, activeBanner.FeaturedFiveStarCharacter.DisplayName, out granted)
+                : _gachaEngine.TryExchangeDispenserFruit(_save, activeBanner.FeaturedFiveStarFruit.FruitId, activeBanner.FeaturedFiveStarFruit.DisplayName, out granted);
+
+            if (ok && granted != null)
+            {
+                _economy?.Save(_save);
+                _audio?.PlayPullReveal5Star();
+                if (_gateStatusToast != null)
+                    _gateStatusToast.text = $"EXCHANGED! Granted [5*] {granted.DisplayName} via Permanent Resonance Tokens!";
+                RefreshAllHubWidgets();
+            }
+            else
+            {
+                if (_gateStatusToast != null)
+                    _gateStatusToast.text = isCharacter
+                        ? $"Need {BattleConstants.DispenserFiveStarCharCost} Resonance Tokens to guarantee Featured 5* Hero."
+                        : $"Need {BattleConstants.DispenserFiveStarFruitCost} Tokens (and Fruit must be unowned).";
+            }
+        }
+
+        // ==================== UI Construction ====================
+        private void EnsureEventSystem()
+        {
+            EventSystem es = FindAnyObjectByType<EventSystem>();
+            if (es == null)
+            {
+                var go = new GameObject("EventSystem", typeof(EventSystem));
+                es = go.GetComponent<EventSystem>();
+            }
+#if ENABLE_INPUT_SYSTEM
+            StandaloneInputModule oldMod = es.GetComponent<StandaloneInputModule>();
+            if (oldMod != null) { oldMod.enabled = false; Destroy(oldMod); }
+            InputSystemUIInputModule uiMod = es.GetComponent<InputSystemUIInputModule>();
+            if (uiMod == null) uiMod = es.gameObject.AddComponent<InputSystemUIInputModule>();
+            if (uiMod.actionsAsset == null) uiMod.AssignDefaultActions();
+#else
+            if (es.GetComponent<StandaloneInputModule>() == null)
+                es.gameObject.AddComponent<StandaloneInputModule>();
+#endif
+        }
+
+        private void BuildHubCanvas()
+        {
+            _sprites = new AnimeUiSprites();
+            _font = TMP_Settings.defaultFontAsset != null
+                ? TMP_Settings.defaultFontAsset
+                : Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+
+            var canvasGo = new GameObject("BeyondTheBlue_SkyHubCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            _hubCanvas = canvasGo.GetComponent<Canvas>();
+            _hubCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _hubCanvas.sortingOrder = 20;
+            _canvasRect = canvasGo.GetComponent<RectTransform>();
+
+            var scaler = canvasGo.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280f, 720f);
+            scaler.matchWidthOrHeight = 1.0f;
+
+            BuildSharedTopResourceBar();
+            BuildSanctuaryHomeView();
+            BuildSquadLoadoutView();
+            BuildHorizonGateView();
+            BuildRitualOverlayView();
+            BuildPullResultsView();
+        }
+
+        private void BuildSharedTopResourceBar()
+        {
+            RectTransform bar = CreatePanel("HubTopResourceBar", _canvasRect, ColBgDark, new Vector2(560f, 44f));
+            SetAnchored(bar, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -12f), new Vector2(560f, 44f));
+
+            Image accent = CreateImage("Accent", bar, null, ColGold);
+            SetAnchored(accent.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-14f, 3f));
+
+            _resGemsText = CreateTmp("GemsTxt", bar, "GEMS: 16,000", 15f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12f);
+            SetAnchored(_resGemsText.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(146f, 28f));
+
+            _resTokensText = CreateTmp("TokensTxt", bar, "TOKENS: 0", 14.5f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11.5f);
+            SetAnchored(_resTokensText.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(164f, 0f), new Vector2(106f, 28f));
+
+            _resPityText = CreateTmp("PityTxt", bar, "5*H: 0/70  |  5*F: 0/80", 14f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f);
+            SetAnchored(_resPityText.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(274f, 0f), new Vector2(182f, 28f));
+
+            CreateAnchoredButton("BtnTestGems", bar, "+16K GEMS",
+                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-10f, 0f), new Vector2(88f, 28f),
+                ColBgCardActive, Color.white, 12.5f, () =>
+                {
+                    if (_save == null) return;
+                    _save.Gems += 16000;
+                    _economy?.Save(_save);
+                    _audio?.PlayUiClick();
+                    RefreshAllHubWidgets();
+                });
+
+            _topResourceBarRoot = bar.gameObject;
+        }
+
+        private void BuildSanctuaryHomeView()
+        {
+            RectTransform root = CreateRect("View_SanctuaryHome", _canvasRect);
+            StretchFull(root);
+            _homeViewRoot = root.gameObject;
+
+            // Top-Left Title Crest
+            RectTransform crest = CreatePanel("TitleCrest", root, ColBgGlass, new Vector2(390f, 76f));
+            SetAnchored(crest, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -12f), new Vector2(390f, 76f));
+
+            Image crestBar = CreateImage("CrestBar", crest, null, ColSkyCyan);
+            SetAnchored(crestBar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(6f, 0f), new Vector2(6f, -18f));
+
+            TextMeshProUGUI title = CreateTmp("GameTitle", crest, "BEYOND THE BLUE", 27f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 20f);
+            SetAnchored(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(22f, -10f), new Vector2(-32f, 34f));
+
+            TextMeshProUGUI sub = CreateTmp("GameSub", crest, "HIGH-BLUE SKY SANCTUARY  //  ACT 0", 13.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f);
+            SetAnchored(sub.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(22f, 10f), new Vector2(-32f, 22f));
+
+            // Right-Side Monumental Navigation Column (clean, uncluttered, never hides center Kael!)
+            RectTransform navCol = CreateRect("RightNavColumn", root);
+            SetAnchored(navCol, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-20f, -20f), new Vector2(360f, 348f));
+
+            // Trial Difficulty Selector Row
+            _tier1Btn = CreatePanelButton("BtnTier1", navCol, ColGold, () =>
+            {
+                _selectedEncounterTier = 0;
+                _audio?.PlayUiClick();
+                RefreshAllHubWidgets();
+            });
+            SetAnchored(_tier1Btn.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(176f, 36f));
+            _tier1Bg = _tier1Btn.GetComponent<Image>();
+            _tier1Txt = CreateTmp("T1Txt", _tier1Btn.GetComponent<RectTransform>(), "ACT 0: LV.80", 14f, FontStyles.Bold, Color.black, TextAlignmentOptions.Center, autoSizeMin: 11f);
+            StretchFull(_tier1Txt.rectTransform);
+
+            _tier2Btn = CreatePanelButton("BtnTier2", navCol, ColBgCard, () =>
+            {
+                _selectedEncounterTier = 1;
+                _audio?.PlayUiClick();
+                RefreshAllHubWidgets();
+            });
+            SetAnchored(_tier2Btn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, 0f), new Vector2(176f, 36f));
+            _tier2Bg = _tier2Btn.GetComponent<Image>();
+            _tier2Txt = CreateTmp("T2Txt", _tier2Btn.GetComponent<RectTransform>(), "TRIAL II: LV.85", 14f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, autoSizeMin: 11f);
+            StretchFull(_tier2Txt.rectTransform);
+
+            // Button 1: DEPLOY TO BATTLE
+            Button deployBtn = CreateHubNavCard("BtnDeployBattle", navCol, new Vector2(0f, -46f), new Vector2(360f, 92f),
+                new Color(0.76f, 0.44f, 0.08f, 0.97f), ColGold,
+                "DEPLOY TO BATTLE", "Act 0: Warden Veyr  |  +1,600 Gems First Clear", out _deploySubtitleText, DeployToBattle);
+
+            // Button 2: HORIZON GATE (3D PULL RITUAL)
+            Button gateBtn = CreateHubNavCard("BtnHorizonGate", navCol, new Vector2(0f, -150f), new Vector2(360f, 84f),
+                new Color(0.08f, 0.25f, 0.44f, 0.96f), ColSkyCyan,
+                "HORIZON GATE  (PULL)", "Echoes of the Meridian Gate  |  3D Ritual", out _gateSubtitleText, () => OpenHorizonGate());
+
+            // Button 3: SQUAD & DRIFTFRUITS
+            Button squadBtn = CreateHubNavCard("BtnSquadLoadout", navCol, new Vector2(0f, -246f), new Vector2(360f, 84f),
+                ColBgDark, ColViolet,
+                "SQUAD & DRIFTFRUITS", "Swap Pulled Heroes & Non-Dupe Fruits", out _squadSubtitleText, () => OpenSquadLoadout());
+
+            // Suppress unused local warnings cleanly
+            if (deployBtn == null || gateBtn == null || squadBtn == null) return;
+
+            // Bottom-Left Active Squad Strip (3 compact clickable hero pills)
+            RectTransform strip = CreateRect("HomeSquadStrip", root);
+            SetAnchored(strip, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(16f, 16f), new Vector2(580f, 98f));
+
+            RectTransform stripHdrBg = CreatePanel("StripHdrBg", strip, new Color(0.04f, 0.06f, 0.12f, 0.86f), new Vector2(356f, 24f));
+            SetAnchored(stripHdrBg, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 2f), new Vector2(356f, 24f));
+            TextMeshProUGUI stripHdr = CreateTmp("StripHdr", stripHdrBg, "ACTIVE DEPLOYMENT SQUAD  (Click to customize)", 13f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f);
+            SetAnchored(stripHdr.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), new Vector2(4f, 0f), new Vector2(-16f, 0f));
+
+            for (int i = 0; i < 3; i++)
+            {
+                int slotIdx = i;
+                Button pillBtn = CreatePanelButton($"HomeSquadPill_{i}", strip, ColBgDark, () => OpenSquadLoadout(slotIdx));
+                RectTransform prt = pillBtn.GetComponent<RectTransform>();
+                SetAnchored(prt, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(i * 194f, 0f), new Vector2(186f, 70f));
+
+                Image acc = CreateImage("Acc", prt, null, ColGold);
+                SetAnchored(acc.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-10f, 4f));
+
+                TextMeshProUGUI hName = CreateTmp("Name", prt, "Soraia Kael", 16f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12.5f);
+                SetAnchored(hName.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(10f, -8f), new Vector2(-18f, 22f));
+
+                TextMeshProUGUI hPath = CreateTmp("Path", prt, "UNBITTEN (5 MT)", 13f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 10.5f);
+                SetAnchored(hPath.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(10f, -30f), new Vector2(-18f, 18f));
+
+                TextMeshProUGUI hMeta = CreateTmp("Meta", prt, "5* IRON  |  IMP 0", 12f, FontStyles.Normal, ColTextSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 10f);
+                SetAnchored(hMeta.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(10f, 6f), new Vector2(-18f, 16f));
+
+                _homeSquadPills.Add(new HomeSquadPill { Root = prt.gameObject, Accent = acc, NameText = hName, PathText = hPath, MetaText = hMeta });
+            }
+        }
+
+        private void BuildSquadLoadoutView()
+        {
+            RectTransform root = CreateRect("View_SquadLoadout", _canvasRect);
+            StretchFull(root);
+            _loadoutViewRoot = root.gameObject;
+
+            RectTransform modal = CreatePanel("LoadoutModal", root, new Color(0.04f, 0.06f, 0.12f, 0.95f), new Vector2(1080f, 560f));
+            SetAnchored(modal, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -18f), new Vector2(1080f, 560f));
+
+            Image topRule = CreateImage("TopRule", modal, null, ColSkyCyan);
+            SetAnchored(topRule.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-20f, 4f));
+
+            TextMeshProUGUI hdr = CreateTmp("Hdr", modal, "SQUAD & DRIFTFRUIT LOADOUT  //  MODEL-C UNIQUE ARSENAL", 20f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 15f);
+            SetAnchored(hdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(20f, -14f), new Vector2(-360f, 32f));
+
+            CreateAnchoredButton("BtnLoadoutDeploy", modal, "DEPLOY SQUAD",
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-156f, -12f), new Vector2(150f, 34f),
+                ColMolten, Color.white, 14f, DeployToBattle);
+
+            CreateAnchoredButton("BtnLoadoutBack", modal, "BACK",
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-18f, -12f), new Vector2(126f, 34f),
+                ColBgCardActive, Color.white, 14f, () => EnterSanctuaryHome());
+
+            // Left Column: Active 3-Hero Slots + Owned Hero Roster
+            RectTransform leftCol = CreatePanel("LeftCol", modal, ColBgCard, new Vector2(440f, 476f));
+            SetAnchored(leftCol, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(18f, 18f), new Vector2(440f, 476f));
+
+            TextMeshProUGUI sHdr = CreateTmp("SlotHdr", leftCol, "ACTIVE DEPLOYMENT SLOTS  (Select a slot)", 14.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(sHdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(-28f, 22f));
+
+            _loadoutSlotsContainer = CreateRect("SlotsList", leftCol);
+            SetAnchored(_loadoutSlotsContainer, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -38f), new Vector2(-24f, 196f));
+
+            TextMeshProUGUI rHdr = CreateTmp("RosterHdr", leftCol, "HERO ROSTER  (Click to assign to selected slot)", 14.5f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(rHdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(14f, -242f), new Vector2(-28f, 22f));
+
+            _loadoutRosterContainer = CreateRect("RosterList", leftCol);
+            SetAnchored(_loadoutRosterContainer, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -270f), new Vector2(-24f, 192f));
+            _loadoutRosterContainer.gameObject.AddComponent<RectMask2D>();
+
+            // Right Column: Selected Hero Details + Driftfruit / Unbitten Oath Selector
+            RectTransform rightCol = CreatePanel("RightCol", modal, ColBgCard, new Vector2(586f, 476f));
+            SetAnchored(rightCol, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-18f, 18f), new Vector2(586f, 476f));
+
+            _loadoutHeroTitle = CreateTmp("HeroTitle", rightCol, "SORAIA KAEL  —  UNBITTEN BREAKER", 21f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 15f);
+            SetAnchored(_loadoutHeroTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(18f, -12f), new Vector2(-36f, 30f));
+
+            _loadoutHeroStats = CreateTmp("HeroStats", rightCol, "", 14.5f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12f);
+            SetAnchored(_loadoutHeroStats.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(18f, -44f), new Vector2(-36f, 24f));
+
+            _loadoutPathStatus = CreateTmp("PathStatus", rightCol, "", 14f, FontStyles.Normal, ColGold, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 12f);
+            SetAnchored(_loadoutPathStatus.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(18f, -72f), new Vector2(-36f, 42f));
+
+            _loadoutFruitContainer = CreateRect("FruitCards", rightCol);
+            SetAnchored(_loadoutFruitContainer, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -56f), new Vector2(-28f, -132f));
+            _loadoutFruitContainer.gameObject.AddComponent<RectMask2D>();
+
+            _loadoutViewRoot.SetActive(false);
+        }
+
+        private void BuildHorizonGateView()
+        {
+            RectTransform root = CreateRect("View_HorizonGate", _canvasRect);
+            StretchFull(root);
+            _gateViewRoot = root.gameObject;
+
+            // Top-Left Back + Banner Title
+            CreateAnchoredButton("BtnGateBack", root, "< SKY SANCTUARY",
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -14f), new Vector2(190f, 40f),
+                ColBgDark, Color.white, 15f, () => EnterSanctuaryHome());
+
+            // Left Featured Banner Info Card (leaves middle Meridian Gate visible!)
+            RectTransform infoCard = CreatePanel("BannerInfoCard", root, ColBgGlass, new Vector2(400f, 410f));
+            SetAnchored(infoCard, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(16f, -18f), new Vector2(400f, 410f));
+
+            Image goldLine = CreateImage("GoldLine", infoCard, null, ColGold);
+            SetAnchored(goldLine.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-16f, 4f));
+
+            TextMeshProUGUI bTag = CreateTmp("BannerTag", infoCard, "MODEL-C UNIFIED HORIZON GATE", 13.5f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(bTag.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(18f, -14f), new Vector2(-36f, 20f));
+
+            TextMeshProUGUI bName = CreateTmp("BannerName", infoCard, "ECHOES OF THE\nMERIDIAN GATE", 26f, FontStyles.Bold, Color.white, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 20f);
+            SetAnchored(bName.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(18f, -38f), new Vector2(-36f, 64f));
+
+            RectTransform featHero = CreatePanel("FeatHeroBox", infoCard, ColBgCard, new Vector2(364f, 66f));
+            SetAnchored(featHero, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(364f, 66f));
+            CreateTmp("FHTag", featHero, "[5* FEATURED HERO  |  HARD PITY 70]", 12.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft)
+                .rectTransform.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Left, 12f, 340f);
+            SetAnchored(featHero.GetChild(0).GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(12f, -8f), new Vector2(-24f, 18f));
+            TextMeshProUGUI fhName = CreateTmp("FHName", featHero, "Soraia Kael — Unbitten Breaker", 16.5f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 13f);
+            SetAnchored(fhName.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(12f, 10f), new Vector2(-24f, 26f));
+
+            RectTransform featFruit = CreatePanel("FeatFruitBox", infoCard, ColBgCard, new Vector2(364f, 66f));
+            SetAnchored(featFruit, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -186f), new Vector2(364f, 66f));
+            TextMeshProUGUI ffTag = CreateTmp("FFTag", featFruit, "[5* NON-DUPE FRUIT  |  HARD PITY 80]", 12.5f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(ffTag.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(12f, -8f), new Vector2(-24f, 18f));
+            TextMeshProUGUI ffName = CreateTmp("FFName", featFruit, "Rift-Mist Fruit (Phase Elemental)", 16.5f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 13f);
+            SetAnchored(ffName.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(12f, 10f), new Vector2(-24f, 26f));
+
+            _gatePityDetailText = CreateTmp("PityDetail", infoCard, "", 14f, FontStyles.Normal, ColTextIce, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 12f);
+            SetAnchored(_gatePityDetailText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(18f, 16f), new Vector2(-36f, 134f));
+
+            // Right Summon & Token Exchange Panel
+            RectTransform actionCard = CreatePanel("BannerActionCard", root, ColBgGlass, new Vector2(376f, 410f));
+            SetAnchored(actionCard, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-16f, -18f), new Vector2(376f, 410f));
+
+            TextMeshProUGUI aHdr = CreateTmp("ActHdr", actionCard, "INVOKE THE MERIDIAN GATE", 18f, FontStyles.Bold, ColGold, TextAlignmentOptions.Center);
+            SetAnchored(aHdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(-24f, 28f));
+
+            _pull10Btn = CreatePanelButton("BtnPull10", actionCard, ColMolten, () => ExecutePullWithRitual(10));
+            SetAnchored(_pull10Btn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(340f, 68f));
+            TextMeshProUGUI p10Top = CreateTmp("P10Top", _pull10Btn.GetComponent<RectTransform>(), "PULL x10  (3D RITUAL)", 20f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
+            SetAnchored(p10Top.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(-16f, 28f));
+            TextMeshProUGUI p10Sub = CreateTmp("P10Sub", _pull10Btn.GetComponent<RectTransform>(), "1,600 Gems  |  Guaranteed 4*+ & Dual-Track Pity", 13f, FontStyles.Bold, new Color(1f, 0.95f, 0.78f), TextAlignmentOptions.Center, autoSizeMin: 10.5f);
+            SetAnchored(p10Sub.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(-16f, 20f));
+
+            _pull1Btn = CreatePanelButton("BtnPull1", actionCard, new Color(0.10f, 0.34f, 0.56f, 0.98f), () => ExecutePullWithRitual(1));
+            SetAnchored(_pull1Btn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -132f), new Vector2(340f, 48f));
+            TextMeshProUGUI p1Txt = CreateTmp("P1Txt", _pull1Btn.GetComponent<RectTransform>(), "PULL x1   (160 GEMS)", 16.5f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
+            StretchFull(p1Txt.rectTransform);
+
+            TextMeshProUGUI exHdr = CreateTmp("ExHdr", actionCard, "RESONANCE TOKEN DISPENSER (No Expiry)", 13.5f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.Center);
+            SetAnchored(exHdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -196f), new Vector2(-24f, 22f));
+
+            _exchangeCharBtn = CreatePanelButton("BtnExChar", actionCard, ColBgCard, () => TryExchangeDispenser(isCharacter: true));
+            SetAnchored(_exchangeCharBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -222f), new Vector2(340f, 42f));
+            _exchangeCharTxt = CreateTmp("ExCharTxt", _exchangeCharBtn.GetComponent<RectTransform>(), "EXCHANGE 5* SORAIA KAEL (160 TKN)", 13.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, autoSizeMin: 11f);
+            StretchFull(_exchangeCharTxt.rectTransform);
+
+            _exchangeFruitBtn = CreatePanelButton("BtnExFruit", actionCard, ColBgCard, () => TryExchangeDispenser(isCharacter: false));
+            SetAnchored(_exchangeFruitBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -270f), new Vector2(340f, 42f));
+            _exchangeFruitTxt = CreateTmp("ExFruitTxt", _exchangeFruitBtn.GetComponent<RectTransform>(), "EXCHANGE 5* RIFT-MIST FRUIT (120 TKN)", 13.5f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.Center, autoSizeMin: 11f);
+            StretchFull(_exchangeFruitTxt.rectTransform);
+
+            _gateStatusToast = CreateTmp("GateToast", actionCard, "Win battles for +1,600 Gems or pull now to witness the 3D Meridian Gate!", 13f, FontStyles.Normal, ColTextIce, TextAlignmentOptions.Center, wrap: true, autoSizeMin: 11f);
+            SetAnchored(_gateStatusToast.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(-28f, 36f));
+
+            CreateAnchoredButton("BtnResetSave", actionCard, "Reset Prototype Save",
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(210f, 32f),
+                new Color(0.52f, 0.16f, 0.20f, 0.96f), Color.white, 13f, () =>
+                {
+                    _economy?.ResetSave();
+                    _save = _economy?.Load();
+                    _lastPulls.Clear();
+                    if (_gateStatusToast != null) _gateStatusToast.text = "Profile reset cleanly with 16,000 starter Gems.";
+                    RefreshAllHubWidgets();
+                });
+
+            _gateViewRoot.SetActive(false);
+        }
+
+        private void BuildRitualOverlayView()
+        {
+            RectTransform root = CreateRect("View_PullRitualOverlay", _canvasRect);
+            StretchFull(root);
+            _ritualOverlayRoot = root.gameObject;
+
+            CreateAnchoredButton("BtnSkipRitual", root, "SKIP RITUAL  [SPACE]",
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-22f, -18f), new Vector2(204f, 42f),
+                new Color(0.05f, 0.08f, 0.16f, 0.88f), Color.white, 14.5f, () => _ritualDirector?.RequestSkip());
+
+            RectTransform banner = CreatePanel("RitualBanner", root, new Color(0.03f, 0.05f, 0.11f, 0.94f), new Vector2(540f, 84f));
+            SetAnchored(banner, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(36f, 40f), new Vector2(540f, 84f));
+
+            _ritualBannerAccent = CreateImage("Acc", banner, null, ColGold);
+            SetAnchored(_ritualBannerAccent.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(6f, 0f), new Vector2(7f, -18f));
+
+            _ritualBannerSub = CreateTmp("Sub", banner, "HORIZON GATE  //  AWAKENING", 14.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11.5f);
+            SetAnchored(_ritualBannerSub.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(24f, -10f), new Vector2(-36f, 24f));
+
+            _ritualBannerTitle = CreateTmp("Title", banner, "THE MERIDIAN GATE ANSWERS!", 27f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 18f);
+            SetAnchored(_ritualBannerTitle.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(24f, 10f), new Vector2(-36f, 42f));
+
+            _ritualOverlayRoot.SetActive(false);
+        }
+
+        private void BuildPullResultsView()
+        {
+            RectTransform root = CreateRect("View_PullResults", _canvasRect);
+            StretchFull(root);
+            _resultsViewRoot = root.gameObject;
+
+            RectTransform backdrop = CreatePanel("ResultsShell", root, new Color(0.03f, 0.05f, 0.10f, 0.90f), new Vector2(1160f, 576f));
+            SetAnchored(backdrop, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -14f), new Vector2(1160f, 576f));
+
+            TextMeshProUGUI hdr = CreateTmp("ResHdr", backdrop, "HORIZON GATE  —  RESONANCE RESULTS", 24f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 18f);
+            SetAnchored(hdr.rectTransform, new Vector2(0f, 1f), new Vector2(0.6f, 1f), new Vector2(0f, 1f), new Vector2(24f, -16f), new Vector2(0f, 34f));
+
+            _resultsHeaderMeta = CreateTmp("ResMeta", backdrop, "", 14.5f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineRight, autoSizeMin: 12f);
+            SetAnchored(_resultsHeaderMeta.rectTransform, new Vector2(0.45f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -16f), new Vector2(0f, 34f));
+
+            _resultsGridRoot = CreateRect("ResultsGrid", backdrop);
+            SetAnchored(_resultsGridRoot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(1112f, 404f));
+
+            // Bottom Action Bar
+            _pullAgain10Btn = CreateAnchoredButton("BtnPullAgain10", backdrop, "PULL x10 AGAIN  (1,600 GEMS)",
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-240f, 18f), new Vector2(270f, 46f),
+                ColMolten, Color.white, 15.5f, () => ExecutePullWithRitual(10));
+
+            CreateAnchoredButton("BtnResEquip", backdrop, "EQUIP IN SQUAD",
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(30f, 18f), new Vector2(210f, 46f),
+                new Color(0.10f, 0.36f, 0.56f, 0.98f), Color.white, 15.5f, () => OpenSquadLoadout());
+
+            CreateAnchoredButton("BtnResBack", backdrop, "HORIZON GATE",
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(265f, 18f), new Vector2(200f, 46f),
+                ColBgCardActive, Color.white, 15.5f, () => OpenHorizonGate());
+
+            _resultsViewRoot.SetActive(false);
+        }
+
+        private void SetActiveHubPanel(SkyHubView view)
+        {
+            if (_hubCanvas == null) return;
+            bool hubOpen = view != SkyHubView.InBattle;
+            _hubCanvas.gameObject.SetActive(hubOpen);
+            if (!hubOpen) return;
+
+            if (_topResourceBarRoot != null) _topResourceBarRoot.SetActive(view != SkyHubView.PullRitual);
+            if (_homeViewRoot != null) _homeViewRoot.SetActive(view == SkyHubView.SanctuaryHome);
+            if (_loadoutViewRoot != null) _loadoutViewRoot.SetActive(view == SkyHubView.SquadLoadout);
+            if (_gateViewRoot != null) _gateViewRoot.SetActive(view == SkyHubView.HorizonGate);
+            if (_ritualOverlayRoot != null) _ritualOverlayRoot.SetActive(view == SkyHubView.PullRitual);
+            if (_resultsViewRoot != null) _resultsViewRoot.SetActive(view == SkyHubView.PullResults);
+        }
+
+        // ==================== Widget Refresh ====================
+        private void RefreshAllHubWidgets()
+        {
+            if (_hubCanvas == null || _save == null || _save.Pity == null) return;
+            GachaPityState p = _save.Pity;
+
+            if (_resGemsText != null) _resGemsText.text = $"GEMS: {_save.Gems:N0}";
+            if (_resTokensText != null) _resTokensText.text = $"TOKENS: {p.PermanentResonanceTokens}";
+            if (_resPityText != null) _resPityText.text = $"5*H: {p.FiveStarCharPity}/70  |  5*F: {p.FiveStarFruitPity}/80";
+
+            RefreshHomeView();
+            if (_currentView == SkyHubView.SquadLoadout) RefreshSquadLoadoutView();
+            if (_currentView == SkyHubView.HorizonGate) RefreshHorizonGateView();
+            if (_currentView == SkyHubView.PullResults) RefreshPullResultsGrid();
+        }
+
+        private void RefreshHomeView()
+        {
+            if (_homeViewRoot == null) return;
+
+            bool isT2 = _selectedEncounterTier >= 1;
+            if (_tier1Bg != null) _tier1Bg.color = !isT2 ? ColGold : ColBgCard;
+            if (_tier1Txt != null) _tier1Txt.color = !isT2 ? Color.black : Color.white;
+            if (_tier2Bg != null) _tier2Bg.color = isT2 ? ColMolten : ColBgCard;
+            if (_tier2Txt != null) _tier2Txt.color = Color.white;
+
+            if (_deploySubtitleText != null)
+            {
+                if (isT2)
+                {
+                    string reward = !_save.Tier2FirstClearClaimed ? "+2,400 Gems First Clear!" : "+800 Gems Bounty";
+                    _deploySubtitleText.text = $"Sovereign Veyr (Lv.85 • 3 Veil)  |  {reward}";
+                }
+                else
+                {
+                    string reward = !_save.Tier1FirstClearClaimed ? "+1,600 Gems First Clear!" : "+480 Gems Bounty";
+                    _deploySubtitleText.text = $"Warden Veyr (Lv.80 • 2 Veil)  |  {reward}";
+                }
+            }
+
+            int pullsAvail = _save.Gems / BattleConstants.GemsPerPull;
+            if (_gateSubtitleText != null)
+                _gateSubtitleText.text = pullsAvail >= 10
+                    ? $"{pullsAvail} Pulls Ready!  |  5*H {_save.Pity.FiveStarCharPity}/70 • 5*F {_save.Pity.FiveStarFruitPity}/80"
+                    : $"5*H Pity {_save.Pity.FiveStarCharPity}/70  |  Non-Dupe 5*F {_save.Pity.FiveStarFruitPity}/80";
+
+            int ownedHeroes = _save.OwnedCharacters != null ? _save.OwnedCharacters.Count : 0;
+            int ownedFruits = _save.OwnedFruitIds != null ? _save.OwnedFruitIds.Count : 0;
+            if (_squadSubtitleText != null)
+                _squadSubtitleText.text = $"Heroes Owned: {ownedHeroes}/{Mathf.Max(4, heroCatalog.Count)}  |  Unique Fruits: {ownedFruits}/{Mathf.Max(3, fruitCatalog.Count)}";
+
+            List<CharacterDefinitionSO> squad = ResolveActiveSquadDefs();
+            List<DriftfruitSO> fruits = ResolveActiveSquadFruits(squad);
+
+            for (int i = 0; i < _homeSquadPills.Count; i++)
+            {
+                HomeSquadPill pill = _homeSquadPills[i];
+                if (i >= squad.Count || squad[i] == null)
+                {
+                    pill.Root.SetActive(false);
+                    continue;
+                }
+                pill.Root.SetActive(true);
+                CharacterDefinitionSO h = squad[i];
+                DriftfruitSO f = i < fruits.Count ? fruits[i] : null;
+                CharacterOwnership own = GetOwnership(h.CharacterId);
+                bool unbitten = !h.CanEquipFruit || f == null;
+
+                pill.Accent.color = h.SignatureAccentColor;
+                pill.NameText.text = h.DisplayName;
+                pill.PathText.text = unbitten ? "UNBITTEN OATH (5 MT)" : f.DisplayName.Replace(" Fruit", "").ToUpperInvariant();
+                pill.PathText.color = unbitten ? ColGold : ColSkyCyan;
+                string rarityStr = h.Rarity == Rarity.FiveStar ? "5*" : "4*";
+                int imp = own != null ? own.ImprintLevel : 0;
+                pill.MetaText.text = $"{rarityStr} {h.NativeElement.ToString().ToUpperInvariant()}  |  IMPRINT {imp}";
+            }
+        }
+
+        private void RefreshSquadLoadoutView()
+        {
+            if (_loadoutSlotsContainer == null) return;
+            ClearChildren(_loadoutSlotsContainer);
+            ClearChildren(_loadoutRosterContainer);
+            ClearChildren(_loadoutFruitContainer);
+
+            List<CharacterDefinitionSO> squad = ResolveActiveSquadDefs();
+            List<DriftfruitSO> squadFruits = ResolveActiveSquadFruits(squad);
+            _selectedSquadSlot = Mathf.Clamp(_selectedSquadSlot, 0, Mathf.Max(0, squad.Count - 1));
+
+            // 1. Active 3 Squad Slot Buttons
+            for (int i = 0; i < 3 && i < squad.Count; i++)
+            {
+                int idx = i;
+                CharacterDefinitionSO h = squad[i];
+                DriftfruitSO f = i < squadFruits.Count ? squadFruits[i] : null;
+                bool sel = i == _selectedSquadSlot;
+
+                Button btn = CreatePanelButton($"SlotBtn_{i}", _loadoutSlotsContainer, sel ? ColBgCardActive : ColBgDark, () =>
+                {
+                    _selectedSquadSlot = idx;
+                    _audio?.PlayUiClick();
+                    RefreshSquadLoadoutView();
+                });
+                RectTransform brt = btn.GetComponent<RectTransform>();
+                SetAnchored(brt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -i * 64f), new Vector2(416f, 58f));
+
+                Image bar = CreateImage("Bar", brt, null, sel ? ColGold : h.SignatureAccentColor);
+                SetAnchored(bar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(5f, 0f), new Vector2(5f, -14f));
+
+                string posTag = i == 1 ? "CENTER" : (i == 0 ? "LEFT" : "RIGHT");
+                TextMeshProUGUI nTxt = CreateTmp("N", brt, $"[{posTag}]  {h.DisplayName}", 16f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12.5f);
+                SetAnchored(nTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0.68f, 1f), new Vector2(0f, 1f), new Vector2(18f, -6f), new Vector2(-12f, 24f));
+
+                bool unb = !h.CanEquipFruit || f == null;
+                TextMeshProUGUI pTxt = CreateTmp("P", brt, unb ? "UNBITTEN OATH (5 MT)" : f.DisplayName, 13f, FontStyles.Bold, unb ? ColGold : ColSkyCyan, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f);
+                SetAnchored(pTxt.rectTransform, new Vector2(0f, 0f), new Vector2(0.75f, 0f), new Vector2(0f, 0f), new Vector2(18f, 6f), new Vector2(-12f, 20f));
+
+                TextMeshProUGUI sTxt = CreateTmp("S", brt, sel ? "EDITING" : "SELECT", 12.5f, FontStyles.Bold, sel ? ColGold : ColTextSoft, TextAlignmentOptions.MidlineRight);
+                SetAnchored(sTxt.rectTransform, new Vector2(0.72f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-12f, 0f), new Vector2(-8f, 22f));
+            }
+
+            // 2. Full Hero Roster List (shows Nyx Valen locked until pulled, then immediately swappable!)
+            if (heroCatalog != null)
+            {
+                for (int r = 0; r < heroCatalog.Count; r++)
+                {
+                    CharacterDefinitionSO hero = heroCatalog[r];
+                    if (hero == null) continue;
+                    string capturedId = hero.CharacterId;
+                    bool owned = IsHeroOwned(capturedId);
+                    bool inSquad = squad.Contains(hero);
+                    CharacterOwnership own = GetOwnership(capturedId);
+
+                    Button rBtn = CreatePanelButton($"Roster_{r}", _loadoutRosterContainer,
+                        owned ? (inSquad ? new Color(0.10f, 0.22f, 0.34f, 0.96f) : ColBgDark) : ColBgDisabled,
+                        () => AssignHeroToSquadSlot(_selectedSquadSlot, capturedId));
+                    rBtn.interactable = owned;
+                    RectTransform rrt = rBtn.GetComponent<RectTransform>();
+                    SetAnchored(rrt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -r * 46f), new Vector2(416f, 41f));
+
+                    string star = hero.Rarity == Rarity.FiveStar ? "[5*]" : "[4*]";
+                    TextMeshProUGUI rn = CreateTmp("RN", rrt, $"{star}  {hero.DisplayName}  ({hero.NativeElement})", 14.5f, FontStyles.Bold, owned ? Color.white : ColTextSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11.5f);
+                    SetAnchored(rn.rectTransform, new Vector2(0f, 0.5f), new Vector2(0.65f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(-8f, 24f));
+
+                    string badge = !owned ? "PULL AT GATE" : (inSquad ? $"IN SQUAD (I{own.ImprintLevel})" : $"ASSIGN SLOT {_selectedSquadSlot + 1}");
+                    Color bCol = !owned ? ColCoralWarn : (inSquad ? ColEmerald : ColGold);
+                    TextMeshProUGUI rb = CreateTmp("RB", rrt, badge, 12.5f, FontStyles.Bold, bCol, TextAlignmentOptions.MidlineRight, autoSizeMin: 10f);
+                    SetAnchored(rb.rectTransform, new Vector2(0.58f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-12f, 0f), new Vector2(-8f, 22f));
+                }
+            }
+
+            // 3. Right Panel: Selected Hero Stats + Unbitten Oath / Driftfruit Cards
+            CharacterDefinitionSO activeHero = _selectedSquadSlot < squad.Count ? squad[_selectedSquadSlot] : null;
+            if (activeHero == null) return;
+            DriftfruitSO activeFruit = _selectedSquadSlot < squadFruits.Count ? squadFruits[_selectedSquadSlot] : null;
+            bool isHeroUnbitten = !activeHero.CanEquipFruit || activeFruit == null;
+
+            _loadoutHeroTitle.text = $"{activeHero.DisplayName.ToUpperInvariant()}  —  {activeHero.Title.ToUpperInvariant()}";
+            int maxMt = isHeroUnbitten ? activeHero.UnbittenMaxMettle : BattleConstants.FruitBoundMaxMettle;
+            _loadoutHeroStats.text = $"HP {activeHero.MaxHP:N0}   |   ATK {activeHero.BaseAttack}   |   DEF {activeHero.BaseDefense}   |   SPD {activeHero.BaseSpeed}   |   MAX METTLE {maxMt}";
+
+            if (!activeHero.CanEquipFruit)
+            {
+                _loadoutPathStatus.text = "PURE UNBITTEN HERO: Refuses Driftfruits. Starts with 5 Max Mettle, +20% Guard Break bonus, and permanent immunity to Null-Brine Fruit Silence!";
+                _loadoutPathStatus.color = ColGold;
+
+                RectTransform card = CreatePanel("PureUnbittenBanner", _loadoutFruitContainer, new Color(0.24f, 0.17f, 0.05f, 0.96f), new Vector2(552f, 118f));
+                SetAnchored(card, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(552f, 118f));
+                TextMeshProUGUI t1 = CreateTmp("U1", card, "UNBITTEN OATH ACTIVE  —  5 MAX METTLE", 18f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft);
+                SetAnchored(t1.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(18f, -14f), new Vector2(-36f, 26f));
+                string oathDesc = activeHero.UnbittenOathSkill != null ? $"{activeHero.UnbittenOathSkill.SkillName}: {activeHero.UnbittenOathSkill.Description}" : "Channels raw Temper Mettle without any Fruit backlash.";
+                TextMeshProUGUI t2 = CreateTmp("U2", card, oathDesc, 14f, FontStyles.Normal, Color.white, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 12f);
+                SetAnchored(t2.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(18f, 14f), new Vector2(-36f, 62f));
+                return;
+            }
+
+            _loadoutPathStatus.text = isHeroUnbitten
+                ? "CURRENT PATH: Unbitten Oath (5 Max Mettle, Silence-Immune). Or bind any owned unique Driftfruit below!"
+                : $"EQUIPPED FRUIT: {activeFruit.DisplayName} ({activeFruit.FruitClass}) — 3 Max Mettle + Unique Fruit Power!";
+            _loadoutPathStatus.color = isHeroUnbitten ? ColGold : ColSkyCyan;
+
+            // Card 0: Unbitten Oath Option
+            CreateFruitOptionRow(
+                _loadoutFruitContainer,
+                0,
+                "UNBITTEN OATH  (No Driftfruit)",
+                "5 Max Mettle • Immune to Null-Brine Fruit Silence • Uses Hero Oath Skill",
+                isEquipped: isHeroUnbitten,
+                isOwned: true,
+                holderName: null,
+                accent: ColGold,
+                onClick: () => EquipFruitOnHero(activeHero.CharacterId, ""));
+
+            // Cards 1..N: Finite Non-Dupe Driftfruit Catalog
+            if (fruitCatalog != null)
+            {
+                int rowIdx = 1;
+                foreach (DriftfruitSO fruit in fruitCatalog)
+                {
+                    if (fruit == null) continue;
+                    string fId = fruit.FruitId;
+                    bool owned = IsFruitOwned(fId);
+                    bool equippedHere = activeFruit == fruit;
+
+                    string holder = null;
+                    if (owned && !equippedHere && _save.OwnedCharacters != null)
+                    {
+                        var other = _save.OwnedCharacters.FirstOrDefault(o => o != null && o.CharacterId != activeHero.CharacterId && o.EquippedFruitId == fId);
+                        if (other != null)
+                            holder = FindHeroById(other.CharacterId)?.DisplayName ?? other.CharacterId;
+                    }
+
+                    string rarityTag = fruit.Rarity == Rarity.FiveStar ? "[5*]" : "[4*]";
+                    CreateFruitOptionRow(
+                        _loadoutFruitContainer,
+                        rowIdx++,
+                        $"{rarityTag}  {fruit.DisplayName}  ({fruit.FruitClass})",
+                        fruit.LoreSummary,
+                        isEquipped: equippedHere,
+                        isOwned: owned,
+                        holderName: holder,
+                        accent: fruit.Rarity == Rarity.FiveStar ? ColSkyCyan : ColViolet,
+                        onClick: () => EquipFruitOnHero(activeHero.CharacterId, fId));
+                }
+            }
+        }
+
+        private void CreateFruitOptionRow(
+            RectTransform parent,
+            int rowIndex,
+            string title,
+            string desc,
+            bool isEquipped,
+            bool isOwned,
+            string holderName,
+            Color accent,
+            Action onClick)
+        {
+            Color bg = !isOwned ? ColBgDisabled : (isEquipped ? ColBgCardActive : ColBgDark);
+            Button btn = CreatePanelButton($"FruitOpt_{rowIndex}", parent, bg, onClick);
+            btn.interactable = isOwned;
+            RectTransform rt = btn.GetComponent<RectTransform>();
+            SetAnchored(rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f - rowIndex * 82f), new Vector2(552f, 74f));
+
+            Image bar = CreateImage("Bar", rt, null, isOwned ? accent : ColCrimson);
+            SetAnchored(bar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(5f, 0f), new Vector2(5f, -16f));
+
+            TextMeshProUGUI tTxt = CreateTmp("T", rt, title, 15.5f, FontStyles.Bold, isOwned ? Color.white : ColTextSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12.5f);
+            SetAnchored(tTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0.76f, 1f), new Vector2(0f, 1f), new Vector2(18f, -8f), new Vector2(-12f, 24f));
+
+            TextMeshProUGUI dTxt = CreateTmp("D", rt, desc, 13f, FontStyles.Normal, ColTextIce, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 11f);
+            dTxt.maxVisibleLines = 2;
+            SetAnchored(dTxt.rectTransform, new Vector2(0f, 0f), new Vector2(0.76f, 0f), new Vector2(0f, 0f), new Vector2(18f, 6f), new Vector2(-12f, 36f));
+
+            string status = !isOwned
+                ? "LOCKED\n(PULL GATE)"
+                : (isEquipped ? "EQUIPPED" : (!string.IsNullOrEmpty(holderName) ? $"MOVE FROM\n{holderName.Split(' ')[0].ToUpperInvariant()}" : "EQUIP"));
+            Color sCol = !isOwned ? ColCoralWarn : (isEquipped ? ColEmerald : ColGold);
+            TextMeshProUGUI sTxt = CreateTmp("S", rt, status, 13f, FontStyles.Bold, sCol, TextAlignmentOptions.Center, wrap: true, autoSizeMin: 10.5f);
+            SetAnchored(sTxt.rectTransform, new Vector2(0.76f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-10f, 0f), new Vector2(-8f, 44f));
+        }
+
+        private void RefreshHorizonGateView()
+        {
+            if (_gatePityDetailText == null || _save == null || _save.Pity == null) return;
+            GachaPityState p = _save.Pity;
+            int ownedFruits = _save.OwnedFruitIds != null ? _save.OwnedFruitIds.Count : 0;
+            int totalFruits = fruitCatalog != null ? fruitCatalog.Count : 3;
+
+            string featGuar = p.FiveStarCharGuaranteedFeatured ? "GUARANTEED FEATURED!" : "50/50 Active";
+            _gatePityDetailText.text =
+                $"5* Hero Pity:  <color=#FFD24C>{p.FiveStarCharPity} / 70</color>  ({featGuar})\n" +
+                $"5* Non-Dupe Fruit Pity:  <color=#4CE4FF>{p.FiveStarFruitPity} / 80</color>\n" +
+                $"Unique Fruits Owned:  <color=#3EE68F>{ownedFruits} / {totalFruits}</color>  (Zero Duplicates!)\n" +
+                $"Lifetime Pulls: {p.TotalPulls}   |   Resonance Tokens: {p.PermanentResonanceTokens}\n" +
+                $"5* Fruits NEVER reset 5* Hero pity (Double Miracle possible!).";
+
+            if (_pull1Btn != null) _pull1Btn.interactable = _save.Gems >= BattleConstants.GemsPerPull;
+            if (_pull10Btn != null) _pull10Btn.interactable = _save.Gems >= BattleConstants.GemsPerPull * 10;
+
+            bool canExChar = p.PermanentResonanceTokens >= BattleConstants.DispenserFiveStarCharCost;
+            bool fruitOwned = activeBanner != null && activeBanner.FeaturedFiveStarFruit != null && IsFruitOwned(activeBanner.FeaturedFiveStarFruit.FruitId);
+            bool canExFruit = !fruitOwned && p.PermanentResonanceTokens >= BattleConstants.DispenserFiveStarFruitCost;
+
+            if (_exchangeCharBtn != null) _exchangeCharBtn.interactable = canExChar;
+            if (_exchangeCharTxt != null) _exchangeCharTxt.text = $"EXCHANGE 5* SORAIA KAEL  ({p.PermanentResonanceTokens}/{BattleConstants.DispenserFiveStarCharCost} TKN)";
+            if (_exchangeFruitBtn != null) _exchangeFruitBtn.interactable = canExFruit;
+            if (_exchangeFruitTxt != null) _exchangeFruitTxt.text = fruitOwned
+                ? "5* RIFT-MIST FRUIT  (ALREADY OWNED!)"
+                : $"EXCHANGE 5* RIFT-MIST FRUIT  ({p.PermanentResonanceTokens}/{BattleConstants.DispenserFiveStarFruitCost} TKN)";
+        }
+
+        private void RefreshPullResultsGrid()
+        {
+            if (_resultsGridRoot == null) return;
+            ClearChildren(_resultsGridRoot);
+
+            if (_resultsHeaderMeta != null && _save != null && _save.Pity != null)
+                _resultsHeaderMeta.text = $"Gems: {_save.Gems:N0}   |   5*H Pity: {_save.Pity.FiveStarCharPity}/70   |   5*F Pity: {_save.Pity.FiveStarFruitPity}/80";
+
+            if (_pullAgain10Btn != null)
+                _pullAgain10Btn.interactable = _save != null && _save.Gems >= BattleConstants.GemsPerPull * 10;
+
+            int count = Mathf.Min(10, _lastPulls.Count);
+            if (count == 0) return;
+
+            // Sort high rarities first for dramatic visual readability while keeping 10-card 5x2 showcase balanced
+            var sorted = _lastPulls.Take(10)
+                .OrderByDescending(r => (int)r.Rarity)
+                .ThenByDescending(r => r.IsDoubleMiracleBonus ? 1 : 0)
+                .ThenBy(r => (int)r.Kind)
+                .ToList();
+
+            if (sorted.Count == 1)
+            {
+                BuildPullResultCard(_resultsGridRoot, sorted[0], Vector2.zero, new Vector2(320f, 260f));
+                return;
+            }
+
+            const float cardW = 210f;
+            const float cardH = 186f;
+            const float gapX = 14f;
+            const float gapY = 16f;
+            int cols = 5;
+
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                int row = i / cols;
+                int col = i % cols;
+                float x = (col - 2f) * (cardW + gapX);
+                float y = (row == 0 ? 1f : -1f) * (cardH * 0.5f + gapY * 0.5f);
+                BuildPullResultCard(_resultsGridRoot, sorted[i], new Vector2(x, y), new Vector2(cardW, cardH));
+            }
+        }
+
+        private void BuildPullResultCard(RectTransform parent, PullResult r, Vector2 centerPos, Vector2 size)
+        {
+            Color accent;
+            Color bg;
+            string stars;
+            if (r.Rarity == Rarity.FiveStar)
+            {
+                accent = r.Kind == PullItemKind.Driftfruit ? ColSkyCyan : ColGold;
+                bg = r.Kind == PullItemKind.Driftfruit
+                    ? new Color(0.08f, 0.22f, 0.34f, 0.98f)
+                    : new Color(0.24f, 0.17f, 0.05f, 0.98f);
+                stars = "5-STAR";
+            }
+            else if (r.Rarity == Rarity.FourStar)
+            {
+                accent = ColViolet;
+                bg = new Color(0.14f, 0.10f, 0.24f, 0.97f);
+                stars = "4-STAR";
+            }
+            else
+            {
+                accent = new Color(0.45f, 0.72f, 0.95f, 1f);
+                bg = ColBgCard;
+                stars = "3-STAR";
+            }
+
+            RectTransform card = CreatePanel("PullCard", parent, bg, size);
+            SetAnchored(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), centerPos, size);
+
+            Image topBar = CreateImage("TopBar", card, null, accent);
+            SetAnchored(topBar.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-12f, 6f));
+
+            TextMeshProUGUI starTxt = CreateTmp("Stars", card, stars, 14.5f, FontStyles.Bold, accent, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(starTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0.55f, 1f), new Vector2(0f, 1f), new Vector2(12f, -14f), new Vector2(0f, 22f));
+
+            string kindStr = r.Kind switch
+            {
+                PullItemKind.Character => "HERO",
+                PullItemKind.Driftfruit => "DRIFTFRUIT",
+                PullItemKind.MythicEssence => "ESSENCE",
+                _ => "SCROLL"
+            };
+            TextMeshProUGUI kindTxt = CreateTmp("Kind", card, kindStr, 12.5f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineRight);
+            SetAnchored(kindTxt.rectTransform, new Vector2(0.42f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -14f), new Vector2(0f, 22f));
+
+            TextMeshProUGUI nameTxt = CreateTmp("ItemName", card, r.DisplayName ?? r.ItemId, 18f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, wrap: true, autoSizeMin: 13f);
+            nameTxt.maxVisibleLines = 3;
+            SetAnchored(nameTxt.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(-20f, 76f));
+
+            string badgeText = r.IsDoubleMiracleBonus
+                ? "DOUBLE MIRACLE!!"
+                : (r.IsNew ? "NEW UNLOCK!" : (r.Kind == PullItemKind.Character ? $"+1 IMPRINT (+{r.BonusTokensGranted} TKN)" : "+1 RESONANCE TKN"));
+            Color badgeBgCol = r.IsDoubleMiracleBonus
+                ? ColGold
+                : (r.IsNew ? ColEmerald : new Color(0.12f, 0.17f, 0.28f, 0.96f));
+            Color badgeTxtCol = (r.IsDoubleMiracleBonus || r.IsNew) ? Color.black : ColTextSoft;
+
+            RectTransform badge = CreatePanel("Badge", card, badgeBgCol, new Vector2(size.x - 24f, 28f));
+            SetAnchored(badge, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(size.x - 24f, 28f));
+            TextMeshProUGUI bTxt = CreateTmp("BadgeTxt", badge, badgeText, 12.5f, FontStyles.Bold, badgeTxtCol, TextAlignmentOptions.Center, autoSizeMin: 10f);
+            StretchFull(bTxt.rectTransform);
+        }
+
+        // ==================== UI Factory Helpers ====================
+        private Button CreateHubNavCard(
+            string name,
+            RectTransform parent,
+            Vector2 anchoredPos,
+            Vector2 size,
+            Color bgColor,
+            Color accentColor,
+            string title,
+            string subtitle,
+            out TextMeshProUGUI subtitleOut,
+            Action onClick)
+        {
+            Button btn = CreatePanelButton(name, parent, bgColor, onClick);
+            RectTransform rt = btn.GetComponent<RectTransform>();
+            SetAnchored(rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), anchoredPos, size);
+
+            Image leftBar = CreateImage("LeftBar", rt, null, accentColor);
+            SetAnchored(leftBar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(6f, 0f), new Vector2(6f, -18f));
+
+            TextMeshProUGUI tTxt = CreateTmp("Title", rt, title, 21f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 16f);
+            SetAnchored(tTxt.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(22f, -14f), new Vector2(-34f, 30f));
+
+            subtitleOut = CreateTmp("Sub", rt, subtitle, 13.5f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f);
+            SetAnchored(subtitleOut.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(22f, 14f), new Vector2(-34f, 22f));
+
+            return btn;
+        }
+
+        private void ClearChildren(RectTransform container)
+        {
+            for (int i = container.childCount - 1; i >= 0; i--)
+            {
+                GameObject child = container.GetChild(i).gameObject;
+                if (Application.isPlaying) Destroy(child);
+                else DestroyImmediate(child);
+            }
+        }
+
+        private RectTransform CreateRect(string name, Transform parent)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            return go.GetComponent<RectTransform>();
+        }
+
+        private RectTransform CreatePanel(string name, Transform parent, Color color, Vector2 size)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var img = go.GetComponent<Image>();
+            img.sprite = _sprites.RoundedPanel;
+            img.type = Image.Type.Sliced;
+            img.color = color;
+            var rt = go.GetComponent<RectTransform>();
+            rt.sizeDelta = size;
+            return rt;
+        }
+
+        private Image CreateImage(string name, Transform parent, Sprite sprite, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var img = go.GetComponent<Image>();
+            img.sprite = sprite;
+            img.color = color;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        private TextMeshProUGUI CreateTmp(
+            string name,
+            Transform parent,
+            string content,
+            float fontSize,
+            FontStyles style,
+            Color color,
+            TextAlignmentOptions align,
+            bool wrap = false,
+            float autoSizeMin = 0f)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            var tmp = go.GetComponent<TextMeshProUGUI>();
+            if (_font != null) tmp.font = _font;
+            tmp.text = content;
+            tmp.fontSize = fontSize;
+            tmp.fontStyle = style;
+            tmp.color = color;
+            tmp.alignment = align;
+            tmp.raycastTarget = false;
+            tmp.extraPadding = true;
+            tmp.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+            tmp.overflowMode = TextOverflowModes.Truncate;
+            if (autoSizeMin > 0f)
+            {
+                tmp.enableAutoSizing = true;
+                tmp.fontSizeMin = autoSizeMin;
+                tmp.fontSizeMax = fontSize;
+            }
+            return tmp;
+        }
+
+        private Button CreatePanelButton(string name, Transform parent, Color bgColor, Action onClick)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var img = go.GetComponent<Image>();
+            img.sprite = _sprites.RoundedPanel;
+            img.type = Image.Type.Sliced;
+            img.color = bgColor;
+            var btn = go.GetComponent<Button>();
+            btn.targetGraphic = img;
+            btn.navigation = new Navigation { mode = Navigation.Mode.None };
+            if (onClick != null) btn.onClick.AddListener(() => onClick());
+            return btn;
+        }
+
+        private Button CreateAnchoredButton(
+            string name,
+            Transform parent,
+            string label,
+            Vector2 anchorMin,
+            Vector2 anchorMax,
+            Vector2 pivot,
+            Vector2 anchoredPos,
+            Vector2 size,
+            Color bg,
+            Color textColor,
+            float fontSize,
+            Action onClick)
+        {
+            Button btn = CreatePanelButton(name, parent, bg, onClick);
+            SetAnchored(btn.GetComponent<RectTransform>(), anchorMin, anchorMax, pivot, anchoredPos, size);
+            TextMeshProUGUI tmp = CreateTmp("Txt", btn.GetComponent<RectTransform>(), label, fontSize, FontStyles.Bold, textColor, TextAlignmentOptions.Center, autoSizeMin: Mathf.Max(10f, fontSize - 3f));
+            SetAnchored(tmp.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-10f, -2f));
+            return btn;
+        }
+
+        private static void SetAnchored(RectTransform rt, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 pos, Vector2 size)
+        {
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.pivot = pivot;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+        }
+
+        private static void StretchFull(RectTransform rt)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+    }
+}

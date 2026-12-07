@@ -25,7 +25,7 @@ namespace BeyondTheBlue.Combat
         private Color _baseSunColor = new Color(1.0f, 0.96f, 0.88f);
         private float _currentDim;
         private Material _keystoneMatInstance;
-        private Color _defaultKeystoneColor = new Color(0.28f, 1.75f, 2.50f, 1f);
+        private Color _defaultKeystoneColor = new Color(0.28f, 1.85f, 2.55f, 1f);
 
         public void Configure(
             Light sun,
@@ -126,9 +126,12 @@ namespace BeyondTheBlue.Combat
 
         public Vector3 GetMeridianGateCenter()
         {
-            return gateKeystoneRenderer != null
-                ? gateKeystoneRenderer.transform.position
-                : new Vector3(0f, 5.2f, 8.2f);
+            if (gateKeystoneRenderer != null)
+            {
+                Vector3 bc = gateKeystoneRenderer.bounds.center;
+                if (bc.sqrMagnitude > 0.25f) return bc;
+            }
+            return new Vector3(0f, 5.4f, 7.2f);
         }
     }
 }

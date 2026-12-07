@@ -59,6 +59,8 @@ namespace BeyondTheBlue.UI
         private IEconomyService _economyService;
         private PlayerSaveData _saveData;
         private BannerPoolSnapshot _bannerSnapshot;
+        private SkyHubController _hubController;
+        private string _victoryRewardSummary;
 
         private int _hoveredSkillSlot;
         private float _bossDisplayedHpRatio = 1f;
@@ -119,6 +121,8 @@ namespace BeyondTheBlue.UI
         private GameObject _endOverlayRoot;
         private TextMeshProUGUI _endTitleText;
         private TextMeshProUGUI _endSubtitleText;
+        private TextMeshProUGUI _endRewardText;
+        private GameObject _endHorizonBtnGo;
 
         private class TurnSlotWidget
         {
@@ -199,6 +203,35 @@ namespace BeyondTheBlue.UI
         {
             if (_gameplayHudGroup != null)
                 _gameplayHudGroup.SetActive(visible);
+            if (!visible)
+            {
+                if (_fruitModal != null) _fruitModal.SetActive(false);
+                if (_gachaModal != null) _gachaModal.SetActive(false);
+                if (_endOverlayRoot != null) _endOverlayRoot.SetActive(false);
+            }
+        }
+
+        public void SetHubController(SkyHubController hub)
+        {
+            _hubController = hub;
+            if (_hubController != null && _hubController.SaveData != null)
+                SyncExternalSaveData(_hubController.SaveData, _hubController.EconomyService);
+        }
+
+        public void SyncExternalSaveData(PlayerSaveData save, IEconomyService econ)
+        {
+            if (save != null) _saveData = save;
+            if (econ != null) _economyService = econ;
+        }
+
+        public void SetVictoryRewardSummary(string summary)
+        {
+            _victoryRewardSummary = summary;
+            if (_endRewardText != null && _endOverlayRoot != null && _endOverlayRoot.activeSelf)
+            {
+                _endRewardText.text = summary ?? "";
+                _endRewardText.gameObject.SetActive(!string.IsNullOrEmpty(summary));
+            }
         }
 
         /// <summary>
@@ -291,8 +324,9 @@ namespace BeyondTheBlue.UI
         private void HandleHotkeys()
         {
             if (battle == null) return;
+            if (_hubController != null && _hubController.IsHubBlockingBattleInput) return;
 
-            bool pressedF = false, pressedG = false, pressedL = false;
+            bool pressedF = false, pressedG = false, pressedL = false, pressedH = false;
             bool pressed1 = false, pressed2 = false, pressed3 = false, pressed4 = false, pressedShift = false;
             bool pressedQ = false, pressedE = false, pressedR = false, pressedT = false;
 
@@ -303,6 +337,7 @@ namespace BeyondTheBlue.UI
                 pressedF = kb.fKey.wasPressedThisFrame;
                 pressedG = kb.gKey.wasPressedThisFrame;
                 pressedL = kb.lKey.wasPressedThisFrame;
+                pressedH = kb.hKey.wasPressedThisFrame;
                 pressed1 = kb.digit1Key.wasPressedThisFrame;
                 pressed2 = kb.digit2Key.wasPressedThisFrame;
                 pressed3 = kb.digit3Key.wasPressedThisFrame;
@@ -317,6 +352,7 @@ namespace BeyondTheBlue.UI
             pressedF = Input.GetKeyDown(KeyCode.F);
             pressedG = Input.GetKeyDown(KeyCode.G);
             pressedL = Input.GetKeyDown(KeyCode.L);
+            pressedH = Input.GetKeyDown(KeyCode.H);
             pressed1 = Input.GetKeyDown(KeyCode.Alpha1);
             pressed2 = Input.GetKeyDown(KeyCode.Alpha2);
             pressed3 = Input.GetKeyDown(KeyCode.Alpha3);
@@ -328,8 +364,17 @@ namespace BeyondTheBlue.UI
             pressedT = Input.GetKeyDown(KeyCode.T);
 #endif
 
+            if (pressedH && _hubController != null)
+            {
+                _hubController.EnterSanctuaryHome();
+                return;
+            }
             if (pressedF) ToggleFruitModal();
-            if (pressedG) ToggleGachaModal();
+            if (pressedG)
+            {
+                if (_hubController != null) { _hubController.OpenHorizonGate(); return; }
+                ToggleGachaModal();
+            }
             if (pressedL && _logPanel != null) _logPanel.SetActive(!_logPanel.activeSelf);
 
             if (IsModalBlockingCombatInput()) return;
@@ -360,8 +405,16 @@ namespace BeyondTheBlue.UI
             _endTitleText.text = won ? "VICTORY — SKY ARENA CLEARED!" : "DEFEAT — REGROUP & RETRY";
             _endTitleText.color = won ? ColGold : ColCoralWarn;
             _endSubtitleText.text = won
-                ? "Warden Veyr's Rift-Mist Veil was shattered! Test Model-C pulls [G] or play again."
+                ? "Warden Veyr's Rift-Mist Veil was shattered! Spend your Gems at the 3D Horizon Gate!"
                 : "Tip: Press [SHIFT] Temper on Soraia Kael to shatter the Boss's Phase Veil and Guard.";
+            if (_endRewardText != null)
+            {
+                bool showReward = won && !string.IsNullOrEmpty(_victoryRewardSummary);
+                _endRewardText.text = showReward ? _victoryRewardSummary : "";
+                _endRewardText.gameObject.SetActive(showReward);
+            }
+            if (_endHorizonBtnGo != null)
+                _endHorizonBtnGo.SetActive(_hubController != null);
         }
 
         private void HandleLog(string msg)
@@ -685,13 +738,21 @@ namespace BeyondTheBlue.UI
 
         private void BuildTopRightToolbarAndLog(RectTransform parent)
         {
-            RectTransform bar = CreatePanel("TopRightBar", parent, ColBgDark, new Vector2(296f, 44f));
-            SetAnchored(bar, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -10f), new Vector2(296f, 44f));
+            RectTransform bar = CreatePanel("TopRightBar", parent, ColBgDark, new Vector2(356f, 44f));
+            SetAnchored(bar, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -10f), new Vector2(356f, 44f));
 
-            CreateActionButton("BtnFruits", bar, "Fruits [F]", new Vector2(-106f, 0f), new Vector2(72f, 30f), ColBgCardActive, ToggleFruitModal, 13f);
-            CreateActionButton("BtnGacha", bar, "Gacha [G]", new Vector2(-30f, 0f), new Vector2(72f, 30f), ColBgCardActive, ToggleGachaModal, 13f);
-            CreateActionButton("BtnLog", bar, "Log [L]", new Vector2(42f, 0f), new Vector2(64f, 30f), ColBgCardActive, () => { if (_logPanel != null) _logPanel.SetActive(!_logPanel.activeSelf); }, 13f);
-            CreateActionButton("BtnReset", bar, "Reset", new Vector2(110f, 0f), new Vector2(62f, 30f), new Color(0.58f, 0.16f, 0.20f, 0.98f), () => { if (battle != null) battle.RestartBattle(); }, 13f);
+            CreateActionButton("BtnHub", bar, "Hub [H]", new Vector2(-138f, 0f), new Vector2(66f, 30f), new Color(0.14f, 0.34f, 0.56f, 0.98f), () =>
+            {
+                if (_hubController != null) _hubController.EnterSanctuaryHome();
+            }, 13f);
+            CreateActionButton("BtnFruits", bar, "Fruits [F]", new Vector2(-66f, 0f), new Vector2(70f, 30f), ColBgCardActive, ToggleFruitModal, 13f);
+            CreateActionButton("BtnGacha", bar, "Gate [G]", new Vector2(6f, 0f), new Vector2(68f, 30f), new Color(0.68f, 0.44f, 0.08f, 0.98f), () =>
+            {
+                if (_hubController != null) _hubController.OpenHorizonGate();
+                else ToggleGachaModal();
+            }, 13f);
+            CreateActionButton("BtnLog", bar, "Log [L]", new Vector2(76f, 0f), new Vector2(62f, 30f), ColBgCardActive, () => { if (_logPanel != null) _logPanel.SetActive(!_logPanel.activeSelf); }, 13f);
+            CreateActionButton("BtnReset", bar, "Reset", new Vector2(142f, 0f), new Vector2(58f, 30f), new Color(0.58f, 0.16f, 0.20f, 0.98f), () => { if (battle != null) battle.RestartBattle(); }, 13f);
 
             RectTransform logRect = CreatePanel("CombatLogPanel", parent, ColBgDark, new Vector2(360f, 210f));
             SetAnchored(logRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -60f), new Vector2(360f, 210f));
@@ -929,22 +990,43 @@ namespace BeyondTheBlue.UI
             blocker.transform.SetParent(_canvasRect, false);
             var blockerRt = blocker.GetComponent<RectTransform>();
             StretchFull(blockerRt);
-            blocker.GetComponent<Image>().color = new Color(0.02f, 0.03f, 0.06f, 0.68f);
+            blocker.GetComponent<Image>().color = new Color(0.02f, 0.03f, 0.06f, 0.72f);
 
-            RectTransform overlay = CreatePanel("BattleEndCard", blockerRt, new Color(0.04f, 0.06f, 0.12f, 0.98f), new Vector2(540f, 210f));
-            SetAnchored(overlay, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(540f, 210f));
+            RectTransform overlay = CreatePanel("BattleEndCard", blockerRt, new Color(0.04f, 0.06f, 0.12f, 0.98f), new Vector2(660f, 256f));
+            SetAnchored(overlay, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(660f, 256f));
 
-            _endTitleText = CreateTmp("EndTitle", overlay, "VICTORY!", 26f, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, autoSizeMin: 20f);
-            SetAnchored(_endTitleText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(-32f, 40f));
+            Image topRule = CreateImage("EndRule", overlay, null, ColGold);
+            SetAnchored(topRule.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-20f, 4f));
 
-            _endSubtitleText = CreateTmp("EndSub", overlay, "", 16f, FontStyles.Normal, Color.white, TextAlignmentOptions.Center, wrap: true, autoSizeMin: 13f);
-            SetAnchored(_endSubtitleText.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(-40f, 54f));
+            _endTitleText = CreateTmp("EndTitle", overlay, "VICTORY!", 28f, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, autoSizeMin: 20f);
+            SetAnchored(_endTitleText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(-36f, 38f));
 
-            CreateActionButton("PlayAgain", overlay, "PLAY AGAIN", new Vector2(0f, -60f), new Vector2(200f, 44f), new Color(0.86f, 0.56f, 0.10f, 0.98f), () =>
+            _endRewardText = CreateTmp("EndReward", overlay, "", 16f, FontStyles.Bold, ColEmerald, TextAlignmentOptions.Center, autoSizeMin: 12f);
+            SetAnchored(_endRewardText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -64f), new Vector2(-36f, 28f));
+
+            _endSubtitleText = CreateTmp("EndSub", overlay, "", 15.5f, FontStyles.Normal, Color.white, TextAlignmentOptions.Center, wrap: true, autoSizeMin: 12.5f);
+            SetAnchored(_endSubtitleText.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -8f), new Vector2(-44f, 52f));
+
+            Button gateBtn = CreateActionButton("VisitGate", overlay, "HORIZON GATE (PULL)", new Vector2(-204f, -84f), new Vector2(210f, 44f), new Color(0.86f, 0.54f, 0.10f, 0.98f), () =>
             {
                 _endOverlayRoot.SetActive(false);
+                if (_hubController != null) _hubController.OpenHorizonGate();
+            }, 15f);
+            _endHorizonBtnGo = gateBtn.gameObject;
+
+            CreateActionButton("PlayAgain", overlay, "FIGHT AGAIN", new Vector2(10f, -84f), new Vector2(180f, 44f), new Color(0.10f, 0.36f, 0.56f, 0.98f), () =>
+            {
+                _victoryRewardSummary = "";
+                _endOverlayRoot.SetActive(false);
                 if (battle != null) battle.RestartBattle();
-            }, 17f);
+            }, 15.5f);
+
+            CreateActionButton("BackHub", overlay, "SKY HUB", new Vector2(204f, -84f), new Vector2(170f, 44f), ColBgCardActive, () =>
+            {
+                _victoryRewardSummary = "";
+                _endOverlayRoot.SetActive(false);
+                if (_hubController != null) _hubController.EnterSanctuaryHome();
+            }, 15.5f);
 
             _endOverlayRoot = blocker;
             _endOverlayRoot.SetActive(false);
@@ -1490,7 +1572,7 @@ namespace BeyondTheBlue.UI
             tmp.raycastTarget = false;
             tmp.extraPadding = true;
             tmp.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
-            tmp.overflowMode = wrap ? TextOverflowModes.Truncate : TextOverflowModes.Ellipsis;
+            tmp.overflowMode = TextOverflowModes.Truncate;
             if (autoSizeMin > 0f)
             {
                 tmp.enableAutoSizing = true;

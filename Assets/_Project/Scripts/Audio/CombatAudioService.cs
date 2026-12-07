@@ -30,6 +30,8 @@ namespace BeyondTheBlue.Audio
         private AudioClip _clipGuardBreak;
         private AudioClip _clipBurstCutIn;
         private AudioClip _clipSupportChime;
+        private AudioClip _clipPullReveal5Star;
+        private AudioClip _clipVictoryFanfare;
 
         private void Awake()
         {
@@ -73,6 +75,8 @@ namespace BeyondTheBlue.Audio
             _clipGuardBreak = BuildGuardBreak();
             _clipBurstCutIn = BuildBurstCutIn();
             _clipSupportChime = BuildSupportChime();
+            _clipPullReveal5Star = BuildPullReveal5Star();
+            _clipVictoryFanfare = BuildVictoryFanfare();
         }
 
         public void PlayUiClick() => Play(_clipUiClick, 0.35f, UnityEngine.Random.Range(0.96f, 1.05f));
@@ -103,6 +107,8 @@ namespace BeyondTheBlue.Audio
         public void PlayGuardBreak() => PlayLayer(_clipGuardBreak, 0.96f, 1.0f);
         public void PlayBurstCutIn() => Play(_clipBurstCutIn, 0.85f, 1.0f);
         public void PlaySupportChime() => Play(_clipSupportChime, 0.62f, 1.0f);
+        public void PlayPullReveal5Star() => PlayLayer(_clipPullReveal5Star, 0.92f, 1.0f);
+        public void PlayVictoryFanfare() => Play(_clipVictoryFanfare, 0.84f, 1.0f);
 
         private void Play(AudioClip clip, float vol, float pitch)
         {
@@ -286,6 +292,46 @@ namespace BeyondTheBlue.Audio
                 float b = Mathf.Sin(2f * Mathf.PI * 659.25f * t) * 0.35f;
                 float c = Mathf.Sin(2f * Mathf.PI * 783.99f * t) * 0.30f;
                 return (a + b + c) * env * 0.65f;
+            });
+        }
+
+        private AudioClip BuildPullReveal5Star()
+        {
+            float[] notes = { 523.25f, 659.25f, 783.99f, 1046.50f, 1318.51f, 1567.98f };
+            return CreateClip("SFX_PullReveal5Star", 1.35f, (t, u) =>
+            {
+                float sub = Mathf.Sin(2f * Mathf.PI * 130.81f * t) * Mathf.Exp(-t * 2.4f) * 0.45f;
+                float chime = 0f;
+                for (int i = 0; i < notes.Length; i++)
+                {
+                    float start = i * 0.055f;
+                    if (t > start)
+                    {
+                        float dt = t - start;
+                        chime += Mathf.Sin(2f * Mathf.PI * notes[i] * dt) * Mathf.Exp(-dt * (2.6f + i * 0.35f)) * 0.24f;
+                    }
+                }
+                return (float)Math.Tanh((sub + chime) * 1.08f);
+            });
+        }
+
+        private AudioClip BuildVictoryFanfare()
+        {
+            float[] notes = { 392.00f, 493.88f, 587.33f, 783.99f };
+            return CreateClip("SFX_VictoryFanfare", 1.15f, (t, u) =>
+            {
+                float chord = 0f;
+                for (int i = 0; i < notes.Length; i++)
+                {
+                    float start = i * 0.08f;
+                    if (t > start)
+                    {
+                        float dt = t - start;
+                        float env = SmoothRange(0f, 0.02f, dt) * Mathf.Exp(-dt * 2.2f);
+                        chord += (Mathf.Sin(2f * Mathf.PI * notes[i] * dt) + 0.35f * Mathf.Sin(2f * Mathf.PI * notes[i] * 2f * dt)) * env * 0.26f;
+                    }
+                }
+                return (float)Math.Tanh(chord * 1.1f);
             });
         }
     }

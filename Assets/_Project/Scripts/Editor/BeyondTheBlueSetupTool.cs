@@ -335,6 +335,107 @@ namespace BeyondTheBlue.Editor
                     }
                 }
 
+                // ===== MILESTONE 4 GPU VERIFICATION: SKY SANCTUARY HUB + SQUAD LOADOUT + 3D MERIDIAN GATE PULL RITUAL =====
+                var hubCtrl = UnityEngine.Object.FindAnyObjectByType<SkyHubController>();
+                var atmoHub = UnityEngine.Object.FindAnyObjectByType<SkyArenaAtmosphereController>();
+                var vfxHub = battle.GetComponent<CombatVfxController>() ?? battle.gameObject.AddComponent<CombatVfxController>();
+                if (hubCtrl != null)
+                {
+                    hud.HudCanvas.gameObject.SetActive(false);
+                    hubCtrl.InitializeForPreviewCapture();
+
+                    // 1. Sky Sanctuary Home (Live 3D Posed Squad standing in front of sunlit Meridian Gate!)
+                    battle.EnterHubMode(hubCtrl.ResolveActiveSquadDefs(), showSquadRigs: true);
+                    var hubBaked = new List<(SkinnedMeshRenderer smr, GameObject bakedGo, Mesh bakedMesh)>();
+                    foreach (GameObject rig in battle.HubPreviewRigs)
+                    {
+                        if (rig == null) continue;
+                        var an = rig.GetComponentInChildren<Animator>();
+                        var s = rig.GetComponentInChildren<SkinnedMeshRenderer>();
+                        if (an != null && an.runtimeAnimatorController != null)
+                        {
+                            an.enabled = true;
+                            an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                            an.Rebind();
+                            an.Play("Idle", 0, 0.22f);
+                            an.Update(0f);
+                            an.Update(0.016f);
+                        }
+                        if (s != null)
+                        {
+                            var bm = new Mesh();
+                            s.BakeMesh(bm, true);
+                            var bg = new GameObject("TempBakedHub_" + rig.name, typeof(MeshFilter), typeof(MeshRenderer));
+                            bg.transform.SetPositionAndRotation(s.transform.position, s.transform.rotation);
+                            bg.GetComponent<MeshFilter>().sharedMesh = bm;
+                            bg.GetComponent<MeshRenderer>().sharedMaterials = s.sharedMaterials;
+                            s.enabled = false;
+                            hubBaked.Add((s, bg, bm));
+                        }
+                    }
+
+                    atmoHub?.SetDecreeDomainDim(0f);
+                    atmoHub?.ResetKeystoneColor();
+                    cam.fieldOfView = 49f;
+                    cam.transform.position = new Vector3(0.80f, 2.05f, -6.10f);
+                    cam.transform.LookAt(new Vector3(0.55f, 2.35f, 2.50f));
+
+                    hubCtrl.ShowPreviewView(SkyHubView.SanctuaryHome);
+                    CaptureCanvasView(cam, hubCtrl.HubCanvas, 1280, 720, Path.Combine(outDir, "hub_m4_sanctuary.png"));
+                    CaptureCanvasView(cam, hubCtrl.HubCanvas, 1024, 458, Path.Combine(outDir, "hub_m4_sanctuary_1024x458.png"));
+
+                    // 2. Squad & Driftfruit Loadout Screen (select Slot 0 Ren Vance to verify all Driftfruit cards!)
+                    atmoHub?.SetDecreeDomainDim(0.18f);
+                    hubCtrl.ShowPreviewView(SkyHubView.SquadLoadout, previewSlot: 0);
+                    CaptureCanvasView(cam, hubCtrl.HubCanvas, 1280, 720, Path.Combine(outDir, "hub_m4_squad_loadout.png"));
+
+                    foreach (var hb in hubBaked)
+                    {
+                        if (hb.smr != null) hb.smr.enabled = true;
+                        if (hb.bakedGo != null) UnityEngine.Object.DestroyImmediate(hb.bakedGo);
+                        if (hb.bakedMesh != null) UnityEngine.Object.DestroyImmediate(hb.bakedMesh);
+                    }
+
+                    // 3. Horizon Gate Banner View (framing the live 3D Meridian Gate!)
+                    battle.SetHubSquadVisible(false);
+                    Vector3 gateC = atmoHub != null ? atmoHub.GetMeridianGateCenter() : new Vector3(0f, 5.4f, 7.2f);
+                    atmoHub?.SetDecreeDomainDim(0.28f);
+                    atmoHub?.ResetKeystoneColor();
+                    cam.fieldOfView = 50f;
+                    cam.transform.position = new Vector3(0.0f, 2.45f, -5.8f);
+                    cam.transform.LookAt(gateC - Vector3.up * 0.65f);
+                    hubCtrl.ShowPreviewView(SkyHubView.HorizonGate);
+                    CaptureCanvasView(cam, hubCtrl.HubCanvas, 1280, 720, Path.Combine(outDir, "hub_m4_horizon_gate.png"));
+
+                    // 4. 3D Meridian Gate Pull Ritual Beat 3 — 5-Star DOUBLE MIRACLE UNBITTEN SLASH!
+                    PullRitualDirector.SetupFrozenFiveStarSlashPreview(cam, atmoHub, vfxHub);
+                    hubCtrl.ShowPreviewView(SkyHubView.PullRitual);
+                    CaptureCanvasView(cam, hubCtrl.HubCanvas, 1280, 720, Path.Combine(outDir, "ritual_m4_5star_slash.png"));
+
+                    // 5. 10-Pull Results Showcase Grid over starry Meridian Gate!
+                    vfxHub.ClearAllActive();
+                    atmoHub?.SetDecreeDomainDim(0.62f);
+                    var sample10Pull = new List<PullResult>
+                    {
+                        new PullResult { Kind = PullItemKind.Character, Rarity = Rarity.FiveStar, ItemId = "char_nyx_valen", DisplayName = "Nyx Valen", IsNew = true },
+                        new PullResult { Kind = PullItemKind.Driftfruit, Rarity = Rarity.FiveStar, ItemId = "fruit_rift_mist", DisplayName = "Rift-Mist Fruit", IsNew = true, IsDoubleMiracleBonus = true },
+                        new PullResult { Kind = PullItemKind.Driftfruit, Rarity = Rarity.FourStar, ItemId = "fruit_obsidian_raptor", DisplayName = "Obsidian-Raptor Fruit", IsNew = true },
+                        new PullResult { Kind = PullItemKind.Character, Rarity = Rarity.FourStar, ItemId = "char_ren_vance", DisplayName = "Ren Vance", IsNew = false, BonusTokensGranted = 2 },
+                        new PullResult { Kind = PullItemKind.WillpowerScroll, Rarity = Rarity.ThreeStar, ItemId = "scroll_mettle_3", DisplayName = "Horizon Mettle Scroll" },
+                        new PullResult { Kind = PullItemKind.WillpowerScroll, Rarity = Rarity.ThreeStar, ItemId = "scroll_mettle_3", DisplayName = "Horizon Mettle Scroll" },
+                        new PullResult { Kind = PullItemKind.WillpowerScroll, Rarity = Rarity.ThreeStar, ItemId = "scroll_mettle_3", DisplayName = "Horizon Mettle Scroll" },
+                        new PullResult { Kind = PullItemKind.WillpowerScroll, Rarity = Rarity.ThreeStar, ItemId = "scroll_mettle_3", DisplayName = "Horizon Mettle Scroll" },
+                        new PullResult { Kind = PullItemKind.WillpowerScroll, Rarity = Rarity.ThreeStar, ItemId = "scroll_mettle_3", DisplayName = "Horizon Mettle Scroll" },
+                        new PullResult { Kind = PullItemKind.WillpowerScroll, Rarity = Rarity.ThreeStar, ItemId = "scroll_mettle_3", DisplayName = "Horizon Mettle Scroll" }
+                    };
+                    hubCtrl.ShowPreviewView(SkyHubView.PullResults, sample10Pull);
+                    CaptureCanvasView(cam, hubCtrl.HubCanvas, 1280, 720, Path.Combine(outDir, "ritual_m4_results.png"));
+
+                    // Clean restore!
+                    atmoHub?.SetDecreeDomainDim(0f);
+                    atmoHub?.ResetKeystoneColor();
+                }
+
                 Debug.Log("[BeyondTheBlue] HUD PREVIEW SCREENSHOTS CAPTURED SUCCESSFULLY.");
             }
             catch (Exception ex)
@@ -637,12 +738,13 @@ namespace BeyondTheBlue.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            // 5. Build Playable Step 0 Sky Island Combat Scene
+            // 5. Build Playable Step 0 Sky Island Combat & Sky Hub Scene
             BuildSkyArenaScene(
                 new List<CharacterDefinitionSO> { charRen, charSoraia, charCaelum },
                 new List<DriftfruitSO> { fruitPrism, null, null },
                 new List<CharacterDefinitionSO> { bossVeyr },
                 new List<DriftfruitSO> { fruitPrism, fruitRaptor, fruitMist },
+                new List<CharacterDefinitionSO> { charRen, charSoraia, charCaelum, charNyx },
                 banner);
         }
 
@@ -651,6 +753,7 @@ namespace BeyondTheBlue.Editor
             List<DriftfruitSO> startingFruits,
             List<CharacterDefinitionSO> enemies,
             List<DriftfruitSO> testFruits,
+            List<CharacterDefinitionSO> allPlayableHeroes,
             BannerDefinitionSO banner)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -844,13 +947,17 @@ namespace BeyondTheBlue.Editor
                 CreateSpawnMarker(spawnsRoot.transform, "EnemySpawn_Boss", new Vector3(0.0f, 0f, 3.4f))
             };
 
-            // Battle Manager + Step 0 HUD
+            // Battle Manager + Step 0 HUD + Milestone 4 Single-Scene Sky Sanctuary Hub & 3D Pull Ritual!
             var battleGo = new GameObject("BattleSystem");
             CombatStateMachine sm = battleGo.AddComponent<CombatStateMachine>();
-            sm.ConfigureEncounter(players, startingFruits, enemies, testFruits, pSpawns, eSpawns, camCtrl);
+            sm.ConfigureEncounter(players, startingFruits, enemies, testFruits, pSpawns, eSpawns, camCtrl, autoStartOnPlay: false);
 
             Step0BattleHUD hud = battleGo.AddComponent<Step0BattleHUD>();
             hud.Configure(sm, banner);
+
+            battleGo.AddComponent<PullRitualDirector>();
+            SkyHubController hub = battleGo.AddComponent<SkyHubController>();
+            hub.Configure(sm, hud, camCtrl, atmoCtrl, banner, allPlayableHeroes, testFruits);
 
             // Save Scene & Register as Scene 0 while preserving any other scenes
             EnsureFolderPath("Assets/_Project/Scenes");

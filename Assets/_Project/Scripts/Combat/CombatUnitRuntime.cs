@@ -17,12 +17,18 @@ namespace BeyondTheBlue.Combat
         public CharacterDefinitionSO CharacterDef { get; }
         public DriftfruitSO EquippedFruit { get; private set; }
 
+        private string _displayNameOverride;
+        private int _levelBonus;
+        private int _maxHpOverride;
+        private int _maxGuardOverride;
+        private float _attackScale = 1f;
+
         public bool IsUnbitten => !CharacterDef.CanEquipFruit || EquippedFruit == null;
-        public string DisplayName => CharacterDef.DisplayName;
-        public int Level => CharacterDef.Level;
-        public int MaxHP => Mathf.Max(1, CharacterDef.MaxHP);
+        public string DisplayName => string.IsNullOrEmpty(_displayNameOverride) ? CharacterDef.DisplayName : _displayNameOverride;
+        public int Level => CharacterDef.Level + _levelBonus;
+        public int MaxHP => _maxHpOverride > 0 ? _maxHpOverride : Mathf.Max(1, CharacterDef.MaxHP);
         public int MaxEnergy => Mathf.Max(1, CharacterDef.MaxEnergy);
-        public int MaxGuard => Faction == UnitFaction.Enemy ? Mathf.Max(0, CharacterDef.MaxGuard) : 0;
+        public int MaxGuard => Faction == UnitFaction.Enemy ? (_maxGuardOverride > 0 ? _maxGuardOverride : Mathf.Max(0, CharacterDef.MaxGuard)) : 0;
         public int MaxMettle => IsUnbitten ? CharacterDef.UnbittenMaxMettle : BattleConstants.FruitBoundMaxMettle;
 
         // Mutable battle state
@@ -66,7 +72,7 @@ namespace BeyondTheBlue.Combat
         {
             get
             {
-                float mult = 1.0f;
+                float mult = _attackScale;
                 if (HasStatus(StatusType.AtkUp)) mult += BattleConstants.AtkUpRatio;
                 if (HasStatus(StatusType.ShiftStance)) mult += BattleConstants.ShiftStanceAtkBonus;
                 return CharacterDef.BaseAttack * mult;
@@ -127,6 +133,22 @@ namespace BeyondTheBlue.Combat
             CurrentGuard = MaxGuard;
             PhaseStacks = !IsUnbitten ? EquippedFruit.StartingPhaseStacks : 0;
             ActionValue = CombatMath.CalculateBaseActionValue(EffectiveSpeed);
+        }
+
+        public void ApplyEncounterDifficultyScale(string nameOverride, int levelBonus, float hpMult, float atkMult, int bonusGuard, int bonusPhaseStacks)
+        {
+            if (!string.IsNullOrEmpty(nameOverride)) _displayNameOverride = nameOverride;
+            _levelBonus = Mathf.Max(0, levelBonus);
+            _maxHpOverride = Mathf.Max(1, Mathf.RoundToInt(CharacterDef.MaxHP * Mathf.Max(0.25f, hpMult)));
+            _attackScale = Mathf.Max(0.25f, atkMult);
+            if (Faction == UnitFaction.Enemy && CharacterDef.MaxGuard > 0)
+                _maxGuardOverride = CharacterDef.MaxGuard + Mathf.Max(0, bonusGuard);
+
+            CurrentHP = MaxHP;
+            CurrentGuard = MaxGuard;
+            if (bonusPhaseStacks > 0 && !IsUnbitten)
+                PhaseStacks = Mathf.Min(3, PhaseStacks + bonusPhaseStacks);
+            RefreshVisualsSafe();
         }
 
         /// <summary>

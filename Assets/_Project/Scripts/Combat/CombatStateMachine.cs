@@ -52,25 +52,32 @@ namespace BeyondTheBlue.Combat
         [SerializeField] private Transform[] playerSpawnPoints;
         [SerializeField] private Transform[] enemySpawnPoints;
         [SerializeField] private BattleCameraController battleCamera;
+        [SerializeField] private bool autoStartBattleOnPlay = false;
 
         public BattleState CurrentState { get; private set; } = BattleState.Init;
         public int SquadSP { get; private set; } = BattleConstants.StartingSquadSP;
         public CombatUnitRuntime ActiveUnit { get; private set; }
         public CombatUnitRuntime SelectedEnemyTarget { get; private set; }
         public int PendingTemperTier { get; private set; }
+        public int ActiveEncounterTier { get; private set; }
+        public bool IsInHubMode { get; private set; }
 
         public ActionQueueManager Queue { get; } = new ActionQueueManager();
         public List<CombatUnitRuntime> PlayerUnits { get; } = new List<CombatUnitRuntime>();
         public List<CombatUnitRuntime> EnemyUnits { get; } = new List<CombatUnitRuntime>();
         public IReadOnlyList<DriftfruitSO> AvailableTestFruits => availableTestFruits;
+        public IReadOnlyList<CharacterDefinitionSO> ConfiguredPlayerParty => playerPartyDefs;
 
         public event Action OnBattleStateChanged;
         public event Action<string> OnLogMessage;
         public event Action<CombatUnitRuntime, string, Color> OnFloatingText;
         public event Action<bool> OnBattleEnded;
+        public event Action<CombatUnitRuntime> OnBossHalfHpPhaseShift;
 
         private readonly Queue<QueuedBurstRequest> _burstInterruptQueue = new Queue<QueuedBurstRequest>();
         private readonly HashSet<CombatUnitRuntime> _queuedBurstCasters = new HashSet<CombatUnitRuntime>();
+        private readonly List<GameObject> _hubPreviewRigs = new List<GameObject>();
+        private bool _bossHalfHpTriggered;
 
         private CancellationTokenSource _battleCts;
         private CancellationTokenSource _inputPreemptCts;
@@ -89,7 +96,8 @@ namespace BeyondTheBlue.Combat
             List<DriftfruitSO> testFruits,
             Transform[] pSpawns,
             Transform[] eSpawns,
-            BattleCameraController cam)
+            BattleCameraController cam,
+            bool autoStartOnPlay = false)
         {
             playerPartyDefs = players;
             playerStartingFruits = fruits;
@@ -98,6 +106,89 @@ namespace BeyondTheBlue.Combat
             playerSpawnPoints = pSpawns;
             enemySpawnPoints = eSpawns;
             battleCamera = cam;
+            autoStartBattleOnPlay = autoStartOnPlay;
+        }
+
+        public void SetPartyAndEncounter(List<CharacterDefinitionSO> heroes, List<DriftfruitSO> fruits, int encounterTier)
+        {
+            if (heroes != null && heroes.Count > 0)
+                playerPartyDefs = new List<CharacterDefinitionSO>(heroes);
+            if (fruits != null)
+                playerStartingFruits = new List<DriftfruitSO>(fruits);
+            ActiveEncounterTier = Mathf.Clamp(encounterTier, 0, 1);
+        }
+
+        public void EnterHubMode(List<CharacterDefinitionSO> previewSquad = null, bool showSquadRigs = true)
+        {
+            CancelCurrentBattle();
+            Time.timeScale = 1f;
+            IsInHubMode = true;
+            CleanupSpawnedUnits();
+            CleanupHubPreviewRigs();
+            PlayerUnits.Clear();
+            EnemyUnits.Clear();
+            ActiveUnit = null;
+            SelectedEnemyTarget = null;
+            CurrentState = BattleState.Init;
+
+            if (showSquadRigs)
+                SpawnHubSquadPreview(previewSquad ?? playerPartyDefs);
+
+            OnBattleStateChanged?.Invoke();
+        }
+
+        public void SetHubSquadVisible(bool visible)
+        {
+            foreach (GameObject rig in _hubPreviewRigs)
+                if (rig != null) rig.SetActive(visible);
+        }
+
+        public IReadOnlyList<GameObject> HubPreviewRigs => _hubPreviewRigs;
+
+        public void SpawnHubSquadPreview(List<CharacterDefinitionSO> squad)
+        {
+            CleanupHubPreviewRigs();
+            if (squad == null || squad.Count == 0) return;
+
+            // Heroic triangle formation facing camera (-Z) with the monumental Meridian Gate rising directly behind them!
+            // Center slot = index 1 (Kael by default) stepped slightly forward so the centerpiece hero owns the frame!
+            Vector3[] hubPos =
+            {
+                new Vector3(-1.95f, 0f, 1.35f),
+                new Vector3(0.05f, 0f, 0.55f),
+                new Vector3(1.95f, 0f, 1.35f)
+            };
+            float[] hubYaw = { 164f, 178f, 196f };
+
+            for (int i = 0; i < squad.Count && i < hubPos.Length; i++)
+            {
+                CharacterDefinitionSO def = squad[i];
+                if (def == null) continue;
+                Quaternion rot = Quaternion.Euler(0f, hubYaw[i], 0f);
+                GameObject rig = def.CharacterPrefab != null
+                    ? Instantiate(def.CharacterPrefab, hubPos[i], rot)
+                    : CreateProceduralFighterRig(new CombatUnitRuntime($"hub_{i}", UnitFaction.Player, def, null, true), hubPos[i], rot);
+
+                rig.name = $"HubHero_{i}_{def.DisplayName}";
+                var vis = rig.GetComponent<UnitVisualController>();
+                if (vis != null)
+                {
+                    vis.SetActiveTurnHighlight(false);
+                    vis.SetTemperCoating(0);
+                }
+                _hubPreviewRigs.Add(rig);
+            }
+        }
+
+        private void CleanupHubPreviewRigs()
+        {
+            foreach (GameObject rig in _hubPreviewRigs)
+            {
+                if (rig == null) continue;
+                if (Application.isPlaying) Destroy(rig);
+                else DestroyImmediate(rig);
+            }
+            _hubPreviewRigs.Clear();
         }
 
         private void Awake()
@@ -128,6 +219,7 @@ namespace BeyondTheBlue.Combat
 
         private async void Start()
         {
+            if (!autoStartBattleOnPlay) return;
             try
             {
                 await StartNewBattleAsync();
@@ -146,6 +238,7 @@ namespace BeyondTheBlue.Combat
         {
             Time.timeScale = 1f;
             CancelCurrentBattle();
+            CleanupHubPreviewRigs();
         }
 
         public void RestartBattle()
@@ -195,7 +288,10 @@ namespace BeyondTheBlue.Combat
             await Awaitable.NextFrameAsync(ct);
             if (myGeneration != _battleGeneration) return;
 
+            CleanupHubPreviewRigs();
             CleanupSpawnedUnits();
+            IsInHubMode = false;
+            _bossHalfHpTriggered = false;
             PlayerUnits.Clear();
             EnemyUnits.Clear();
             _burstInterruptQueue.Clear();
@@ -205,6 +301,24 @@ namespace BeyondTheBlue.Combat
 
             SpawnTeam(playerPartyDefs, playerStartingFruits, UnitFaction.Player, playerSpawnPoints, PlayerUnits);
             SpawnTeam(enemyDefs, null, UnitFaction.Enemy, enemySpawnPoints, EnemyUnits);
+
+            // Apply Escalated Meridian Trial II Boss Scaling if selected!
+            if (ActiveEncounterTier >= 1)
+            {
+                foreach (CombatUnitRuntime enemy in EnemyUnits)
+                {
+                    if (enemy != null && enemy.CharacterDef != null && enemy.CharacterDef.IsBoss)
+                    {
+                        enemy.ApplyEncounterDifficultyScale(
+                            "Sovereign Veyr (Trial II)",
+                            levelBonus: 5,
+                            hpMult: 1.46f,
+                            atkMult: 1.22f,
+                            bonusGuard: 20,
+                            bonusPhaseStacks: 1);
+                    }
+                }
+            }
 
             var all = new List<CombatUnitRuntime>();
             all.AddRange(PlayerUnits);
@@ -236,7 +350,9 @@ namespace BeyondTheBlue.Combat
         /// </summary>
         public void SetupEditorPreviewSnapshot(int temperTier = 0, bool addEchoMark = true)
         {
+            CleanupHubPreviewRigs();
             CleanupSpawnedUnits();
+            IsInHubMode = false;
             PlayerUnits.Clear();
             EnemyUnits.Clear();
             SquadSP = 3;
@@ -431,6 +547,7 @@ namespace BeyondTheBlue.Combat
 
                 ActiveUnit.TickStatusesOnTurnEnd();
                 Queue.ResetUnitTurnAV(ActiveUnit);
+                CheckBossMidFightPhaseShift();
                 UpdateEnemyTelegraphs();
 
                 await DrainBurstInterruptsAsync(ct);
@@ -796,6 +913,31 @@ namespace BeyondTheBlue.Combat
             }
 
             return enemy.BasicSkill;
+        }
+
+        private void CheckBossMidFightPhaseShift()
+        {
+            if (_bossHalfHpTriggered) return;
+            foreach (CombatUnitRuntime enemy in EnemyUnits)
+            {
+                if (enemy != null && enemy.IsAlive && enemy.CharacterDef != null && enemy.CharacterDef.IsBoss)
+                {
+                    if ((float)enemy.CurrentHP / Mathf.Max(1, enemy.MaxHP) <= 0.50f)
+                    {
+                        _bossHalfHpTriggered = true;
+                        enemy.RemoveStatus(StatusType.Solidified);
+                        enemy.AddPhaseStacks(2, 3);
+                        if (enemy.InstanceRoot != null)
+                            _vfx?.SpawnUltimateCutIn(enemy.InstanceRoot.transform.position, new Color(0.25f, 0.72f, 1.0f));
+                        _audio?.PlayBurstCutIn();
+                        Log($"=== SOVEREIGN DECREE: {enemy.DisplayName} surges back into Rift-Mist (+2 Phase Veil)! ===");
+                        OnFloatingText?.Invoke(enemy, "SOVEREIGN VEIL +2!", new Color(0.35f, 0.90f, 1.0f));
+                        OnBossHalfHpPhaseShift?.Invoke(enemy);
+                        OnBattleStateChanged?.Invoke();
+                        break;
+                    }
+                }
+            }
         }
 
         private void UpdateEnemyTelegraphs()
