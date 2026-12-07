@@ -201,6 +201,72 @@ namespace BeyondTheBlue.Editor
                             CaptureWorldOnly(cam, 720, 720, Path.Combine(outDir, "kael_ult_unity.png"));
                         });
 
+                        // ===== 4-BEAT GACHA ULTIMATE STORYBOARD CAPTURE (Decree: Gatebreaker in Unity 6!) =====
+                        var atmoUlt = UnityEngine.Object.FindAnyObjectByType<SkyArenaAtmosphereController>();
+                        var vfxUlt = battle.GetComponent<CombatVfxController>() ?? battle.gameObject.AddComponent<CombatVfxController>();
+                        Vector3 kHome = kael.InstanceRoot.transform.position;
+                        Vector3 bPos = boss != null && boss.InstanceRoot != null ? boss.InstanceRoot.transform.position : kHome + Vector3.forward * 6f;
+                        Vector3 uFwd = (bPos - kHome); uFwd.y = 0f; uFwd = uFwd.sqrMagnitude > 0.001f ? uFwd.normalized : Vector3.forward;
+                        Vector3 uRight = Vector3.Cross(Vector3.up, uFwd).normalized;
+                        float origFov = cam.fieldOfView;
+
+                        // Beat 1: Decree Callout + Cut-In Banner + Golden Halo + Decree Domain Dim + Dutch Angle!
+                        kael.Visuals?.SetActiveTurnHighlight(false);
+                        atmoUlt?.SetDecreeDomainDim(0.88f);
+                        atmoUlt?.SetKeystoneColor(new Color(3.4f, 1.85f, 0.35f, 1f));
+                        hud.HudCanvas.gameObject.SetActive(true);
+                        hud.SetCinematicCutInOverlay(true, "UNBITTEN DECREE  //  SORAIA KAEL", "DECREE: GATEBREAKER", new Color(1.0f, 0.80f, 0.22f));
+                        vfxUlt.ClearAllActive();
+                        vfxUlt.SpawnDecreeHalo(kHome, new Color(1.0f, 0.80f, 0.22f));
+                        vfxUlt.FreezeActiveAtPeakForPreview();
+                        PoseAndRender("Cast_UltimatePose", 35f / 186f, () =>
+                        {
+                            cam.fieldOfView = 36f;
+                            cam.transform.position = kHome + uFwd * 2.45f + uRight * 0.85f + Vector3.up * 1.35f;
+                            cam.transform.LookAt(kHome + Vector3.up * 1.25f);
+                            cam.transform.Rotate(0f, 0f, -6f, Space.Self);
+                            CaptureCanvasView(cam, hud.HudCanvas, 1280, 720, Path.Combine(outDir, "ult_beat1_decree.png"));
+                        });
+
+                        // Beat 2: Airborne Valkyrie Sky-Apex Coil against Starry Meridian Gate!
+                        hud.SetCinematicCutInOverlay(true, "", "", Color.yellow);
+                        Vector3 uStrike = bPos - uFwd * 1.75f;
+                        Vector3 uApex = Vector3.Lerp(kHome, uStrike, 0.55f) + Vector3.up * 2.35f;
+                        kael.InstanceRoot.transform.position = uApex;
+                        vfxUlt.ClearAllActive();
+                        vfxUlt.SpawnUltimateCutIn(uApex - uFwd * 1.5f - Vector3.up * 1.3f, new Color(1.0f, 0.78f, 0.22f));
+                        vfxUlt.FreezeActiveAtPeakForPreview();
+                        PoseAndRender("Cast_UltimatePose", 85f / 186f, () =>
+                        {
+                            cam.fieldOfView = 44f;
+                            cam.transform.position = uApex + uFwd * 2.15f + uRight * 2.10f - Vector3.up * 0.85f;
+                            cam.transform.LookAt(uApex + Vector3.up * 0.85f);
+                            cam.transform.Rotate(0f, 0f, 5f, Space.Self);
+                            CaptureWorldOnly(cam, 1280, 720, Path.Combine(outDir, "ult_beat2_apex.png"));
+                        });
+
+                        // Beat 3: Gatebreaker Plunge Impact + Giant Vertical Sky-Cleaving Golden Crescent Wave!
+                        kael.InstanceRoot.transform.position = uStrike;
+                        vfxUlt.ClearAllActive();
+                        vfxUlt.SpawnGatebreakerSkyCleave(bPos, uFwd);
+                        vfxUlt.FreezeActiveAtPeakForPreview();
+                        PoseAndRender("Cast_UltimatePose", 112f / 186f, () =>
+                        {
+                            cam.fieldOfView = 50f;
+                            cam.transform.position = bPos - uFwd * 5.2f + uRight * 2.4f + Vector3.up * 2.25f;
+                            cam.transform.LookAt(bPos + Vector3.up * 1.25f);
+                            CaptureWorldOnly(cam, 1280, 720, Path.Combine(outDir, "ult_beat3_impact.png"));
+                        });
+
+                        // Restore everything cleanly!
+                        kael.InstanceRoot.transform.position = kHome;
+                        kael.Visuals?.SetActiveTurnHighlight(true);
+                        vfxUlt.ClearAllActive();
+                        atmoUlt?.SetDecreeDomainDim(0f);
+                        atmoUlt?.ResetKeystoneColor();
+                        hud.SetCinematicCutInOverlay(false);
+                        cam.fieldOfView = origFov;
+
                         PoseAndRender("Idle", 0.20f, () =>
                         {
                             cam.transform.position = origCamPos;

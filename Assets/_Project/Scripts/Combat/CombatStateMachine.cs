@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using BeyondTheBlue.Audio;
 using BeyondTheBlue.Core;
 using BeyondTheBlue.Data;
+using BeyondTheBlue.UI;
 using BeyondTheBlue.VFX;
 using UnityEngine;
 
@@ -77,6 +78,9 @@ namespace BeyondTheBlue.Combat
         private int _battleGeneration;
         private CombatVfxController _vfx;
         private CombatAudioService _audio;
+        private UltimateDirector _ultDirector;
+        private SkyArenaAtmosphereController _atmosphere;
+        private Step0BattleHUD _hud;
 
         public void ConfigureEncounter(
             List<CharacterDefinitionSO> players,
@@ -113,6 +117,13 @@ namespace BeyondTheBlue.Combat
                 _audio = GetComponent<CombatAudioService>();
                 if (_audio == null) _audio = gameObject.AddComponent<CombatAudioService>();
             }
+            if (_ultDirector == null)
+            {
+                _ultDirector = GetComponent<UltimateDirector>();
+                if (_ultDirector == null) _ultDirector = gameObject.AddComponent<UltimateDirector>();
+            }
+            if (_atmosphere == null) _atmosphere = FindAnyObjectByType<SkyArenaAtmosphereController>();
+            if (_hud == null) _hud = FindAnyObjectByType<Step0BattleHUD>();
         }
 
         private async void Start()
@@ -553,14 +564,79 @@ namespace BeyondTheBlue.Combat
             bool dealsDamage = SkillDealsDamage(skill);
             bool heavyMove = isInterruptBurst || skill.CastArchetype == CastArchetype.WeaponSweep || skill.CastArchetype == CastArchetype.GroundSlam || validTemper >= 2;
 
-            if (isInterruptBurst && battleCamera != null)
+            if (isInterruptBurst || skill.IsBurst)
             {
-                Log($"*** ULTIMATE CUT-IN: {caster.DisplayName} unleashes {skill.SkillName}! ***");
-                if (caster.Visuals != null) caster.Visuals.TriggerCastAnimation(CastArchetype.UltimatePose);
-                if (caster.InstanceRoot != null)
-                    _vfx?.SpawnUltimateCutIn(caster.InstanceRoot.transform.position, caster.CharacterDef != null ? caster.CharacterDef.SignatureAccentColor : Color.yellow);
-                _audio?.PlayBurstCutIn();
-                await battleCamera.PlayUltimateCutInAsync(caster, focusTarget, ct);
+                EnsurePresentationServices();
+                Log($"*** 5-STAR ULTIMATE: {caster.DisplayName} unleashes {skill.SkillName}! ***");
+
+                var ultCtx = new SkillExecutionContext
+                {
+                    Caster = caster,
+                    Targets = resolvedTargets,
+                    Skill = skill,
+                    TemperTier = validTemper,
+                    IsInterruptBurst = isInterruptBurst,
+                    Queue = Queue,
+                    LogEvent = Log,
+                    SpawnFloatingText = (u, txt, col) => OnFloatingText?.Invoke(u, txt, col),
+                    OnHitImpact = (u, tTier, crit, phased) =>
+                    {
+                        if (u != null && u.InstanceRoot != null)
+                            _vfx?.SpawnHitFlare(u.InstanceRoot.transform.position, tTier, crit, phased);
+                        _audio?.PlayHitImpact(tTier, crit, phased);
+                    },
+                    OnVeilShattered = (u) =>
+                    {
+                        if (u != null && u.InstanceRoot != null)
+                            _vfx?.SpawnVeilShatter(u.InstanceRoot.transform.position);
+                        _audio?.PlayVeilShatter();
+                    },
+                    OnGuardBroken = (u) =>
+                    {
+                        if (u != null && u.InstanceRoot != null)
+                            _vfx?.SpawnGuardBreak(u.InstanceRoot.transform.position);
+                        _audio?.PlayGuardBreak();
+                    }
+                };
+
+                await _ultDirector.PlayUltimateSequenceAsync(
+                    caster,
+                    focusTarget,
+                    skill,
+                    dealsDamage,
+                    battleCamera,
+                    _atmosphere,
+                    _vfx,
+                    _audio,
+                    _hud,
+                    onImpactExecuteEffects: () =>
+                    {
+                        if (skill.Effects != null)
+                        {
+                            foreach (SkillEffectSO effect in skill.Effects)
+                            {
+                                if (!caster.IsAlive) break;
+                                if (effect != null) effect.Execute(ultCtx);
+                            }
+                        }
+                        foreach (CombatUnitRuntime t in resolvedTargets)
+                        {
+                            if (t == null) continue;
+                            if (t != caster && t.Faction != caster.Faction && t.IsAlive && t.Visuals != null)
+                                _ = t.Visuals.PlayHitReactAsync(t.IsPhased && validTemper == 0, ct);
+                            if (t.Visuals != null) t.Visuals.RefreshStateVisuals(t);
+                        }
+                    },
+                    ct);
+
+                if (caster.Visuals != null)
+                {
+                    caster.Visuals.SetTemperCoating(0);
+                    caster.Visuals.RefreshStateVisuals(caster);
+                }
+                if (battleCamera != null) battleCamera.FocusOverview();
+                OnBattleStateChanged?.Invoke();
+                return;
             }
 
             if (caster.Visuals != null && focusTarget != null && focusTarget.InstanceRoot != null && focusTarget != caster)

@@ -101,6 +101,13 @@ namespace BeyondTheBlue.UI
         private TextMeshProUGUI _previewDescText;
         private readonly SkillCardWidget[] _skillCards = new SkillCardWidget[4];
 
+        // Cinematic Cut-In Overlay (hides gameplay HUD cleanly during 5-Star Ultimate!)
+        private GameObject _gameplayHudGroup;
+        private GameObject _cutInBannerRoot;
+        private Image _cutInBannerAccent;
+        private TextMeshProUGUI _cutInHeroLabel;
+        private TextMeshProUGUI _cutInSkillLabel;
+
         // Modals & Overlays
         private GameObject _logPanel;
         private TextMeshProUGUI _logBodyText;
@@ -169,6 +176,29 @@ namespace BeyondTheBlue.UI
             _bannerSnapshot = testBanner != null ? BannerSnapshotMapper.FromAsset(testBanner) : null;
             BindBattleEvents(battle);
             if (_canvas != null) RefreshAllWidgets();
+        }
+
+        public void SetCinematicCutInOverlay(bool active, string heroSubtitle = "", string skillTitle = "", Color? accentColor = null)
+        {
+            if (_gameplayHudGroup != null)
+                _gameplayHudGroup.SetActive(!active);
+            if (_cutInBannerRoot != null)
+            {
+                _cutInBannerRoot.SetActive(active && !string.IsNullOrEmpty(skillTitle));
+                if (active)
+                {
+                    Color acc = accentColor ?? ColGold;
+                    if (_cutInBannerAccent != null) _cutInBannerAccent.color = acc;
+                    if (_cutInHeroLabel != null) { _cutInHeroLabel.text = heroSubtitle; _cutInHeroLabel.color = acc; }
+                    if (_cutInSkillLabel != null) _cutInSkillLabel.text = skillTitle;
+                }
+            }
+        }
+
+        public void SetAllGameplayHudVisible(bool visible)
+        {
+            if (_gameplayHudGroup != null)
+                _gameplayHudGroup.SetActive(visible);
         }
 
         /// <summary>
@@ -528,19 +558,46 @@ namespace BeyondTheBlue.UI
             _floatingLayer = CreateRect("FloatingPopups", _canvasRect);
             StretchFull(_floatingLayer);
 
-            BuildTopBossPanel();
-            BuildLeftTurnOrderPanel();
-            BuildTopRightToolbarAndLog();
-            BuildBottomLeftPartyPanel();
-            BuildBottomRightCommandDeck();
+            // Group all gameplay HUD panels so 5-Star Ultimate Cut-Ins & Sky Hub can hide them cleanly in 1 call!
+            RectTransform gameplayGroup = CreateRect("GameplayHudGroup", _canvasRect);
+            StretchFull(gameplayGroup);
+            _gameplayHudGroup = gameplayGroup.gameObject;
+
+            BuildTopBossPanel(gameplayGroup);
+            BuildLeftTurnOrderPanel(gameplayGroup);
+            BuildTopRightToolbarAndLog(gameplayGroup);
+            BuildBottomLeftPartyPanel(gameplayGroup);
+            BuildBottomRightCommandDeck(gameplayGroup);
+            BuildCinematicCutInBanner();
             BuildFruitSwapperModal();
             BuildGachaModal();
             BuildBattleEndOverlay();
         }
 
-        private void BuildTopBossPanel()
+        private void BuildCinematicCutInBanner()
         {
-            RectTransform panel = CreatePanel("BossHudPanel", _canvasRect, ColBgDark, new Vector2(540f, 132f));
+            RectTransform root = CreatePanel("UltimateCutInBanner", _canvasRect, new Color(0.03f, 0.05f, 0.11f, 0.95f), new Vector2(450f, 84f));
+            SetAnchored(root, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(36f, 44f), new Vector2(450f, 84f));
+
+            _cutInBannerAccent = CreateImage("CutInAccent", root, null, ColGold);
+            SetAnchored(_cutInBannerAccent.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(6f, 0f), new Vector2(7f, -18f));
+
+            Image topRule = CreateImage("CutInTopRule", root, null, ColGold);
+            SetAnchored(topRule.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-20f, 3f));
+
+            _cutInHeroLabel = CreateTmp("CutInHero", root, "UNBITTEN DECREE  //  SORAIA KAEL", 14.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12f);
+            SetAnchored(_cutInHeroLabel.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(24f, -10f), new Vector2(-36f, 24f));
+
+            _cutInSkillLabel = CreateTmp("CutInSkill", root, "DECREE: GATEBREAKER", 28f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 20f);
+            SetAnchored(_cutInSkillLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(24f, 10f), new Vector2(-36f, 42f));
+
+            _cutInBannerRoot = root.gameObject;
+            _cutInBannerRoot.SetActive(false);
+        }
+
+        private void BuildTopBossPanel(RectTransform parent)
+        {
+            RectTransform panel = CreatePanel("BossHudPanel", parent, ColBgDark, new Vector2(540f, 132f));
             AnchorTopCenter(panel, new Vector2(0f, -10f));
 
             Image topLine = CreateImage("TopStripe", panel, null, ColCrimsonBar);
@@ -589,7 +646,7 @@ namespace BeyondTheBlue.UI
             SetAnchored(_bossStatusText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -106f), new Vector2(508f, 22f));
 
             // High-Contrast Callout Pill right under Boss Panel
-            RectTransform warnRect = CreatePanel("BossWarningPill", _canvasRect, new Color(0.68f, 0.12f, 0.16f, 0.97f), new Vector2(540f, 34f));
+            RectTransform warnRect = CreatePanel("BossWarningPill", parent, new Color(0.68f, 0.12f, 0.16f, 0.97f), new Vector2(540f, 34f));
             AnchorTopCenter(warnRect, new Vector2(0f, -148f));
             _bossWarningBg = warnRect.GetComponent<Image>();
             _bossWarningText = CreateTmp("WarningText", warnRect, "", 16f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, autoSizeMin: 12f);
@@ -597,9 +654,9 @@ namespace BeyondTheBlue.UI
             warnRect.gameObject.SetActive(false);
         }
 
-        private void BuildLeftTurnOrderPanel()
+        private void BuildLeftTurnOrderPanel(RectTransform parent)
         {
-            RectTransform panel = CreatePanel("TurnOrderPanel", _canvasRect, ColBgDark, new Vector2(216f, 218f));
+            RectTransform panel = CreatePanel("TurnOrderPanel", parent, ColBgDark, new Vector2(216f, 218f));
             SetAnchored(panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -10f), new Vector2(216f, 218f));
 
             TextMeshProUGUI hdr = CreateTmp("Hdr", panel, "TURN ORDER", 15f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft);
@@ -626,9 +683,9 @@ namespace BeyondTheBlue.UI
             }
         }
 
-        private void BuildTopRightToolbarAndLog()
+        private void BuildTopRightToolbarAndLog(RectTransform parent)
         {
-            RectTransform bar = CreatePanel("TopRightBar", _canvasRect, ColBgDark, new Vector2(296f, 44f));
+            RectTransform bar = CreatePanel("TopRightBar", parent, ColBgDark, new Vector2(296f, 44f));
             SetAnchored(bar, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -10f), new Vector2(296f, 44f));
 
             CreateActionButton("BtnFruits", bar, "Fruits [F]", new Vector2(-106f, 0f), new Vector2(72f, 30f), ColBgCardActive, ToggleFruitModal, 13f);
@@ -636,7 +693,7 @@ namespace BeyondTheBlue.UI
             CreateActionButton("BtnLog", bar, "Log [L]", new Vector2(42f, 0f), new Vector2(64f, 30f), ColBgCardActive, () => { if (_logPanel != null) _logPanel.SetActive(!_logPanel.activeSelf); }, 13f);
             CreateActionButton("BtnReset", bar, "Reset", new Vector2(110f, 0f), new Vector2(62f, 30f), new Color(0.58f, 0.16f, 0.20f, 0.98f), () => { if (battle != null) battle.RestartBattle(); }, 13f);
 
-            RectTransform logRect = CreatePanel("CombatLogPanel", _canvasRect, ColBgDark, new Vector2(360f, 210f));
+            RectTransform logRect = CreatePanel("CombatLogPanel", parent, ColBgDark, new Vector2(360f, 210f));
             SetAnchored(logRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -60f), new Vector2(360f, 210f));
             logRect.gameObject.AddComponent<RectMask2D>();
             _logBodyText = CreateTmp("LogText", logRect, "", 13.5f, FontStyles.Normal, ColTextIce, TextAlignmentOptions.TopLeft, wrap: true);
@@ -645,10 +702,10 @@ namespace BeyondTheBlue.UI
             _logPanel.SetActive(false);
         }
 
-        private void BuildBottomLeftPartyPanel()
+        private void BuildBottomLeftPartyPanel(RectTransform parent)
         {
             // 3 cards x 176px + 12px gaps = 540px (fits comfortably on 16:10 alongside 566px CommandDeck!)
-            RectTransform container = CreateRect("PartyPanel", _canvasRect);
+            RectTransform container = CreateRect("PartyPanel", parent);
             SetAnchored(container, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(12f, 12f), new Vector2(730f, 132f));
 
             string[] hotkeys = { "Q", "E", "R", "T" };
@@ -722,9 +779,9 @@ namespace BeyondTheBlue.UI
             }
         }
 
-        private void BuildBottomRightCommandDeck()
+        private void BuildBottomRightCommandDeck(RectTransform parent)
         {
-            RectTransform deck = CreateRect("CommandDeck", _canvasRect);
+            RectTransform deck = CreateRect("CommandDeck", parent);
             SetAnchored(deck, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-12f, 12f), new Vector2(566f, 208f));
 
             // 1. Sleek High-Contrast Skill Preview Strip (66px tall, crisp 2-row readout)

@@ -355,6 +355,90 @@ namespace BeyondTheBlue.VFX
         }
 
         /// <summary>
+        /// Beat 1 Gacha Ultimate Halo: rotating golden Unbitten Decree ring framing the caster!
+        /// </summary>
+        public void SpawnDecreeHalo(Vector3 casterPos, Color accentColor, float duration = 0.90f)
+        {
+            EnsureInitialized();
+            Color gold = new Color(3.2f, 1.85f, 0.25f, 1f);
+            Color core = new Color(4.0f, 3.8f, 3.3f, 1f);
+            SpawnVfxObject("VFX_DecreeGroundRing", _quadMesh, _tex.ShockRing, casterPos + Vector3.up * 0.12f,
+                Quaternion.Euler(90f, 0f, 0f), gold, core, duration, Vector3.one * 0.8f, Vector3.one * 3.8f, false, false, spin: new Vector3(0, 0, 90f));
+            SpawnVfxObject("VFX_DecreeBackHalo", _quadMesh, _tex.ShockRing, casterPos + Vector3.up * 1.35f,
+                Quaternion.identity, gold, core, duration, Vector3.one * 0.5f, Vector3.one * 2.6f, false, true, spin: new Vector3(0, 0, -75f));
+        }
+
+        /// <summary>
+        /// Beat 3 5-Star Ultimate Finisher: DECREE GATEBREAKER Sky-Cleaving Crescent Wave + Horizon Shatter!
+        /// </summary>
+        public void SpawnGatebreakerSkyCleave(Vector3 impactPos, Vector3 casterForward)
+        {
+            EnsureInitialized();
+            Vector3 fwd = casterForward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+            fwd.Normalize();
+            Quaternion baseRot = Quaternion.LookRotation(fwd, Vector3.up);
+
+            Color moltenCrimson = new Color(3.5f, 0.55f, 0.12f, 1f);
+            Color moltenGold = new Color(3.6f, 1.90f, 0.22f, 1f);
+            Color whiteHot = new Color(4.2f, 3.9f, 3.4f, 1f);
+
+            // 1. GIANT Vertical Sky-Cleaving Golden Crescent Wave slicing straight through the boss!
+            SpawnVfxObject("VFX_Gatebreaker_VertWave", _arcMesh, _tex.SlashRibbon, impactPos + Vector3.up * 1.35f - fwd * 0.85f,
+                baseRot * Quaternion.Euler(0f, 0f, 84f), moltenGold, whiteHot, 0.52f,
+                Vector3.one * 1.45f, Vector3.one * 2.15f, isSweep: true, billboard: false, spin: new Vector3(0f, -40f, 0f));
+
+            // 2. Twin Crossed Blazing Horizontal Crimson-Gold Shock Arcs!
+            SpawnVfxObject("VFX_Gatebreaker_ArcA", _arcMesh, _tex.SlashRibbon, impactPos + Vector3.up * 1.15f - fwd * 0.4f,
+                baseRot * Quaternion.Euler(10f, 0f, -18f), moltenCrimson, whiteHot, 0.48f,
+                Vector3.one * 1.25f, Vector3.one * 1.85f, isSweep: true, billboard: false, spin: new Vector3(0f, -85f, 0f));
+            SpawnVfxObject("VFX_Gatebreaker_ArcB", _arcMesh, _tex.SlashRibbon, impactPos + Vector3.up * 1.25f - fwd * 0.4f,
+                baseRot * Quaternion.Euler(-12f, 12f, 22f), moltenGold, whiteHot, 0.48f,
+                Vector3.one * 1.15f, Vector3.one * 1.78f, isSweep: true, billboard: false, spin: new Vector3(0f, 85f, 0f));
+
+            // 3. Towering Vertical Golden Sky-Pillar + Expanding Astrolabe Shockwave Ring!
+            SpawnVfxObject("VFX_Gatebreaker_PillarA", _quadMesh, _tex.EnergyPillar, impactPos + Vector3.up * 3.8f,
+                Quaternion.Euler(0f, 20f, 0f), moltenGold, whiteHot, 0.68f, new Vector3(1.6f, 8.0f, 1f), new Vector3(3.8f, 10.2f, 1f), false, false);
+            SpawnVfxObject("VFX_Gatebreaker_PillarB", _quadMesh, _tex.EnergyPillar, impactPos + Vector3.up * 3.8f,
+                Quaternion.Euler(0f, 110f, 0f), moltenCrimson, whiteHot, 0.68f, new Vector3(1.6f, 8.0f, 1f), new Vector3(3.8f, 10.2f, 1f), false, false);
+            SpawnVfxObject("VFX_Gatebreaker_GroundRing", _quadMesh, _tex.ShockRing, impactPos + Vector3.up * 0.16f,
+                Quaternion.Euler(90f, 0f, 0f), moltenGold, whiteHot, 0.64f, Vector3.one * 0.9f, Vector3.one * 8.4f, false, false);
+            SpawnVfxObject("VFX_Gatebreaker_Star", _quadMesh, _tex.StarFlare, impactPos + Vector3.up * 1.35f,
+                Quaternion.identity, moltenGold, whiteHot, 0.44f, Vector3.one * 1.2f, Vector3.one * 6.2f, false, true, spin: new Vector3(0f, 0f, 130f));
+
+            // 4. 18 Spiraling Molten-Gold Diamond Shards
+            for (int i = 0; i < 18; i++)
+            {
+                float ang = (Mathf.PI * 2f * i) / 18f;
+                Vector3 dir = new Vector3(Mathf.Cos(ang), UnityEngine.Random.Range(0.28f, 1.15f), Mathf.Sin(ang)).normalized;
+                SpawnVfxObject("VFX_Gatebreaker_Shard", _diamondShardMesh, _tex.CrystalShard, impactPos + Vector3.up * 1.1f + dir * 0.6f,
+                    Quaternion.LookRotation(dir), (i % 2 == 0) ? moltenGold : moltenCrimson, whiteHot, UnityEngine.Random.Range(0.45f, 0.82f),
+                    new Vector3(0.20f, 0.56f, 0.20f), Vector3.zero, false, false,
+                    velocity: dir * UnityEngine.Random.Range(5.5f, 10.5f), gravity: 11.0f, spin: new Vector3(480f, 360f, 260f));
+            }
+        }
+
+        public void FreezeActiveAtPeakForPreview()
+        {
+            foreach (ActiveVfxItem item in _active)
+            {
+                item.Go.transform.localScale = Vector3.Lerp(item.StartScale, item.EndScale, 0.58f);
+                if (item.Velocity.sqrMagnitude > 0.01f)
+                    item.Go.transform.position += item.Velocity * 0.12f;
+                if (item.Mat != null)
+                {
+                    item.Mat.SetFloat(PropAlpha, 0.96f);
+                    if (item.IsSweep)
+                    {
+                        item.Mat.SetFloat(PropSweepProgress, 1.02f);
+                        item.Mat.SetFloat(PropSweepTail, -0.05f);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
         /// Signature VFX #3: Ultimate Cut-In Sky Pillar + Golden Vortex Rings!
         /// </summary>
         public void SpawnUltimateCutIn(Vector3 casterPos, Color accentColor)
