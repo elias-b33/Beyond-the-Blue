@@ -69,6 +69,10 @@ Shader "BeyondTheBlue/AnimeToon"
         _TemperAmount ("Temper Coating Blend", Range(0, 1)) = 0.0
         [HDR] _HitEffectColor ("Hit Flash HDR Color", Color) = (1.8, 1.85, 2.1, 1)
         _HitEffectBlend ("Hit Flash Blend", Range(0, 1)) = 0.0
+
+        [Header(Hybrid Vertex Hem and Hair Spring)]
+        _EnableHemSpring ("Enable Hybrid Vertex Hem Spring (0/1)", Float) = 0.0
+        _SpringLagWS ("Runtime Spring Lag VectorWS", Vector) = (0, 0, 0, 0)
     }
 
     SubShader
@@ -139,7 +143,44 @@ Shader "BeyondTheBlue/AnimeToon"
             half   _TemperAmount;
             half4  _HitEffectColor;
             half   _HitEffectBlend;
+            half   _EnableHemSpring;
+            float4 _SpringLagWS;
         CBUFFER_END
+
+        // Shared across ALL 5 passes (ForwardLit, Outline, ShadowCaster, DepthOnly, DepthNormals)
+        // so Soraia Kael's long crimson hair & coat-tail hems billow organically with locked outlines, shadows & depth!
+        void ApplyAnimeHemSpring(inout float3 posOS)
+        {
+            if (_EnableHemSpring > 0.5h)
+            {
+                float backMask = smoothstep(-0.04, -0.18, posOS.z);
+                float heightMask = smoothstep(0.16, 0.34, posOS.y) * (1.0 - smoothstep(1.26, 1.40, posOS.y));
+                float hemWeight = backMask * heightMask;
+                if (hemWeight > 0.0001)
+                {
+                    float3 lagOS = mul((float3x3)GetWorldToObjectMatrix(), _SpringLagWS.xyz);
+                    float lagLen = length(lagOS);
+                    if (lagLen > 0.12)
+                    {
+                        lagOS *= (0.12 / lagLen);
+                    }
+
+                    float flutterAmp = max(0.25, _SpringLagWS.w);
+                    float t = _Time.y;
+                    float wave1 = sin(t * 3.1 + posOS.y * 5.2 + posOS.x * 7.5);
+                    float wave2 = cos(t * 5.4 - posOS.y * 8.4 + posOS.z * 6.0);
+                    float3 flutterOS = float3(
+                        (wave1 * 0.011 + wave2 * 0.0045) * flutterAmp,
+                        wave2 * 0.0035 * flutterAmp,
+                        (wave1 * 0.0085 - abs(wave2) * 0.0045) * flutterAmp
+                    );
+
+                    float3 dispOS = (lagOS + flutterOS) * hemWeight;
+                    dispOS.y -= saturate(dot(dispOS.xz, dispOS.xz) * 6.0) * 0.016 * hemWeight;
+                    posOS += dispOS;
+                }
+            }
+        }
         ENDHLSL
 
         // ==================== PASS 1: GENSHIN / HSR / WUWA SEMI-PBR ANIME FORWARD ====================
@@ -196,7 +237,9 @@ Shader "BeyondTheBlue/AnimeToon"
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
 
-                VertexPositionInputs posInputs = GetVertexPositionInputs(IN.positionOS.xyz);
+                float3 posOS = IN.positionOS.xyz;
+                ApplyAnimeHemSpring(posOS);
+                VertexPositionInputs posInputs = GetVertexPositionInputs(posOS);
                 VertexNormalInputs normInputs = GetVertexNormalInputs(IN.normalOS, IN.tangentOS);
 
                 OUT.positionCS = posInputs.positionCS;
@@ -544,7 +587,9 @@ Shader "BeyondTheBlue/AnimeToon"
                     return OUT;
                 }
 
-                VertexPositionInputs posInputs = GetVertexPositionInputs(IN.positionOS.xyz);
+                float3 posOS = IN.positionOS.xyz;
+                ApplyAnimeHemSpring(posOS);
+                VertexPositionInputs posInputs = GetVertexPositionInputs(posOS);
                 VertexNormalInputs normInputs = GetVertexNormalInputs(IN.normalOS, IN.tangentOS);
                 float3 posWS = posInputs.positionWS;
                 float3 N_ws = SafeNormalize(normInputs.normalWS);
@@ -678,7 +723,9 @@ Shader "BeyondTheBlue/AnimeToon"
                 UNITY_SETUP_INSTANCE_ID(IN);
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
 
-                float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
+                float3 posOS = IN.positionOS.xyz;
+                ApplyAnimeHemSpring(posOS);
+                float3 posWS = TransformObjectToWorld(posOS);
                 float3 normWS = TransformObjectToWorldNormal(IN.normalOS);
 
                 #if _CASTING_PUNCTUAL_LIGHT_SHADOW
@@ -743,7 +790,9 @@ Shader "BeyondTheBlue/AnimeToon"
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
 
-                OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
+                float3 posOS = IN.positionOS.xyz;
+                ApplyAnimeHemSpring(posOS);
+                OUT.positionCS = TransformObjectToHClip(posOS);
                 OUT.uv = TRANSFORM_TEX(IN.uv, _BaseMap);
                 return OUT;
             }
@@ -804,7 +853,9 @@ Shader "BeyondTheBlue/AnimeToon"
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
 
-                OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
+                float3 posOS = IN.positionOS.xyz;
+                ApplyAnimeHemSpring(posOS);
+                OUT.positionCS = TransformObjectToHClip(posOS);
                 OUT.normalWS   = NormalizeNormalPerVertex(TransformObjectToWorldNormal(IN.normalOS));
                 OUT.uv         = TRANSFORM_TEX(IN.uv, _BaseMap);
                 return OUT;

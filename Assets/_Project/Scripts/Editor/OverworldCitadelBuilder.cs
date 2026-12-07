@@ -564,7 +564,7 @@ namespace BeyondTheBlue.Editor
                 new Vector3( 10.8f, -4.80f, -73.4f), new Vector3(-10.6f, -4.80f, -73.4f),
                 new Vector3( -6.3f, -2.40f, -21.2f), new Vector3(  6.3f, -2.40f, -21.2f),
                 new Vector3( -5.8f, -2.40f, -46.8f), new Vector3(  5.8f, -2.40f, -46.8f),
-                new Vector3( 29.8f, -2.40f, -27.2f), new Vector3( 29.8f, -2.40f, -40.8f),
+                new Vector3( 38.5f, -2.40f, -21.2f), new Vector3( 38.5f, -2.40f, -46.8f),
             };
             for (int cy = 0; cy < cypressPositions.Length; cy++)
                 InstantiateEnvMesh($"{envDir}/Flora_CypressColumnar.fbx", $"CitadelCypress_{cy}", propsRoot,

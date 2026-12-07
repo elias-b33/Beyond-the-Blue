@@ -3,11 +3,12 @@ Shader "BeyondTheBlue/GroundCrackDecal"
     Properties
     {
         _MainTex ("Ground Cracks Mask (R=Cracks, G=Molten, B=Scorch)", 2D) = "black" {}
-        _ScorchColor ("Scorched Obsidian Crack Color", Color) = (0.05, 0.04, 0.08, 1)
-        [HDR] _CrackGlowColor ("Molten Fracture Lava Glow (HDR)", Color) = (3.8, 1.55, 0.22, 1)
-        [HDR] _CoreColor ("Impact Center Flare (HDR)", Color) = (4.2, 3.6, 2.6, 1)
-        _ExpandProgress ("Shock Expansion Radius (0..1.2)", Range(0, 1.25)) = 1.05
-        _GlowIntensity ("Molten Glow Intensity", Range(0, 2.5)) = 1.35
+        _ScorchColor ("Charred Obsidian-Crimson Scorch Color", Color) = (0.04, 0.018, 0.025, 1)
+        [HDR] _FissureCrimsonColor ("Charred Ruby-Crimson Fissure Edge (HDR)", Color) = (3.4, 0.22, 0.03, 1)
+        [HDR] _CrackGlowColor ("Molten Fracture Lava Glow (HDR)", Color) = (3.85, 0.92, 0.08, 1)
+        [HDR] _CoreColor ("Incandescent Impact Crater Core (HDR)", Color) = (4.8, 4.4, 3.6, 1)
+        _ExpandProgress ("Shock Expansion Radius (0..1.25)", Range(0, 1.35)) = 1.10
+        _GlowIntensity ("Molten Glow Intensity", Range(0, 3.0)) = 1.65
         _Alpha ("Master Fade", Range(0, 1)) = 1.0
     }
 
@@ -16,7 +17,7 @@ Shader "BeyondTheBlue/GroundCrackDecal"
         Tags
         {
             "RenderType" = "Transparent"
-            "Queue" = "Transparent+15"
+            "Queue" = "Transparent+62"
             "RenderPipeline" = "UniversalPipeline"
             "IgnoreProjector" = "True"
         }
@@ -24,10 +25,11 @@ Shader "BeyondTheBlue/GroundCrackDecal"
         Pass
         {
             Name "GroundCrackForward"
+            Tags { "LightMode" = "UniversalForward" }
             Blend SrcAlpha OneMinusSrcAlpha
             ZWrite Off
             Cull Off
-            Offset -2, -2
+            Offset -3, -3
 
             HLSLPROGRAM
             #pragma target 3.0
@@ -59,6 +61,7 @@ Shader "BeyondTheBlue/GroundCrackDecal"
             CBUFFER_START(UnityPerMaterial)
                 float4 _MainTex_ST;
                 half4  _ScorchColor;
+                half4  _FissureCrimsonColor;
                 half4  _CrackGlowColor;
                 half4  _CoreColor;
                 half   _ExpandProgress;
@@ -86,23 +89,30 @@ Shader "BeyondTheBlue/GroundCrackDecal"
 
                 half4 m = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, IN.uv);
                 float2 centered = (IN.uv - 0.5) * 2.0;
-                half rad = length(centered);
+                half rad = (half)length(centered);
+                half radialFade = 1.0h - smoothstep(0.84h, 1.0h, rad);
 
-                // Animated outward fracture propagation wave!
-                half expandMask = 1.0h - smoothstep(_ExpandProgress - 0.14h, _ExpandProgress, rad);
+                // Animated outward fracture propagation wave
+                half expandMask = (1.0h - smoothstep(_ExpandProgress - 0.15h, _ExpandProgress, rad)) * radialFade;
 
-                half crackMask = smoothstep(0.14h, 0.45h, m.r) * expandMask;
-                half scorchMask = m.b * 0.78h * expandMask;
-                half moltenMask = smoothstep(0.36h, 0.84h, m.g) * expandMask;
+                half crackMask = smoothstep(0.10h, 0.42h, m.r) * expandMask;
+                half scorchMask = saturate(m.b * 0.88h + (1.0h - smoothstep(0.05h, 0.58h, rad)) * 0.46h) * expandMask;
+                half crimsonEdgeMask = smoothstep(0.16h, 0.56h, max(m.r * 0.72h, m.g)) * expandMask;
+                half moltenMask = smoothstep(0.34h, 0.78h, m.g) * expandMask;
+                half hotCenterBoost = (1.0h - smoothstep(0.04h, 0.34h, rad)) * crackMask;
+                half whiteCoreMask = saturate(smoothstep(0.70h, 0.94h, m.g) * expandMask + hotCenterBoost * 0.65h);
 
-                // Crisp scorched obsidian fissure walls framing blazing molten lava core!
-                half pulse = 0.88h + 0.12h * sin(_Time.y * 9.0 - rad * 6.0);
+                // SovereignBeam_v2 seared volcanic cooling scar:
+                // Deep charred obsidian-crimson crater walls -> glowing ruby-crimson fissure edges
+                // -> molten tangerine lava veins -> blazing white-gold incandescent center!
+                half pulse = 0.88h + 0.12h * sin(_Time.y * 8.5 - rad * 7.5);
                 half3 col = _ScorchColor.rgb;
+                col = lerp(col, _FissureCrimsonColor.rgb * (_GlowIntensity * 0.78h) * pulse, saturate(crimsonEdgeMask * 0.95h));
                 col = lerp(col, _CrackGlowColor.rgb * _GlowIntensity * pulse, saturate(moltenMask * 1.15h));
-                col = lerp(col, _CoreColor.rgb * _GlowIntensity, smoothstep(0.76h, 0.96h, m.g) * expandMask);
+                col = lerp(col, _CoreColor.rgb * (_GlowIntensity * 1.08h), whiteCoreMask);
                 col *= IN.color.rgb;
 
-                half alpha = saturate(max(crackMask * 0.98h, scorchMask)) * m.a * _Alpha * IN.color.a;
+                half alpha = saturate(max(crackMask * 0.99h, scorchMask * 0.90h)) * max(m.a, crackMask) * _Alpha * IN.color.a;
                 clip(alpha - 0.01h);
                 return half4(col, alpha);
             }

@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
+using BeyondTheBlue.Character;
 using BeyondTheBlue.Core;
 using UnityEngine;
 
@@ -39,6 +41,9 @@ namespace BeyondTheBlue.Combat
         private Material _weaponMatInstance;
         private Material _weaponCoreMatInstance;
         private Animator _animator;
+        private AnimeSpringBone _springBone;
+        private AnimeFacialExpressionController _facialController;
+        private HeroIdentityController _heroIdentity;
         private Color _originalBodyColor = Color.white;
         private Color _originalBodyEmission = Color.black;
         private Color _originalWeaponColor = Color.gray;
@@ -46,14 +51,47 @@ namespace BeyondTheBlue.Combat
         private Color _originalCoreColor = new Color(0.20f, 0.88f, 1.0f, 1f);
         private CancellationTokenSource _hitReactCts;
 
+        public event Action<bool, Color> OnWeaponTrailToggled;
+
+        public AnimeSpringBone SpringBone => _springBone;
+        public AnimeFacialExpressionController FacialController => _facialController;
+        public HeroIdentityController HeroIdentity => _heroIdentity;
+
         private void Awake()
         {
             _homePosition = transform.position;
             _homeRotation = transform.rotation;
             _originalScale = transform.localScale;
             AutoBindHumanoidSockets();
+            ResolveReferences();
             if (Application.isPlaying)
                 CacheMaterialsRuntime();
+        }
+
+        public void ResolveReferences()
+        {
+            if (_springBone == null) _springBone = GetComponentInChildren<AnimeSpringBone>();
+            if (_facialController == null) _facialController = GetComponentInChildren<AnimeFacialExpressionController>();
+            if (_heroIdentity == null) _heroIdentity = GetComponentInChildren<HeroIdentityController>();
+        }
+
+        public void TriggerFacialExpression(FacialMood mood, float duration = 0f)
+        {
+            if (_facialController == null) ResolveReferences();
+            if (_facialController != null)
+                _facialController.SetExpression(mood, duration);
+        }
+
+        public void AddSpringImpulse(Vector3 worldForce)
+        {
+            if (_springBone == null) ResolveReferences();
+            if (_springBone != null)
+                _springBone.AddBurstImpulse(worldForce);
+        }
+
+        public void SetWeaponTrailActive(bool active, Color trailColor)
+        {
+            OnWeaponTrailToggled?.Invoke(active, trailColor);
         }
 
         private void OnDestroy()
@@ -109,6 +147,7 @@ namespace BeyondTheBlue.Combat
             _homePosition = transform.position;
             _homeRotation = transform.rotation;
             _originalScale = transform.localScale;
+            ResolveReferences();
 
             // Never call renderer.material in EditMode!
             if (Application.isPlaying)
@@ -131,6 +170,17 @@ namespace BeyondTheBlue.Combat
 
         public void TriggerCastAnimation(CastArchetype archetype)
         {
+            if (archetype == CastArchetype.UltimatePose)
+            {
+                TriggerFacialExpression(FacialMood.UltDecree, 2.6f);
+                AddSpringImpulse(transform.forward * 2.4f + Vector3.up * 1.4f);
+            }
+            else
+            {
+                TriggerFacialExpression(FacialMood.CombatFocus, 1.25f);
+                AddSpringImpulse(transform.forward * 1.8f + Vector3.up * 0.6f);
+            }
+
             if (_animator == null || _animator.runtimeAnimatorController == null) return;
             string trigger = archetype switch
             {
@@ -322,6 +372,9 @@ namespace BeyondTheBlue.Combat
                 : targetPosition - (dir.normalized * 1.8f);
 
             float half = Mathf.Max(0.12f, durationSeconds * 0.35f);
+            TriggerFacialExpression(FacialMood.CombatFocus, durationSeconds + 0.45f);
+            Vector3 launchDir = dist > 0.01f ? dir.normalized : transform.forward;
+            AddSpringImpulse(-launchDir * 2.6f + Vector3.up * 0.5f);
             SetDashing(true);
             await LerpPositionAsync(start, dest, half, ct);
             SetDashing(false);
@@ -343,6 +396,8 @@ namespace BeyondTheBlue.Combat
             try
             {
                 TriggerHitReactAnim();
+                TriggerFacialExpression(FacialMood.HitWince, wasPhased ? 0.35f : 0.65f);
+                AddSpringImpulse(-transform.forward * (wasPhased ? 3.2f : 6.4f) + Vector3.up * 1.3f);
                 Vector3 offset = -transform.forward * (wasPhased ? 0.15f : 0.45f);
                 Color flash = wasPhased ? new Color(0.32f, 0.85f, 1.0f) : new Color(1.0f, 0.96f, 0.86f);
                 foreach (Material bm in _bodyMatInstances)

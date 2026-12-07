@@ -19,9 +19,10 @@ namespace BeyondTheBlue.Gacha
     }
 
     /// <summary>
-    /// Milestone 4: 3D Meridian Gate Pull Ritual Director (~5.2s, cancellation-safe, instantly skippable).
+    /// Phase 3 3D Meridian Gate Pull Ritual Director (~5.2s, cancellation-safe, instantly skippable).
     /// Orchestrates the live High-Blue Sky Sanctuary Meridian Gate archway, floating Keystone crystal,
-    /// starry Decree Domain dim, HDR Sky Beam, and 5-Star UNBITTEN SLASH fake-out shatter!
+    /// starry Decree Domain dim, Fresnel-faded HDR Sky Beam, 2-beat Anime Impact Frame, and 5-Star Prismatic
+    /// Iridescent UNBITTEN SLASH fake-out breakthrough!
     /// </summary>
     public class PullRitualDirector : MonoBehaviour
     {
@@ -65,28 +66,29 @@ namespace BeyondTheBlue.Gacha
             switch (tier)
             {
                 case PullPeakTier.DoubleMiracle:
-                    primaryHdr = new Color(3.60f, 2.05f, 0.28f, 1f);
-                    secondaryHdr = new Color(0.32f, 2.55f, 3.60f, 1f);
+                    // Saturated non-banana Sovereign Gold + Electric-Cyan for prismatic 5-star breakthroughs!
+                    primaryHdr = new Color(3.80f, 1.48f, 0.14f, 1f);
+                    secondaryHdr = new Color(0.22f, 2.55f, 4.10f, 1f);
                     uiAccent = new Color(1.00f, 0.84f, 0.26f, 1f);
                     break;
                 case PullPeakTier.FiveStarHero:
-                    primaryHdr = new Color(3.55f, 1.95f, 0.25f, 1f);
-                    secondaryHdr = new Color(3.25f, 0.65f, 0.16f, 1f);
+                    primaryHdr = new Color(3.80f, 1.42f, 0.12f, 1f);
+                    secondaryHdr = new Color(3.65f, 0.24f, 1.95f, 1f);
                     uiAccent = new Color(1.00f, 0.80f, 0.22f, 1f);
                     break;
                 case PullPeakTier.FiveStarFruit:
-                    primaryHdr = new Color(0.30f, 2.45f, 3.55f, 1f);
-                    secondaryHdr = new Color(2.85f, 2.10f, 0.45f, 1f);
+                    primaryHdr = new Color(0.22f, 2.48f, 4.05f, 1f);
+                    secondaryHdr = new Color(3.65f, 0.30f, 2.25f, 1f);
                     uiAccent = new Color(0.30f, 0.90f, 1.00f, 1f);
                     break;
                 case PullPeakTier.FourStar:
-                    primaryHdr = new Color(1.75f, 0.55f, 3.30f, 1f);
-                    secondaryHdr = new Color(0.95f, 0.45f, 2.80f, 1f);
+                    primaryHdr = new Color(1.75f, 0.45f, 3.55f, 1f);
+                    secondaryHdr = new Color(0.85f, 0.38f, 3.10f, 1f);
                     uiAccent = new Color(0.78f, 0.58f, 1.00f, 1f);
                     break;
                 default:
-                    primaryHdr = new Color(0.32f, 1.45f, 3.20f, 1f);
-                    secondaryHdr = new Color(0.45f, 1.95f, 3.10f, 1f);
+                    primaryHdr = new Color(0.26f, 1.45f, 3.45f, 1f);
+                    secondaryHdr = new Color(0.35f, 2.05f, 3.60f, 1f);
                     uiAccent = new Color(0.42f, 0.82f, 1.00f, 1f);
                     break;
             }
@@ -131,6 +133,9 @@ namespace BeyondTheBlue.Gacha
             Vector3 camClimax = new Vector3(-0.35f, 3.3f, -2.0f);
             Vector3 camShowcase = new Vector3(0.0f, 2.6f, -5.2f);
 
+            Camera worldCam = cam != null ? cam.GetComponent<Camera>() : Camera.main;
+            AnimeImpactFrameController impactFrame = AnimeImpactFrameController.EnsureInstance(worldCam);
+
             _skipCts?.Cancel();
             _skipCts?.Dispose();
             _skipCts = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken, externalCt);
@@ -143,7 +148,7 @@ namespace BeyondTheBlue.Gacha
                 if (audio != null) audio.PlayBurstCutIn();
 
                 // ===== BEAT 1 (0.00s - 1.35s): GATE AWAKENING & DECREE DOMAIN DIM =====
-                Color wakeBlue = new Color(0.35f, 1.85f, 3.25f, 1f);
+                Color wakeBlue = new Color(0.24f, 1.95f, 3.65f, 1f);
                 if (vfx != null) vfx.SpawnPullGateCharge(gateCenter, wakeBlue, duration: 1.45f);
 
                 await AnimateIntervalAsync(1.35f, t =>
@@ -160,11 +165,11 @@ namespace BeyondTheBlue.Gacha
 
                 // ===== BEAT 2 (1.35s - 2.75s): HORIZON ASCENT BEAM (Violet Fake-Out on 5*!) =====
                 Color beamColor = isFiveStarFakeOut
-                    ? new Color(1.75f, 0.55f, 3.30f, 1f)
+                    ? new Color(1.75f, 0.45f, 3.55f, 1f)
                     : finalPrimary;
 
                 if (audio != null) audio.PlayTemperCharge(isFiveStarFakeOut || peak == PullPeakTier.FourStar ? 2 : 1);
-                if (vfx != null) vfx.SpawnPullSkyBeam(gateCenter, beamColor, duration: 1.50f);
+                if (vfx != null) vfx.SpawnPullSkyBeam(gateCenter, beamColor, duration: 1.50f, iridescentStrength: isFiveStarFakeOut ? 0.25f : 0f);
                 if (atmo != null) atmo.SetKeystoneColor(beamColor);
 
                 string beat2Sub = isFiveStarFakeOut ? "MERIDIAN CONVERGENCE" : (peak == PullPeakTier.FourStar ? "STARLIGHT RESONANCE" : "HORIZON ECHO");
@@ -177,17 +182,21 @@ namespace BeyondTheBlue.Gacha
                         cam.SetCinematicPose(Vector3.Lerp(camGlide, camClimax, e), gateCenter, Mathf.Lerp(44f, 37f, e), Mathf.Lerp(-3.5f, -5.5f, e), 11f);
                 }, ct);
 
-                // ===== BEAT 3 (2.75s - 4.15s): UNBITTEN SLASH FAKE-OUT (5*) OR CRYSTAL BURST =====
+                // ===== BEAT 3 (2.75s - 4.15s): PRISMATIC 5-STAR UNBITTEN SLASH BREAKTHROUGH =====
                 if (isFiveStarFakeOut)
                 {
                     await WaitRealtimeSafeAsync(0.045f, ct);
+
+                    // Crisp 2-beat Sakuga Impact Frame right at the 5-Star fake-out shatter!
+                    if (impactFrame != null)
+                        impactFrame.TriggerImpactFrame(gateCenter, duration: 0.052f);
 
                     if (atmo != null)
                     {
                         atmo.SetKeystoneColor(finalPrimary);
                         atmo.TriggerImpactPulse(chromaticIntensity: 0.68f, lensDistortion: -0.26f, exposureFlash: 0.56f, duration: 0.32f);
                     }
-                    if (vfx != null) vfx.SpawnPullUnbittenSlash(gateCenter, finalPrimary, finalSecondary);
+                    if (vfx != null) vfx.SpawnPullBreakthroughVfx(gateCenter, finalPrimary, finalSecondary);
                     if (audio != null)
                     {
                         audio.PlayGuardBreak();
@@ -245,7 +254,7 @@ namespace BeyondTheBlue.Gacha
                     if (vfx != null) vfx.ClearAllActive();
                     if (isFiveStarFakeOut)
                     {
-                        if (vfx != null) vfx.SpawnPullUnbittenSlash(gateCenter, finalPrimary, finalSecondary);
+                        if (vfx != null) vfx.SpawnPullBreakthroughVfx(gateCenter, finalPrimary, finalSecondary);
                         if (audio != null) audio.PlayPullReveal5Star();
                     }
                     else
@@ -268,6 +277,7 @@ namespace BeyondTheBlue.Gacha
             finally
             {
                 Time.timeScale = 1f;
+                if (impactFrame != null) impactFrame.ClearImpactFrame();
                 IsPlaying = false;
                 _skipRequested = false;
                 _skipCts?.Dispose();
@@ -292,7 +302,7 @@ namespace BeyondTheBlue.Gacha
             if (vfx != null)
             {
                 vfx.ClearAllActive();
-                vfx.SpawnPullUnbittenSlash(gateCenter, goldHdr, cyanHdr);
+                vfx.SpawnPullBreakthroughVfx(gateCenter, goldHdr, cyanHdr);
                 vfx.FreezeActiveAtPeakForPreview();
             }
 

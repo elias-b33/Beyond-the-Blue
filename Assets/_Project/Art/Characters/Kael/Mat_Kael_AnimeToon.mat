@@ -54,13 +54,14 @@ Material:
     m_Ints: []
     m_Floats:
     - _AlphaClip: 0
-    - _AmbientLift: 0.16
+    - _AmbientLift: 0.12
     - _BumpScale: 0.22
     - _Cull: 2
     - _Cutoff: 0.45
-    - _DepthRimIntensity: 0.56
+    - _DepthRimIntensity: 0.42
     - _DepthRimThreshold: 0.12
     - _DepthRimWidth: 1.55
+    - _EnableHemSpring: 1
     - _EnvReflectStrength: 1.05
     - _FaceMode: 0
     - _HairMode: 0
@@ -79,7 +80,7 @@ Material:
     - _RimPower: 3.2
     - _RimThreshold: 0.68
     - _ShadowFeather: 0.055
-    - _ShadowFloor: 0.28
+    - _ShadowFloor: 0.24
     - _ShadowSmooth: 0.075
     - _ShadowThreshold: 0.04
     - _SkyFillIntensity: 0.24
@@ -103,6 +104,7 @@ Material:
     - _RimColor: {r: 0.78, g: 0.9, b: 1, a: 1}
     - _ShadowColor: {r: 0.5, g: 0.52, b: 0.74, a: 1}
     - _SpecColor: {r: 1, g: 0.94, b: 0.82, a: 1}
+    - _SpringLagWS: {r: 0, g: 0, b: 0, a: 0}
     - _TemperColor: {r: 1.5, g: 0.75, b: 0.15, a: 1}
     - _TerminatorBlushColor: {r: 1, g: 0.47999996, b: 0.33999997, a: 1}
   m_BuildTextureStacks: []

@@ -5,8 +5,8 @@ using UnityEngine;
 namespace BeyondTheBlue.VFX
 {
     /// <summary>
-    /// Procedural 2x-supersampled SDF VFX texture generator following Non-Ink Luminous Gacha craft:
-    /// R channel = chromatic outer glow body; G channel = concentrated <=20% white-hot core!
+    /// Procedural 2x-supersampled SDF VFX texture generator following Sakuga Luminous Gacha craft:
+    /// R channel = chromatic outer glow body; G channel = concentrated <=15% white-hot core!
     /// Zero external texture bloat, deterministic, IDisposable cleanup.
     /// </summary>
     public sealed class VfxTextureFactory : IDisposable
@@ -14,6 +14,8 @@ namespace BeyondTheBlue.VFX
         public Texture2D SlashRibbon { get; }
         public Texture2D ShockRing { get; }
         public Texture2D StarFlare { get; }
+        public Texture2D Starburst8Point { get; }
+        public Texture2D DustPuff { get; }
         public Texture2D CrystalShard { get; }
         public Texture2D EnergyPillar { get; }
 
@@ -24,6 +26,8 @@ namespace BeyondTheBlue.VFX
             SlashRibbon = BuildSlashRibbon(512, 256);
             ShockRing = BuildShockRing(384);
             StarFlare = BuildStarFlare(384);
+            Starburst8Point = BuildStarburst8Point(384);
+            DustPuff = BuildDustPuff(192);
             CrystalShard = BuildCrystalShard(192);
             EnergyPillar = BuildEnergyPillar(256, 512);
         }
@@ -49,7 +53,6 @@ namespace BeyondTheBlue.VFX
                 for (int x = 0; x < w; x++)
                 {
                     float u = (x + 0.5f) / w; // 0 = slash tail, 1 = razor leading tip
-                    // Taper thickness sharply at tail & razor-fine leading head
                     float arch = Mathf.Pow(Mathf.Sin(u * Mathf.PI), 0.65f);
                     float edgeBias = Mathf.Pow(v, 1.15f);
                     float tailFade = SmoothRange(0.0f, 0.22f, u) * SmoothRange(1.0f, 0.86f, u);
@@ -59,9 +62,9 @@ namespace BeyondTheBlue.VFX
                     float outerMask = SmoothRange(0.10f, 0.72f, edgeBias * arch * 1.25f) * SmoothRange(1.0f, 0.90f, v);
                     float body = Mathf.Clamp01(outerMask * tailFade * streak);
 
-                    // Concentrated <=20% razor white-hot cutting ridge near v = 0.84
-                    float ridgeDist = Mathf.Abs(v - 0.84f) / Mathf.Max(0.04f, 0.13f * arch);
-                    float core = Mathf.Clamp01(Mathf.Exp(-ridgeDist * ridgeDist * 2.4f) * tailFade);
+                    // Concentrated <=15% razor white-hot cutting ridge near v = 0.85
+                    float ridgeDist = Mathf.Abs(v - 0.85f) / Mathf.Max(0.032f, 0.105f * arch);
+                    float core = Mathf.Clamp01(Mathf.Exp(-ridgeDist * ridgeDist * 2.8f) * tailFade);
 
                     cols[y * w + x] = new Color(body, core, 0f, body);
                 }
@@ -86,7 +89,7 @@ namespace BeyondTheBlue.VFX
                     float rays = 0.85f + 0.15f * Mathf.Sin(ang * 12f);
 
                     float outerGlow = Mathf.Exp(-Mathf.Pow((r - 0.72f) / 0.17f, 2f)) * SmoothRange(1.0f, 0.88f, r);
-                    float razorCore = Mathf.Exp(-Mathf.Pow((r - 0.76f) / 0.045f, 2f));
+                    float razorCore = Mathf.Exp(-Mathf.Pow((r - 0.76f) / 0.038f, 2f));
                     float body = Mathf.Clamp01(outerGlow * rays);
                     cols[y * size + x] = new Color(body, Mathf.Clamp01(razorCore), 0f, body);
                 }
@@ -120,8 +123,79 @@ namespace BeyondTheBlue.VFX
 
                     float edgeFade = SmoothRange(1.0f, 0.75f, r);
                     float body = Mathf.Clamp01((radial * 0.9f + horizSpike + vertSpike + diagSpikes) * edgeFade);
-                    float core = Mathf.Clamp01((Mathf.Exp(-r * r * 26f) + (horizSpike + vertSpike) * 0.45f) * edgeFade);
+                    float core = Mathf.Clamp01((Mathf.Exp(-r * r * 28f) + (horizSpike + vertSpike) * 0.42f) * edgeFade);
                     cols[y * size + x] = new Color(body, core, 0f, body);
+                }
+            }
+            tex.SetPixels(cols);
+            tex.Apply();
+            return tex;
+        }
+
+        /// <summary>
+        /// Razor-sharp 8-point celestial / Sakuga impact starburst needle mask (4 long cardinal needles + 4 secondary 45° needles).
+        /// </summary>
+        private Texture2D BuildStarburst8Point(int size)
+        {
+            var tex = CreateTex(size, size);
+            var cols = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float dy = ((y + 0.5f) / size - 0.5f) * 2f;
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = ((x + 0.5f) / size - 0.5f) * 2f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float ax = Mathf.Abs(dx);
+                    float ay = Mathf.Abs(dy);
+
+                    // 4 ultra-long razor cardinal needles
+                    float needleH = Mathf.Exp(-ay * 28f) * Mathf.Exp(-ax * 1.45f);
+                    float needleV = Mathf.Exp(-ax * 28f) * Mathf.Exp(-ay * 1.45f);
+                    // 4 crisp 45° celestial needles
+                    float d1 = Mathf.Abs(dx + dy) * 0.70710678f;
+                    float d2 = Mathf.Abs(dx - dy) * 0.70710678f;
+                    float needleD1 = Mathf.Exp(-d1 * 32f) * Mathf.Exp(-d2 * 2.15f) * 0.86f;
+                    float needleD2 = Mathf.Exp(-d2 * 32f) * Mathf.Exp(-d1 * 2.15f) * 0.86f;
+
+                    // Concentrated radial bloom halo
+                    float halo = Mathf.Exp(-r * r * 11.0f) * 0.72f;
+                    float edgeFade = SmoothRange(1.0f, 0.84f, r);
+
+                    float body = Mathf.Clamp01((halo + needleH + needleV + needleD1 + needleD2) * edgeFade);
+                    // Tight <=12% white-hot needle spines & center pin
+                    float spineH = Mathf.Exp(-ay * 52f) * Mathf.Exp(-ax * 2.5f);
+                    float spineV = Mathf.Exp(-ax * 52f) * Mathf.Exp(-ay * 2.5f);
+                    float spineD = (Mathf.Exp(-d1 * 56f) * Mathf.Exp(-d2 * 3.2f) + Mathf.Exp(-d2 * 56f) * Mathf.Exp(-d1 * 3.2f)) * 0.65f;
+                    float core = Mathf.Clamp01((Mathf.Exp(-r * r * 42f) + (spineH + spineV + spineD) * 0.78f) * edgeFade);
+
+                    cols[y * size + x] = new Color(body, core, Mathf.Clamp01((needleD1 + needleD2) * edgeFade), body);
+                }
+            }
+            tex.SetPixels(cols);
+            tex.Apply();
+            return tex;
+        }
+
+        /// <summary>
+        /// Soft stylized anime dust puff / blossom petal SDF mask for footsteps & landings.
+        /// </summary>
+        private Texture2D BuildDustPuff(int size)
+        {
+            var tex = CreateTex(size, size);
+            var cols = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float dy = ((y + 0.5f) / size - 0.5f) * 2f;
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = ((x + 0.5f) / size - 0.5f) * 2f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float ang = Mathf.Atan2(dy, dx);
+                    float billow = 0.86f + 0.14f * Mathf.Sin(ang * 5f + 0.7f);
+                    float puff = SmoothRange(1.0f * billow, 0.16f, r);
+                    float core = Mathf.Clamp01(Mathf.Exp(-r * r * 4.5f) * 0.45f);
+                    cols[y * size + x] = new Color(puff, core, 0f, puff);
                 }
             }
             tex.SetPixels(cols);
@@ -163,7 +237,7 @@ namespace BeyondTheBlue.VFX
                     float dx = Mathf.Abs(((x + 0.5f) / w - 0.5f) * 2f);
                     float streak = 0.78f + 0.22f * Mathf.Sin(dx * 16f + v * 10f);
                     float body = Mathf.Clamp01(Mathf.Exp(-dx * dx * 3.8f) * vertFade * streak);
-                    float core = Mathf.Clamp01(Mathf.Exp(-dx * dx * 18.0f) * vertFade);
+                    float core = Mathf.Clamp01(Mathf.Exp(-dx * dx * 22.0f) * vertFade);
                     cols[y * w + x] = new Color(body, core, 0f, body);
                 }
             }

@@ -93,6 +93,7 @@ namespace BeyondTheBlue.Combat
         private List<CharacterDefinitionSO> _defaultEnemyDefs;
         private BattleEncounterConfig _activeEncounter;
         private bool _bossHalfHpTriggered;
+        private int _previewedSkillSlot;
 
         private CancellationTokenSource _battleCts;
         private CancellationTokenSource _inputPreemptCts;
@@ -219,6 +220,38 @@ namespace BeyondTheBlue.Combat
                 }
                 _hubPreviewRigs.Add(rig);
             }
+        }
+
+        /// <summary>
+        /// Places a featured 5-star hero solo on the Meridian Gate dais facing the camera in heroic stance
+        /// for the Live-3D Horizon Gate Banner showcase. Managed by CleanupHubPreviewRigs automatically.
+        /// </summary>
+        public GameObject SpawnBannerShowcaseHero(CharacterDefinitionSO heroDef)
+        {
+            CleanupHubPreviewRigs();
+            if (heroDef == null) return null;
+
+            Vector3 daisPos = new Vector3(0.38f, 0f, 1.85f);
+            Quaternion heroicRot = Quaternion.Euler(0f, 174f, 0f);
+            GameObject rig = heroDef.CharacterPrefab != null
+                ? Instantiate(heroDef.CharacterPrefab, daisPos, heroicRot)
+                : CreateProceduralFighterRig(new CombatUnitRuntime($"banner_{heroDef.CharacterId}", UnitFaction.Player, heroDef, null, true), daisPos, heroicRot);
+
+            rig.name = $"BannerShowcaseHero_{heroDef.DisplayName}";
+
+            Animator anim = rig.GetComponentInChildren<Animator>(true);
+            if (anim != null)
+                anim.applyRootMotion = false;
+
+            UnitVisualController vis = rig.GetComponent<UnitVisualController>();
+            if (vis != null)
+            {
+                vis.SetActiveTurnHighlight(false);
+                vis.SetTemperCoating(0);
+            }
+
+            _hubPreviewRigs.Add(rig);
+            return rig;
         }
 
         private void CleanupHubPreviewRigs()
@@ -406,6 +439,8 @@ namespace BeyondTheBlue.Combat
             if (enemy != null && enemy.IsAlive && enemy.Faction == UnitFaction.Enemy)
             {
                 SelectedEnemyTarget = enemy;
+                if (CurrentState == BattleState.AwaitPlayerInput)
+                    RefreshPlayerAimCamera();
                 OnBattleStateChanged?.Invoke();
             }
         }
@@ -450,6 +485,46 @@ namespace BeyondTheBlue.Combat
         }
 #endif
 
+        public void PreviewPlayerSkillAim(int buttonIndex)
+        {
+            _previewedSkillSlot = buttonIndex;
+            if (ActiveUnit == null || CurrentState != BattleState.AwaitPlayerInput) return;
+            RefreshPlayerAimCamera();
+        }
+
+        public void PreviewPlayerSkillAim(SkillDefinitionSO skill)
+        {
+            if (ActiveUnit == null || CurrentState != BattleState.AwaitPlayerInput || battleCamera == null) return;
+            SkillDefinitionSO resolved = skill != null ? skill : ActiveUnit.BasicSkill;
+            SkillTargetType targetType = resolved != null ? resolved.TargetType : SkillTargetType.SingleEnemy;
+            CombatUnitRuntime target = resolved != null ? ResolveDefaultTarget(ActiveUnit, resolved) : SelectedEnemyTarget;
+            bool temperCharged = PendingTemperTier > 0 && (resolved == null || SkillDealsDamage(resolved));
+            battleCamera.FocusSkillAim(ActiveUnit, target, targetType, temperCharged);
+        }
+
+        private void RefreshPlayerAimCamera()
+        {
+            if (battleCamera == null || ActiveUnit == null) return;
+            SkillDefinitionSO previewSkill = ResolveSkillByButtonIndex(ActiveUnit, _previewedSkillSlot) ?? ActiveUnit.BasicSkill;
+            SkillTargetType targetType = previewSkill != null ? previewSkill.TargetType : SkillTargetType.SingleEnemy;
+            CombatUnitRuntime target = previewSkill != null ? ResolveDefaultTarget(ActiveUnit, previewSkill) : SelectedEnemyTarget;
+            bool temperCharged = PendingTemperTier > 0 && (previewSkill == null || SkillDealsDamage(previewSkill));
+            battleCamera.FocusSkillAim(ActiveUnit, target, targetType, temperCharged);
+        }
+
+        private static SkillDefinitionSO ResolveSkillByButtonIndex(CombatUnitRuntime unit, int buttonIndex)
+        {
+            if (unit == null) return null;
+            return buttonIndex switch
+            {
+                1 => unit.BasicSkill,
+                2 => unit.StyleSkill,
+                3 => unit.Button3Skill,
+                4 => unit.BurstSkill,
+                _ => null
+            };
+        }
+
         public void CycleTemperTier()
         {
             if (ActiveUnit == null || CurrentState != BattleState.AwaitPlayerInput) return;
@@ -459,6 +534,7 @@ namespace BeyondTheBlue.Combat
             if (ActiveUnit.Visuals != null)
                 ActiveUnit.Visuals.SetTemperCoating(PendingTemperTier);
             if (_audio != null) _audio.PlayTemperCharge(PendingTemperTier);
+            RefreshPlayerAimCamera();
             OnBattleStateChanged?.Invoke();
         }
 
@@ -505,6 +581,9 @@ namespace BeyondTheBlue.Combat
             // Never waste Temper Mettle on pure utility/heal skills with no DamageEffectSO!
             int appliedTemper = SkillDealsDamage(chosen) ? Mathf.Min(PendingTemperTier, ActiveUnit.CurrentMettle) : 0;
             CombatUnitRuntime target = ResolveDefaultTarget(ActiveUnit, chosen);
+            _previewedSkillSlot = buttonIndex;
+            if (battleCamera != null)
+                battleCamera.FocusSkillAim(ActiveUnit, target, chosen.TargetType, appliedTemper > 0);
 
             _playerInputTcs.TrySetResult(new PlayerActionChoice
             {
@@ -649,8 +728,9 @@ namespace BeyondTheBlue.Combat
                     SelectedEnemyTarget = EnemyUnits.FirstOrDefault(e => e.IsAlive);
 
                 PendingTemperTier = 0;
+                _previewedSkillSlot = 0;
                 if (unit.Visuals != null) unit.Visuals.SetTemperCoating(0);
-                if (battleCamera != null) battleCamera.FocusOverShoulder(unit, SelectedEnemyTarget);
+                RefreshPlayerAimCamera();
                 SetState(BattleState.AwaitPlayerInput);
                 battleCt.ThrowIfCancellationRequested();
 
@@ -837,6 +917,21 @@ namespace BeyondTheBlue.Combat
                 return;
             }
 
+            if (battleCamera != null && caster.InstanceRoot != null)
+            {
+                if (dealsDamage && focusTarget != null && focusTarget.InstanceRoot != null && focusTarget != caster)
+                {
+                    battleCamera.FocusAttackStrike(
+                        caster.InstanceRoot.transform.position,
+                        focusTarget.InstanceRoot.transform.position,
+                        heavyMove || validTemper > 0);
+                }
+                else if (!dealsDamage)
+                {
+                    battleCamera.FocusSkillAim(caster, focusTarget, skill.TargetType, isTemperCharged: false);
+                }
+            }
+
             if (caster.Visuals != null && focusTarget != null && focusTarget.InstanceRoot != null && focusTarget != caster)
             {
                 await caster.Visuals.PlayAttackDashAsync(
@@ -846,15 +941,21 @@ namespace BeyondTheBlue.Combat
                     ct);
             }
 
+            string casterCharId = caster.CharacterDef != null ? caster.CharacterDef.CharacterId : null;
             if (!isInterruptBurst && caster.Visuals != null)
             {
                 caster.Visuals.TriggerCastAnimation(skill.CastArchetype);
-                if (dealsDamage && _audio != null) _audio.PlaySlashWhoosh(heavyMove);
+                if (dealsDamage && _audio != null)
+                {
+                    _audio.PlaySlashWhoosh(heavyMove);
+                    _audio.PlayWeaponFoley(casterCharId, heavyMove || validTemper > 0);
+                }
                 await Awaitable.WaitForSecondsAsync(0.22f, ct);
             }
             else if (dealsDamage && _audio != null)
             {
                 _audio.PlaySlashWhoosh(heavy: true);
+                _audio.PlayWeaponFoley(casterCharId, heavy: true);
             }
 
             // Spawn Non-Ink Luminous 3D Slash Arc right on the strike frame!
@@ -877,6 +978,16 @@ namespace BeyondTheBlue.Combat
             bool majorImpactHitstop = isInterruptBurst && dealsDamage;
             bool veilShatteredAny = false;
             bool guardBrokenAny = false;
+            bool directionalRecoilTriggered = false;
+
+            Vector3 primaryImpactDir = Vector3.forward;
+            if (caster.InstanceRoot != null && focusTarget != null && focusTarget.InstanceRoot != null && focusTarget != caster)
+            {
+                Vector3 strikeDelta = focusTarget.InstanceRoot.transform.position - caster.InstanceRoot.transform.position;
+                strikeDelta.y = 0f;
+                if (strikeDelta.sqrMagnitude > 1e-4f)
+                    primaryImpactDir = strikeDelta.normalized;
+            }
 
             var ctx = new SkillExecutionContext
             {
@@ -893,6 +1004,19 @@ namespace BeyondTheBlue.Combat
                     if (u != null && u.InstanceRoot != null && _vfx != null)
                         _vfx.SpawnHitFlare(u.InstanceRoot.transform.position, tTier, crit, phased);
                     if (_audio != null) _audio.PlayHitImpact(tTier, crit, phased);
+                    if (battleCamera != null && !phased)
+                    {
+                        Vector3 hitDir = primaryImpactDir;
+                        if (u != null && u.InstanceRoot != null && caster.InstanceRoot != null)
+                        {
+                            Vector3 d = u.InstanceRoot.transform.position - caster.InstanceRoot.transform.position;
+                            d.y = 0f;
+                            if (d.sqrMagnitude > 1e-4f) hitDir = d.normalized;
+                        }
+                        float recoilAmp = (tTier >= 2 || crit) ? 0.28f : (tTier >= 1 || heavyMove ? 0.22f : 0.15f);
+                        battleCamera.TriggerDirectionalRecoil(hitDir, recoilAmp, 0.22f);
+                        directionalRecoilTriggered = true;
+                    }
                 },
                 OnVeilShattered = (u) =>
                 {
@@ -923,8 +1047,14 @@ namespace BeyondTheBlue.Combat
 
             if (battleCamera != null)
             {
-                float shakeAmp = (veilShatteredAny || guardBrokenAny || isInterruptBurst) ? 0.34f : (validTemper > 0 ? 0.18f : 0.08f);
-                battleCamera.TriggerShake(shakeAmp, majorImpactHitstop ? 0.24f : 0.16f);
+                if (veilShatteredAny || guardBrokenAny || isInterruptBurst)
+                {
+                    battleCamera.TriggerDirectionalRecoil(primaryImpactDir, 0.34f, majorImpactHitstop ? 0.26f : 0.22f);
+                }
+                else if (!directionalRecoilTriggered && dealsDamage)
+                {
+                    battleCamera.TriggerDirectionalRecoil(primaryImpactDir, validTemper > 0 ? 0.18f : 0.10f, 0.18f);
+                }
             }
 
             foreach (CombatUnitRuntime t in resolvedTargets)

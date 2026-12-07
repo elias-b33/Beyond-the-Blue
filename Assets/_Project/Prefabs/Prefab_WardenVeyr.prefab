@@ -365,6 +365,12 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
       insertIndex: -1
+      addedObject: {fileID: 6495145505623098333}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4539706650612487202}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
+      insertIndex: -1
       addedObject: {fileID: 997679852767786716}
   m_SourcePrefab: {fileID: 100100000, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
 --- !u!137 &1526938223875399354 stripped
@@ -387,6 +393,45 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
   m_PrefabInstance: {fileID: 6630089597493766467}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &6495145505623098333
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5819678270491055122}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ca5d4d00ee58ad4c9f8e1cd9d887bf7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Character.AnimeSpringBone
+  _windDirection: {x: 0.42, y: 0.06, z: -0.9}
+  _windStrengthMultiplier: 1
+--- !u!114 &4539706650612487202
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5819678270491055122}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b26315f4c913ccf4992326db3f8a0b96, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Character.AnimeFacialExpressionController
+  _faceRenderer: {fileID: 1526938223875399354}
+  _idxBlink: -1
+  _idxBlinkLeft: 4
+  _idxBlinkRight: 5
+  _idxFierce: 9
+  _idxShout: 10
+  _idxSmile: 6
+  _idxWince: 8
+  _indicesBaked: 1
+  _maxEyeYawDeg: 10.5
+  _maxEyePitchDeg: 6.5
+  _breathFrequencyHz: 0.28
+  _breathChestDegrees: 1.15
 --- !u!114 &997679852767786716
 MonoBehaviour:
   m_ObjectHideFlags: 0

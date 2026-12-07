@@ -5,17 +5,21 @@ using UnityEngine;
 namespace BeyondTheBlue.Audio
 {
     /// <summary>
-    /// Milestone 1B: Procedural Layered Anime Combat Audio Service.
-    /// Synthesizes warm filtered whooshes, resonant metallic Temper chimes, sub-bass impact crunches,
-    /// crystalline Phase Veil shatter cascades, and Guard Break armor drops with zero external asset bloat.
-    /// Respects MOVES.md's post-impact sound punch timing (0-45ms delay feel) and cleans up all clips on destroy.
+    /// Procedural Layered Anime Combat, Foley & Gacha Ritual Audio Service.
+    /// Uses a 6-voice round-robin 2D AudioSource pool so overlapping sword slashes, crunches,
+    /// crystal shatters, footsteps, weapon foley, and UI clicks never clobber each other's pitch.
+    /// Synthesizes all clips deterministically with an optional 4-tap synthetic hall reverb & octave shimmer delay.
     /// </summary>
     public class CombatAudioService : MonoBehaviour
     {
         private const int SampleRate = 44100;
+        private const int SfxPoolSize = 6;
 
-        private AudioSource _sfxSource;
-        private AudioSource _layerSource;
+        public static CombatAudioService Instance { get; private set; }
+
+        private AudioSource[] _sfxPool;
+        private float[] _voiceFreeUntil;
+        private int _poolCursor;
         private AudioSource _ambientSource;
         private readonly List<AudioClip> _clips = new List<AudioClip>();
         private float _baseAmbienceVol = 0.24f;
@@ -33,16 +37,30 @@ namespace BeyondTheBlue.Audio
         private AudioClip _clipGuardBreak;
         private AudioClip _clipBurstCutIn;
         private AudioClip _clipSupportChime;
+        private AudioClip _clipPullCharge;
+        private AudioClip _clipPullBreakthrough;
         private AudioClip _clipPullReveal5Star;
         private AudioClip _clipVictoryFanfare;
 
+        // Overworld surface-aware footsteps & hero signature weapon foley
+        private AudioClip _clipFootMarbleStep;
+        private AudioClip _clipFootMarbleLand;
+        private AudioClip _clipFootGrassStep;
+        private AudioClip _clipFootGrassLand;
+        private AudioClip _clipFoleyKael;
+        private AudioClip _clipFoleyRen;
+        private AudioClip _clipFoleyCaelum;
+        private AudioClip _clipFoleyNyx;
+
         private void Awake()
         {
+            if (Instance == null) Instance = this;
             EnsureInitialized();
         }
 
         private void OnDestroy()
         {
+            if (Instance == this) Instance = null;
             foreach (AudioClip c in _clips)
                 if (c != null) Destroy(c);
             _clips.Clear();
@@ -50,23 +68,28 @@ namespace BeyondTheBlue.Audio
 
         public void EnsureInitialized()
         {
-            if (_sfxSource != null) return;
+            if (Instance == null) Instance = this;
+            if (_sfxPool != null) return;
 
             // Ensure scene has an AudioListener (on Main Camera if missing)
             if (FindAnyObjectByType<AudioListener>() == null && Camera.main != null)
                 Camera.main.gameObject.AddComponent<AudioListener>();
 
-            _sfxSource = gameObject.AddComponent<AudioSource>();
-            _sfxSource.playOnAwake = false;
-            _sfxSource.spatialBlend = 0f;
-            _sfxSource.volume = 0.72f;
+            // 6-voice round-robin 2D SFX pool for pitch-independent polyphony
+            _sfxPool = new AudioSource[SfxPoolSize];
+            _voiceFreeUntil = new float[SfxPoolSize];
+            for (int i = 0; i < SfxPoolSize; i++)
+            {
+                AudioSource src = gameObject.AddComponent<AudioSource>();
+                src.playOnAwake = false;
+                src.loop = false;
+                src.spatialBlend = 0f;
+                src.volume = 0.78f;
+                _sfxPool[i] = src;
+                _voiceFreeUntil[i] = 0f;
+            }
 
-            _layerSource = gameObject.AddComponent<AudioSource>();
-            _layerSource.playOnAwake = false;
-            _layerSource.spatialBlend = 0f;
-            _layerSource.volume = 0.78f;
-
-            // Track 4: Warm looping High-Blue Sky Sanctuary Breeze + Distant Pentatonic Wind-Chimes with automatic ducking!
+            // Warm looping High-Blue Sky Sanctuary Breeze + Distant Pentatonic Wind-Chimes with automatic ducking
             _ambientSource = gameObject.AddComponent<AudioSource>();
             _ambientSource.playOnAwake = false;
             _ambientSource.loop = true;
@@ -87,8 +110,26 @@ namespace BeyondTheBlue.Audio
             _clipGuardBreak = BuildGuardBreak();
             _clipBurstCutIn = BuildBurstCutIn();
             _clipSupportChime = BuildSupportChime();
+            _clipPullCharge = BuildPullCharge();
+            _clipPullBreakthrough = BuildPullBreakthrough();
             _clipPullReveal5Star = BuildPullReveal5Star();
             _clipVictoryFanfare = BuildVictoryFanfare();
+
+            _clipFootMarbleStep = BuildMarbleFootstep(isLanding: false);
+            _clipFootMarbleLand = BuildMarbleFootstep(isLanding: true);
+            _clipFootGrassStep = BuildGrassFootstep(isLanding: false);
+            _clipFootGrassLand = BuildGrassFootstep(isLanding: true);
+            _clipFoleyKael = BuildWeaponFoleyKael();
+            _clipFoleyRen = BuildWeaponFoleyRen();
+            _clipFoleyCaelum = BuildWeaponFoleyCaelum();
+            _clipFoleyNyx = BuildWeaponFoleyNyx();
+
+            // Ensure 3D Citadel landmark spatial audio emitters are active in Play Mode
+            if (Application.isPlaying && FindAnyObjectByType<OverworldSpatialAudioController>() == null)
+            {
+                var spatialGo = new GameObject("Citadel_SpatialAudio");
+                spatialGo.AddComponent<OverworldSpatialAudioController>();
+            }
         }
 
         public void PlayUiClick() => Play(_clipUiClick, 0.35f, UnityEngine.Random.Range(0.96f, 1.05f));
@@ -119,8 +160,71 @@ namespace BeyondTheBlue.Audio
         public void PlayGuardBreak() { DuckAmbience(1.10f); PlayLayer(_clipGuardBreak, 0.96f, 1.0f); }
         public void PlayBurstCutIn() { DuckAmbience(1.65f); Play(_clipBurstCutIn, 0.85f, 1.0f); }
         public void PlaySupportChime() => Play(_clipSupportChime, 0.62f, 1.0f);
-        public void PlayPullReveal5Star() { DuckAmbience(2.00f); PlayLayer(_clipPullReveal5Star, 0.92f, 1.0f); }
+
+        public void PlayPullCharge() => PlayPullCharge(isHighTier: false);
+
+        public void PlayPullCharge(bool isHighTier)
+        {
+            DuckAmbience(1.75f);
+            Play(_clipPullCharge, isHighTier ? 0.84f : 0.72f, isHighTier ? 1.04f : 0.98f);
+        }
+
+        public void PlayPullBreakthrough() => PlayPullBreakthrough(isFiveStar: true);
+
+        public void PlayPullBreakthrough(bool isFiveStar)
+        {
+            DuckAmbience(2.10f);
+            PlayLayer(_clipPullBreakthrough, isFiveStar ? 0.94f : 0.76f, isFiveStar ? 1.0f : 0.92f);
+        }
+
+        public void PlayPullReveal5Star() { DuckAmbience(2.40f); PlayLayer(_clipPullReveal5Star, 0.94f, 1.0f); }
         public void PlayVictoryFanfare() { DuckAmbience(2.20f); Play(_clipVictoryFanfare, 0.84f, 1.0f); }
+
+        /// <summary>
+        /// Surface-aware procedural footsteps (crisp resonant sunlit marble vs soft Blossom Garden grass + landing thud).
+        /// </summary>
+        public void PlayFootstep(bool isGrass, bool isSprinting, bool isLanding)
+        {
+            EnsureInitialized();
+            AudioClip clip = isGrass
+                ? (isLanding ? _clipFootGrassLand : _clipFootGrassStep)
+                : (isLanding ? _clipFootMarbleLand : _clipFootMarbleStep);
+
+            float vol = isLanding
+                ? (isGrass ? 0.50f : 0.56f)
+                : (isSprinting ? (isGrass ? 0.38f : 0.42f) : (isGrass ? 0.25f : 0.28f));
+
+            float pitch = isLanding
+                ? UnityEngine.Random.Range(0.88f, 0.96f)
+                : (isSprinting ? UnityEngine.Random.Range(1.00f, 1.10f) : UnityEngine.Random.Range(0.92f, 1.04f));
+
+            Play(clip, vol, pitch);
+        }
+
+        /// <summary>
+        /// Hero-signature weapon foley: Kael steel+ember, Ren katana shing+gale, Caelum liquid glass bell, Nyx astral star-chime.
+        /// </summary>
+        public void PlayWeaponFoley(string characterId, bool heavy)
+        {
+            EnsureInitialized();
+            string id = string.IsNullOrEmpty(characterId) ? string.Empty : characterId.ToLowerInvariant();
+
+            AudioClip clip;
+            if (id.Contains("ren") || id.Contains("vance"))
+                clip = _clipFoleyRen;
+            else if (id.Contains("caelum") || id.Contains("orin"))
+                clip = _clipFoleyCaelum;
+            else if (id.Contains("nyx") || id.Contains("valen"))
+                clip = _clipFoleyNyx;
+            else
+                clip = _clipFoleyKael;
+
+            float vol = heavy ? 0.68f : 0.48f;
+            float pitch = heavy
+                ? UnityEngine.Random.Range(0.90f, 0.96f)
+                : UnityEngine.Random.Range(0.98f, 1.06f);
+            Play(clip, vol, pitch);
+        }
 
         public void DuckAmbience(float durationSec)
         {
@@ -175,20 +279,41 @@ namespace BeyondTheBlue.Audio
             });
         }
 
-        private void Play(AudioClip clip, float vol, float pitch)
-        {
-            EnsureInitialized();
-            if (clip == null || _sfxSource == null) return;
-            _sfxSource.pitch = pitch;
-            _sfxSource.PlayOneShot(clip, vol);
-        }
+        private void Play(AudioClip clip, float vol, float pitch) => PlayPooled(clip, vol, pitch);
+        private void PlayLayer(AudioClip clip, float vol, float pitch) => PlayPooled(clip, vol, pitch);
 
-        private void PlayLayer(AudioClip clip, float vol, float pitch)
+        private void PlayPooled(AudioClip clip, float vol, float pitch)
         {
             EnsureInitialized();
-            if (clip == null || _layerSource == null) return;
-            _layerSource.pitch = pitch;
-            _layerSource.PlayOneShot(clip, vol);
+            if (clip == null || _sfxPool == null || _sfxPool.Length == 0) return;
+
+            float now = Time.unscaledTime;
+            int chosen = -1;
+            for (int offset = 0; offset < _sfxPool.Length; offset++)
+            {
+                int idx = (_poolCursor + offset) % _sfxPool.Length;
+                AudioSource candidate = _sfxPool[idx];
+                if (candidate != null && now >= _voiceFreeUntil[idx] && !candidate.isPlaying)
+                {
+                    chosen = idx;
+                    break;
+                }
+            }
+
+            if (chosen < 0)
+                chosen = _poolCursor;
+
+            _poolCursor = (chosen + 1) % _sfxPool.Length;
+            AudioSource voice = _sfxPool[chosen];
+            if (voice == null) return;
+
+            float safePitch = Mathf.Clamp(pitch, 0.45f, 2.0f);
+            voice.Stop();
+            voice.clip = clip;
+            voice.pitch = safePitch;
+            voice.volume = Mathf.Clamp01(vol);
+            voice.Play();
+            _voiceFreeUntil[chosen] = now + (clip.length / safePitch);
         }
 
         private static float SmoothRange(float edge0, float edge1, float x)
@@ -198,20 +323,118 @@ namespace BeyondTheBlue.Audio
             return t * t * (3f - 2f * t);
         }
 
-        private AudioClip CreateClip(string name, float durationSec, Func<float, float, float> sampleFn)
+        private AudioClip CreateClip(
+            string name,
+            float durationSec,
+            Func<float, float, float> sampleFn,
+            float reverbMix = 0f,
+            float shimmerMix = 0f)
         {
             int len = Mathf.Max(256, Mathf.RoundToInt(durationSec * SampleRate));
-            var data = new float[len];
+            var dry = new float[len];
             for (int i = 0; i < len; i++)
             {
                 float t = (float)i / SampleRate;
                 float u = (float)i / len;
-                data[i] = Mathf.Clamp(sampleFn(t, u), -0.98f, 0.98f);
+                dry[i] = Mathf.Clamp(sampleFn(t, u), -1.25f, 1.25f);
             }
+
+            float[] output = dry;
+            if (reverbMix > 0.001f || shimmerMix > 0.001f)
+            {
+                output = ApplyHallReverbAndShimmer(dry, reverbMix, shimmerMix);
+            }
+            else
+            {
+                for (int i = 0; i < len; i++)
+                    output[i] = Mathf.Clamp(output[i], -0.98f, 0.98f);
+            }
+
             var clip = AudioClip.Create(name, len, 1, SampleRate, false);
-            clip.SetData(data, 0);
+            clip.SetData(output, 0);
             _clips.Add(clip);
             return clip;
+        }
+
+        /// <summary>
+        /// 4-tap mutually-prime synthetic hall reverb with low-pass cathedral damping and octave-up shimmer delay.
+        /// </summary>
+        private static float[] ApplyHallReverbAndShimmer(float[] dry, float reverbMix, float shimmerMix)
+        {
+            int len = dry.Length;
+            var wetBus = new float[len];
+            var outBuf = new float[len];
+
+            // Mutually-prime acoustic hall reflection tap delays (37ms, 71ms, 119ms, 187ms)
+            int[] tapDelays =
+            {
+                Mathf.RoundToInt(0.037f * SampleRate),
+                Mathf.RoundToInt(0.071f * SampleRate),
+                Mathf.RoundToInt(0.119f * SampleRate),
+                Mathf.RoundToInt(0.187f * SampleRate)
+            };
+            float[] tapGains = { 0.44f, 0.33f, 0.24f, 0.17f };
+
+            int shimmerDelayA = Mathf.RoundToInt(0.095f * SampleRate);
+            int shimmerDelayB = Mathf.RoundToInt(0.167f * SampleRate);
+            int grainLen = Mathf.RoundToInt(0.085f * SampleRate);
+
+            float dampLp = 0f;
+            float shimmerLp = 0f;
+            int tailFadeStart = Mathf.RoundToInt(len * 0.94f);
+
+            for (int i = 0; i < len; i++)
+            {
+                float tapSum = 0f;
+                for (int k = 0; k < tapDelays.Length; k++)
+                {
+                    int srcIdx = i - tapDelays[k];
+                    if (srcIdx >= 0)
+                        tapSum += (dry[srcIdx] + wetBus[srcIdx] * 0.36f) * tapGains[k];
+                }
+
+                // Warm hall air absorption low-pass filter
+                dampLp += (tapSum - dampLp) * 0.28f;
+                wetBus[i] = dampLp;
+
+                // Octave-up crystalline shimmer (2x speed windowed grain read with dual offset taps)
+                float shimmer = 0f;
+                if (shimmerMix > 0.001f)
+                {
+                    if (i > shimmerDelayA)
+                    {
+                        int rel = i - shimmerDelayA;
+                        int blockStart = (rel / grainLen) * grainLen;
+                        int phase = rel - blockStart;
+                        float win = Mathf.Sin(Mathf.PI * phase / grainLen);
+                        int readIdx = blockStart + (phase * 2) % grainLen;
+                        if (readIdx >= 0 && readIdx < len)
+                            shimmer += dry[readIdx] * win * 0.65f;
+                    }
+                    if (i > shimmerDelayB)
+                    {
+                        int rel = i - shimmerDelayB;
+                        int halfShift = grainLen / 2;
+                        int blockStart = ((rel + halfShift) / grainLen) * grainLen;
+                        int phase = (rel + halfShift) - blockStart;
+                        float win = Mathf.Sin(Mathf.PI * phase / grainLen);
+                        int readIdx = Mathf.Max(0, blockStart - halfShift) + (phase * 2) % grainLen;
+                        if (readIdx >= 0 && readIdx < len)
+                            shimmer += dry[readIdx] * win * 0.45f;
+                    }
+                    shimmerLp += (shimmer - shimmerLp) * 0.42f;
+                }
+
+                float combined = dry[i] + dampLp * reverbMix + shimmerLp * shimmerMix;
+                if (i >= tailFadeStart)
+                {
+                    float fade = 1f - (float)(i - tailFadeStart) / Mathf.Max(1, len - tailFadeStart);
+                    combined *= fade;
+                }
+                outBuf[i] = Mathf.Clamp((float)Math.Tanh(combined), -0.98f, 0.98f);
+            }
+
+            return outBuf;
         }
 
         private AudioClip BuildUiClick()
@@ -227,7 +450,7 @@ namespace BeyondTheBlue.Audio
         private AudioClip BuildTemperChime(int tier)
         {
             float baseFreq = tier >= 2 ? 523.25f : 440f; // C5 vs A4 golden harmonic fifths
-            return CreateClip($"SFX_TemperT{tier}", 0.44f, (t, u) =>
+            return CreateClip($"SFX_TemperT{tier}", 0.56f, (t, u) =>
             {
                 float env = SmoothRange(0f, 0.02f, t) * Mathf.Exp(-t * 6.5f);
                 float sub = Mathf.Sin(2f * Mathf.PI * (baseFreq * 0.25f) * t) * 0.35f;
@@ -235,7 +458,7 @@ namespace BeyondTheBlue.Audio
                 float h2 = Mathf.Sin(2f * Mathf.PI * (baseFreq * 1.498f) * t) * 0.34f;
                 float h3 = Mathf.Sin(2f * Mathf.PI * (baseFreq * 2.0f) * t) * (tier >= 2 ? 0.30f : 0.16f);
                 return (sub + h1 + h2 + h3) * env * 0.72f;
-            });
+            }, reverbMix: 0.24f, shimmerMix: tier >= 2 ? 0.14f : 0.05f);
         }
 
         private AudioClip BuildWhoosh(bool heavy)
@@ -297,7 +520,7 @@ namespace BeyondTheBlue.Audio
         {
             var rng = new System.Random(305);
             float[] crystalFreqs = { 1318f, 1760f, 2349f, 2793f, 3520f };
-            return CreateClip("SFX_VeilShatter", 0.68f, (t, u) =>
+            return CreateClip("SFX_VeilShatter", 0.82f, (t, u) =>
             {
                 // Deep shatter impact + sparkling cascading glass/crystal harmonics!
                 float boom = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(140f, 42f, Mathf.Pow(u, 0.4f)) * t) * Mathf.Exp(-t * 8f) * 0.65f;
@@ -313,14 +536,14 @@ namespace BeyondTheBlue.Audio
                 }
                 float crackle = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 16f) * 0.38f;
                 return (float)Math.Tanh((boom + shimmer + crackle) * 1.1f);
-            });
+            }, reverbMix: 0.28f, shimmerMix: 0.12f);
         }
 
         private AudioClip BuildGuardBreak()
         {
             var rng = new System.Random(406);
             float lp = 0f;
-            return CreateClip("SFX_GuardBreak", 0.65f, (t, u) =>
+            return CreateClip("SFX_GuardBreak", 0.76f, (t, u) =>
             {
                 // Heavy resonant armor-shatter sub-drop + heroic golden brass chord!
                 float dropFreq = Mathf.Lerp(180f, 34f, Mathf.Pow(u, 0.35f));
@@ -331,12 +554,12 @@ namespace BeyondTheBlue.Audio
                 float brass = (Mathf.Sin(2f * Mathf.PI * 392f * t) + Mathf.Sin(2f * Mathf.PI * 587.33f * t) * 0.7f + Mathf.Sin(2f * Mathf.PI * 784f * t) * 0.45f)
                     * Mathf.Exp(-t * 5.2f) * 0.28f;
                 return (float)Math.Tanh((sub + crack + brass) * 1.05f);
-            });
+            }, reverbMix: 0.25f, shimmerMix: 0.08f);
         }
 
         private AudioClip BuildBurstCutIn()
         {
-            return CreateClip("SFX_BurstCutIn", 0.75f, (t, u) =>
+            return CreateClip("SFX_BurstCutIn", 0.90f, (t, u) =>
             {
                 // Dramatic anime rising resonant swell -> triumphant harmonic peak
                 float riseEnv = SmoothRange(0f, 0.42f, u) * Mathf.Exp(-Mathf.Max(0f, t - 0.32f) * 5.2f);
@@ -345,45 +568,124 @@ namespace BeyondTheBlue.Audio
                 float s2 = Mathf.Sin(2f * Mathf.PI * (freq * 1.5f) * t) * 0.55f;
                 float s3 = Mathf.Sin(2f * Mathf.PI * (freq * 2.0f) * t) * 0.32f;
                 return (float)Math.Tanh((s1 + s2 + s3) * riseEnv * 0.62f);
-            });
+            }, reverbMix: 0.32f, shimmerMix: 0.16f);
         }
 
         private AudioClip BuildSupportChime()
         {
-            return CreateClip("SFX_SupportChime", 0.48f, (t, u) =>
+            return CreateClip("SFX_SupportChime", 0.68f, (t, u) =>
             {
                 float env = SmoothRange(0f, 0.03f, t) * Mathf.Exp(-t * 5.5f);
                 float a = Mathf.Sin(2f * Mathf.PI * 523.25f * t) * 0.40f;
                 float b = Mathf.Sin(2f * Mathf.PI * 659.25f * t) * 0.35f;
                 float c = Mathf.Sin(2f * Mathf.PI * 783.99f * t) * 0.30f;
                 return (a + b + c) * env * 0.65f;
-            });
+            }, reverbMix: 0.32f, shimmerMix: 0.14f);
+        }
+
+        private AudioClip BuildPullCharge()
+        {
+            // Ascending celestial gate charge with harp-like harmonic shimmer & 4-tap hall reverb
+            float[] arp = { 293.66f, 440.00f, 554.37f, 659.25f, 880.00f, 1108.73f, 1318.51f };
+            var rng = new System.Random(510);
+            float airLp = 0f;
+            return CreateClip("SFX_PullCharge", 1.65f, (t, u) =>
+            {
+                float swell = SmoothRange(0f, 0.72f, u) * SmoothRange(1.0f, 0.84f, u);
+                float riseFreq = Mathf.Lerp(146.83f, 293.66f, Mathf.Pow(u, 1.35f));
+                float pad = (Mathf.Sin(2f * Mathf.PI * riseFreq * t) * 0.32f
+                           + Mathf.Sin(2f * Mathf.PI * (riseFreq * 1.5f) * t) * 0.22f
+                           + Mathf.Sin(2f * Mathf.PI * (riseFreq * 2.0f) * t) * 0.14f) * swell;
+
+                float chime = 0f;
+                for (int i = 0; i < arp.Length; i++)
+                {
+                    float start = 0.08f + i * 0.14f;
+                    if (t > start)
+                    {
+                        float dt = t - start;
+                        float env = SmoothRange(0f, 0.015f, dt) * Mathf.Exp(-dt * 4.2f);
+                        chime += (Mathf.Sin(2f * Mathf.PI * arp[i] * dt) + 0.35f * Mathf.Sin(2f * Mathf.PI * arp[i] * 2f * dt)) * env * 0.16f;
+                    }
+                }
+
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                airLp += (noise - airLp) * Mathf.Lerp(0.03f, 0.18f, u);
+                float windRise = airLp * swell * 0.26f;
+
+                return (pad + chime + windRise) * 0.85f;
+            }, reverbMix: 0.44f, shimmerMix: 0.24f);
+        }
+
+        private AudioClip BuildPullBreakthrough()
+        {
+            // Star-rift breakthrough crack + radiant golden harmonic bloom through hall reverb + octave shimmer
+            var rng = new System.Random(511);
+            float lp = 0f;
+            float[] crystalBurst = { 1046.50f, 1318.51f, 1567.98f, 1975.53f, 2349.32f, 3135.96f };
+            return CreateClip("SFX_PullBreakthrough", 1.55f, (t, u) =>
+            {
+                float subFreq = Mathf.Lerp(170f, 44f, Mathf.Pow(u, 0.35f));
+                float sub = Mathf.Sin(2f * Mathf.PI * subFreq * t) * Mathf.Exp(-t * 4.2f) * 0.72f;
+
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp += (noise - lp) * 0.35f;
+                float slashCrack = lp * Mathf.Exp(-t * 22f) * 0.62f;
+
+                // Radiant golden chord bloom (C4 + G4 + D5 + E5)
+                float bloomEnv = SmoothRange(0.01f, 0.07f, t) * Mathf.Exp(-t * 2.4f);
+                float bloom = (Mathf.Sin(2f * Mathf.PI * 261.63f * t) * 0.26f
+                             + Mathf.Sin(2f * Mathf.PI * 392.00f * t) * 0.24f
+                             + Mathf.Sin(2f * Mathf.PI * 587.33f * t) * 0.20f
+                             + Mathf.Sin(2f * Mathf.PI * 659.25f * t) * 0.16f) * bloomEnv;
+
+                float sparkle = 0f;
+                for (int i = 0; i < crystalBurst.Length; i++)
+                {
+                    float start = 0.02f + i * 0.032f;
+                    if (t > start)
+                    {
+                        float dt = t - start;
+                        sparkle += Mathf.Sin(2f * Mathf.PI * crystalBurst[i] * dt) * Mathf.Exp(-dt * (3.6f + i * 0.45f)) * 0.14f;
+                    }
+                }
+
+                return (sub + slashCrack + bloom + sparkle) * 0.92f;
+            }, reverbMix: 0.50f, shimmerMix: 0.32f);
         }
 
         private AudioClip BuildPullReveal5Star()
         {
-            float[] notes = { 523.25f, 659.25f, 783.99f, 1046.50f, 1318.51f, 1567.98f };
-            return CreateClip("SFX_PullReveal5Star", 1.35f, (t, u) =>
+            // Celestial HSR 5-star major-9th bell cascade + cathedral sub pedal + lush 4-tap hall reverb & shimmer!
+            float[] notes = { 523.25f, 659.25f, 783.99f, 987.77f, 1174.66f, 1318.51f, 1567.98f, 2093.00f };
+            return CreateClip("SFX_PullReveal5Star", 2.15f, (t, u) =>
             {
-                float sub = Mathf.Sin(2f * Mathf.PI * 130.81f * t) * Mathf.Exp(-t * 2.4f) * 0.45f;
+                float sub = (Mathf.Sin(2f * Mathf.PI * 130.81f * t) * 0.34f
+                           + Mathf.Sin(2f * Mathf.PI * 196.00f * t) * 0.22f)
+                           * SmoothRange(0f, 0.04f, t) * Mathf.Exp(-t * 1.75f);
+
                 float chime = 0f;
                 for (int i = 0; i < notes.Length; i++)
                 {
-                    float start = i * 0.055f;
+                    float start = i * 0.052f;
                     if (t > start)
                     {
                         float dt = t - start;
-                        chime += Mathf.Sin(2f * Mathf.PI * notes[i] * dt) * Mathf.Exp(-dt * (2.6f + i * 0.35f)) * 0.24f;
+                        float env = SmoothRange(0f, 0.012f, dt) * Mathf.Exp(-dt * (2.1f + i * 0.22f));
+                        float fundamental = Mathf.Sin(2f * Mathf.PI * notes[i] * dt);
+                        float bellOvertone = Mathf.Sin(2f * Mathf.PI * (notes[i] * 2.0f) * dt) * 0.30f
+                                           + Mathf.Sin(2f * Mathf.PI * (notes[i] * 3.01f) * dt) * 0.12f * Mathf.Exp(-dt * 6f);
+                        chime += (fundamental + bellOvertone) * env * 0.17f;
                     }
                 }
-                return (float)Math.Tanh((sub + chime) * 1.08f);
-            });
+                return (sub + chime) * 0.96f;
+            }, reverbMix: 0.56f, shimmerMix: 0.38f);
         }
 
         private AudioClip BuildVictoryFanfare()
         {
             float[] notes = { 392.00f, 493.88f, 587.33f, 783.99f };
-            return CreateClip("SFX_VictoryFanfare", 1.15f, (t, u) =>
+            return CreateClip("SFX_VictoryFanfare", 1.45f, (t, u) =>
             {
                 float chord = 0f;
                 for (int i = 0; i < notes.Length; i++)
@@ -396,8 +698,152 @@ namespace BeyondTheBlue.Audio
                         chord += (Mathf.Sin(2f * Mathf.PI * notes[i] * dt) + 0.35f * Mathf.Sin(2f * Mathf.PI * notes[i] * 2f * dt)) * env * 0.26f;
                     }
                 }
-                return (float)Math.Tanh(chord * 1.1f);
+                return chord * 0.95f;
+            }, reverbMix: 0.34f, shimmerMix: 0.14f);
+        }
+
+        private AudioClip BuildMarbleFootstep(bool isLanding)
+        {
+            var rng = new System.Random(isLanding ? 602 : 601);
+            float lp = 0f;
+            float hpPrev = 0f;
+            float dur = isLanding ? 0.16f : 0.095f;
+            return CreateClip(isLanding ? "SFX_FootMarbleLand" : "SFX_FootMarbleStep", dur, (t, u) =>
+            {
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                // Band-shaped crisp stone tap transient
+                lp += (noise - lp) * (isLanding ? 0.42f : 0.55f);
+                float highClick = lp - hpPrev * 0.72f;
+                hpPrev = lp;
+
+                float tapEnv = Mathf.Exp(-t * (isLanding ? 48f : 72f));
+                float stoneTap = highClick * tapEnv * (isLanding ? 0.95f : 0.78f);
+
+                // Resonant sunlit marble hall tone
+                float stoneRes = (Mathf.Sin(2f * Mathf.PI * 440f * t) * 0.22f
+                                + Mathf.Sin(2f * Mathf.PI * 860f * t) * 0.14f) * Mathf.Exp(-t * 36f);
+
+                // Deeper boot heel thud on landing
+                float thud = isLanding
+                    ? Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(145f, 52f, Mathf.Pow(u, 0.45f)) * t) * Mathf.Exp(-t * 20f) * 0.72f
+                    : Mathf.Sin(2f * Mathf.PI * 165f * t) * Mathf.Exp(-t * 52f) * 0.24f;
+
+                return (float)Math.Tanh((stoneTap + stoneRes + thud) * 1.08f);
+            }, reverbMix: isLanding ? 0.18f : 0.12f, shimmerMix: 0f);
+        }
+
+        private AudioClip BuildGrassFootstep(bool isLanding)
+        {
+            var rng = new System.Random(isLanding ? 612 : 611);
+            float lp1 = 0f;
+            float lp2 = 0f;
+            float dur = isLanding ? 0.19f : 0.125f;
+            return CreateClip(isLanding ? "SFX_FootGrassLand" : "SFX_FootGrassStep", dur, (t, u) =>
+            {
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                // Velvety mid-high grass & petal brush rustle
+                lp1 += (noise - lp1) * 0.30f;
+                lp2 += (lp1 - lp2) * 0.06f;
+                float brush = (lp1 - lp2) * SmoothRange(0f, 0.012f, t) * Mathf.Exp(-t * (isLanding ? 18f : 26f)) * 1.25f;
+
+                // Soft cushioned earth pat / landing thud
+                float thudFreq = isLanding ? Mathf.Lerp(115f, 40f, Mathf.Pow(u, 0.5f)) : 96f;
+                float thud = Mathf.Sin(2f * Mathf.PI * thudFreq * t) * Mathf.Exp(-t * (isLanding ? 18f : 34f)) * (isLanding ? 0.68f : 0.26f);
+
+                return (float)Math.Tanh((brush + thud) * 0.95f);
             });
+        }
+
+        private AudioClip BuildWeaponFoleyKael()
+        {
+            // Kael: Heavy forged steel halberd ring + sizzling molten ember crackle
+            var rng = new System.Random(701);
+            float lp = 0f;
+            return CreateClip("SFX_FoleyKael", 0.42f, (t, u) =>
+            {
+                float ringEnv = SmoothRange(0f, 0.012f, t) * Mathf.Exp(-t * 7.5f);
+                float steel = (Mathf.Sin(2f * Mathf.PI * 620f * t) * 0.34f
+                             + Mathf.Sin(2f * Mathf.PI * 1345f * t) * 0.26f
+                             + Mathf.Sin(2f * Mathf.PI * 2180f * t) * 0.16f) * ringEnv;
+
+                float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp += (n - lp) * 0.24f;
+                float thermalSwell = lp * Mathf.Pow(Mathf.Sin(u * Mathf.PI), 1.2f) * 0.38f;
+                // Crisp molten spark crackle pops
+                float sparkGate = rng.NextDouble() > 0.985 ? 1f : 0f;
+                float emberCrackle = n * sparkGate * Mathf.Exp(-t * 4.5f) * 0.85f;
+
+                return (steel + thermalSwell + emberCrackle) * 0.92f;
+            }, reverbMix: 0.16f, shimmerMix: 0f);
+        }
+
+        private AudioClip BuildWeaponFoleyRen()
+        {
+            // Ren: Razor katana "shing" + crisp gale wind slice
+            var rng = new System.Random(702);
+            float lp = 0f;
+            return CreateClip("SFX_FoleyRen", 0.36f, (t, u) =>
+            {
+                float shingEnv = SmoothRange(0f, 0.008f, t) * Mathf.Exp(-t * 10.5f);
+                float sweep = Mathf.Lerp(1.08f, 0.96f, u);
+                float katana = (Mathf.Sin(2f * Mathf.PI * 2380f * sweep * t) * 0.30f
+                              + Mathf.Sin(2f * Mathf.PI * 3840f * sweep * t) * 0.24f
+                              + Mathf.Sin(2f * Mathf.PI * 5180f * sweep * t) * 0.14f) * shingEnv;
+
+                float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float cutoff = Mathf.Lerp(0.18f, 0.52f, Mathf.Sin(u * Mathf.PI));
+                lp += (n - lp) * cutoff;
+                float galeSlice = (n - lp * 0.45f) * Mathf.Pow(Mathf.Sin(u * Mathf.PI), 1.4f) * 0.44f;
+                float whistle = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(920f, 380f, u) * t) * Mathf.Pow(Mathf.Sin(u * Mathf.PI), 1.6f) * 0.18f;
+
+                return (katana + galeSlice + whistle) * 0.88f;
+            }, reverbMix: 0.14f, shimmerMix: 0f);
+        }
+
+        private AudioClip BuildWeaponFoleyCaelum()
+        {
+            // Caelum: Liquid glass bell + silky hydro swoosh
+            var rng = new System.Random(703);
+            float lp = 0f;
+            return CreateClip("SFX_FoleyCaelum", 0.46f, (t, u) =>
+            {
+                float bellEnv = SmoothRange(0f, 0.018f, t) * Mathf.Exp(-t * 6.2f);
+                float vibrato = 1f + 0.008f * Mathf.Sin(2f * Mathf.PI * 14f * t);
+                float glassBell = (Mathf.Sin(2f * Mathf.PI * 987.77f * vibrato * t) * 0.30f
+                                 + Mathf.Sin(2f * Mathf.PI * 1479.98f * vibrato * t) * 0.24f
+                                 + Mathf.Sin(2f * Mathf.PI * 2217.46f * t) * 0.14f) * bellEnv;
+
+                float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp += (n - lp) * Mathf.Lerp(0.08f, 0.26f, Mathf.Sin(u * Mathf.PI));
+                float hydroSwoosh = lp * Mathf.Pow(Mathf.Sin(u * Mathf.PI), 1.15f) * 0.56f;
+                float droplet = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(780f, 1620f, u) * t) * Mathf.Exp(-Mathf.Abs(t - 0.11f) * 42f) * 0.18f;
+
+                return (glassBell + hydroSwoosh + droplet) * 0.88f;
+            }, reverbMix: 0.26f, shimmerMix: 0.10f);
+        }
+
+        private AudioClip BuildWeaponFoleyNyx()
+        {
+            // Nyx: Crystalline star-chime + ethereal astral shimmer
+            float[] starNotes = { 1174.66f, 1760.00f, 2349.32f, 3135.96f };
+            return CreateClip("SFX_FoleyNyx", 0.58f, (t, u) =>
+            {
+                float chime = 0f;
+                for (int i = 0; i < starNotes.Length; i++)
+                {
+                    float delay = i * 0.024f;
+                    if (t > delay)
+                    {
+                        float dt = t - delay;
+                        float env = SmoothRange(0f, 0.010f, dt) * Mathf.Exp(-dt * (5.2f + i * 0.8f));
+                        chime += Mathf.Sin(2f * Mathf.PI * starNotes[i] * dt) * env * 0.22f;
+                    }
+                }
+                float ethereal = (Mathf.Sin(2f * Mathf.PI * 587.33f * t) * 0.18f
+                                + Mathf.Sin(2f * Mathf.PI * 880.00f * t) * 0.14f)
+                                * SmoothRange(0f, 0.04f, t) * Mathf.Exp(-t * 4.5f);
+                return (chime + ethereal) * 0.90f;
+            }, reverbMix: 0.36f, shimmerMix: 0.24f);
         }
     }
 }

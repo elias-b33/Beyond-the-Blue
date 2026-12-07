@@ -10,16 +10,18 @@ using UnityEngine;
 namespace BeyondTheBlue.Combat
 {
     /// <summary>
-    /// 5-Star Gacha Ultimate Cinematic Director (Cancellation-Safe Unity 6 Awaitable Sequencer).
+    /// Phase 3 5-Star Gacha Ultimate Cinematic Director (Cancellation-Safe Unity 6 Awaitable Sequencer).
     /// Orchestrates Soraia Kael's 4-beat "Decree: Gatebreaker" (~3.1s):
-    ///   Beat 1 (0.00-0.85s): Decree Callout + Dutch-angle telephoto orbit + Decree Domain sky dim + Banner
-    ///   Beat 2 (0.85-1.58s): Airborne Valkyrie Sky-Leap Apex against the dimmed starry Meridian Gate
-    ///   Beat 3 (1.58-2.30s): 40ms tension silence -> Lightning Plunge Cleave + Sky-Cleaving Crescent Wave + 55ms Hitstop
-    ///   Beat 4 (2.30-3.05s): Daylight restoration + Heroine landing settle + Overview glide
+    ///   Beat 1 (0.00-0.85s): Decree Callout + Camera-Backed Halo (never slices Kael's face!) + Forward+ Fiery Rim/Key Light + Domain Dim
+    ///   Beat 2 (0.85-1.58s): Airborne Valkyrie Sky-Leap Apex + Fresnel Vortex Pillar + Electric-Cyan Arcs + Dynamic Fiery Key Light
+    ///   Beat 3 (1.58-2.30s): 40ms tension silence -> Plunge Contact -> 2-Beat Anime Impact Frame (52ms) -> Sky Cleave + 8-Pt Needles + Lingering Embers
+    ///   Beat 4 (2.30-3.05s): Daylight restoration + Dynamic light fade + Heroine landing settle + Overview glide
     /// Also gracefully drives ally 2-beat Ultimates with guaranteed cleanup on abort/reset.
     /// </summary>
     public class UltimateDirector : MonoBehaviour
     {
+        private static readonly Color ColFieryRimKeyLight = new Color(1.00f, 0.549f, 0.180f, 1f); // #FF8C2E
+
         public async Awaitable PlayUltimateSequenceAsync(
             CombatUnitRuntime caster,
             CombatUnitRuntime focusTarget,
@@ -58,6 +60,9 @@ namespace BeyondTheBlue.Combat
             bool isGatebreaker = dealsDamage && caster.CharacterDef != null && caster.CharacterDef.CharacterId == "char_soraia_kael";
             bool executedEffects = false;
 
+            Camera worldCam = cam != null ? cam.GetComponent<Camera>() : Camera.main;
+            AnimeImpactFrameController impactFrame = AnimeImpactFrameController.EnsureInstance(worldCam);
+
             try
             {
                 // Hide gameplay HUD & selection disc (never float the cyan turn ring into the sky!)
@@ -73,10 +78,10 @@ namespace BeyondTheBlue.Combat
                 if (isGatebreaker)
                 {
                     // ===== BEAT 1: DECREE CALLOUT (0.00s - 0.85s) =====
+                    // Camera-backed golden-crimson + electric-cyan halo (never slices Kael's face!) — no obstructing pillar over Kael's close-up!
                     if (vfx != null)
                     {
                         vfx.SpawnDecreeHalo(homePos, accent, duration: 0.92f);
-                        vfx.SpawnUltimateCutIn(homePos, accent);
                     }
 
                     Vector3 beat1CamStart = homePos + fwd * 2.55f + right * 0.95f + Vector3.up * 1.25f;
@@ -89,10 +94,17 @@ namespace BeyondTheBlue.Combat
                         if (atmo != null)
                         {
                             atmo.SetDecreeDomainDim(Mathf.Lerp(0f, 0.90f, Mathf.Clamp01(t * 2.2f)));
-                            atmo.SetKeystoneColor(Color.Lerp(new Color(0.28f, 1.85f, 2.55f), new Color(3.4f, 1.8f, 0.35f), e));
+                            atmo.SetKeystoneColor(Color.Lerp(new Color(0.28f, 1.85f, 2.55f), new Color(3.6f, 1.25f, 0.16f), e));
                         }
                         if (cam != null)
                             cam.SetCinematicPose(Vector3.Lerp(beat1CamStart, beat1CamEnd, e), beat1Look, Mathf.Lerp(38f, 34f, e), Mathf.Lerp(-7f, -4f, e), 14f);
+
+                        // Drive Forward+ Dynamic Fiery Rim/Key Point Light (#FF8C2E, intensity 6.5, range 7.5m) on Kael's 3/4 face/armor side!
+                        if (vfx != null && casterTr != null)
+                        {
+                            Vector3 keyPos = casterTr.position + fwd * 1.05f + right * Mathf.Lerp(0.65f, -0.35f, e) + Vector3.up * 1.72f;
+                            vfx.SetDynamicVfxLight(keyPos, ColFieryRimKeyLight, intensity: 6.5f, range: 7.5f);
+                        }
                     }, ct);
 
                     // ===== BEAT 2: AIRBORNE VALKYRIE SKY-APEX COIL (0.84s - 1.56s) =====
@@ -115,6 +127,13 @@ namespace BeyondTheBlue.Combat
                         Vector3 camPos = pos + fwd * 2.15f + right * 2.10f - Vector3.up * 0.85f;
                         camPos.y = Mathf.Max(0.85f, camPos.y);
                         if (cam != null) cam.SetCinematicPose(camPos, pos + Vector3.up * 0.95f, Mathf.Lerp(40f, 45f, t), 5f, 12f);
+
+                        // Track Kael across Beat 2 sky-leap with Forward+ fiery key/rim point light!
+                        if (vfx != null)
+                        {
+                            Vector3 apexKeyPos = pos + fwd * 0.95f + right * 0.85f + Vector3.up * 0.95f;
+                            vfx.SetDynamicVfxLight(apexKeyPos, ColFieryRimKeyLight, intensity: 6.5f, range: 7.5f);
+                        }
                     }, ct);
 
                     await WaitRealtimeSafeAsync(0.040f, ct);
@@ -127,13 +146,27 @@ namespace BeyondTheBlue.Combat
                     await AnimateIntervalAsync(0.11f, t =>
                     {
                         float snap = t * t;
-                        if (casterTr != null) casterTr.position = Vector3.Lerp(plungeStart, strikePos, snap);
+                        if (casterTr != null)
+                        {
+                            casterTr.position = Vector3.Lerp(plungeStart, strikePos, snap);
+                            if (vfx != null)
+                                vfx.SetDynamicVfxLight(casterTr.position + right * 0.75f + Vector3.up * 1.45f, ColFieryRimKeyLight, intensity: 6.5f, range: 7.5f);
+                        }
                         if (cam != null) cam.SetCinematicPose(impactCamStart, targetPos + Vector3.up * 1.25f, 58f, -3f, 22f);
                     }, ct);
 
+                    // 2-Beat Sakuga Anime Impact Frame right at plunge contact (52ms, BEFORE UI_OverlayCamera, snaps straight into blazing color!)
+                    if (impactFrame != null)
+                        impactFrame.TriggerImpactFrame(targetPos + Vector3.up * 1.25f, duration: 0.052f);
+
                     executedEffects = true;
                     onImpactExecuteEffects?.Invoke();
-                    if (vfx != null) vfx.SpawnGatebreakerSkyCleave(targetPos, fwd);
+                    if (vfx != null)
+                    {
+                        vfx.SpawnGatebreakerSkyCleave(targetPos, fwd);
+                        vfx.SetDynamicVfxLight(Vector3.Lerp(strikePos, targetPos, 0.45f) + right * 0.65f + Vector3.up * 1.75f,
+                            ColFieryRimKeyLight, intensity: 7.2f, range: 8.5f);
+                    }
                     if (atmo != null) atmo.TriggerImpactPulse(chromaticIntensity: 0.62f, lensDistortion: -0.24f, exposureFlash: 0.52f, duration: 0.28f);
                     if (audio != null) audio.PlayGuardBreak();
                     if (cam != null)
@@ -155,6 +188,11 @@ namespace BeyondTheBlue.Combat
                             if (t > 0.7f) atmo.ResetKeystoneColor();
                         }
                         if (casterTr != null) casterTr.position = Vector3.Lerp(strikePos, homePos, e);
+                        if (vfx != null && casterTr != null)
+                        {
+                            float lightFade = Mathf.Lerp(6.5f, 0f, e);
+                            vfx.SetDynamicVfxLight(casterTr.position + fwd * 0.8f + Vector3.up * 1.6f, ColFieryRimKeyLight, intensity: lightFade, range: 7.5f);
+                        }
                     }, ct);
                 }
                 else
@@ -165,11 +203,16 @@ namespace BeyondTheBlue.Combat
                     {
                         if (atmo != null) atmo.SetDecreeDomainDim(Mathf.Lerp(0f, 0.65f, Mathf.Clamp01(t * 2f)));
                         if (cam != null) cam.SetCinematicPose(cPos, homePos + Vector3.up * 1.2f, 40f, -4f, 11f);
+                        if (vfx != null)
+                            vfx.SetDynamicVfxLight(homePos + fwd * 1.0f + right * 0.55f + Vector3.up * 1.65f, accent, intensity: 5.5f, range: 7.0f);
                     }, ct);
 
                     Vector3 widePos = targetPos - fwd * 5.0f + right * 2.4f + Vector3.up * 2.5f;
                     if (cam != null) cam.SetCinematicPose(widePos, targetPos + Vector3.up * 1.2f, 52f, 0f, 10f);
                     await WaitRealtimeSafeAsync(0.24f, ct);
+
+                    if (dealsDamage && impactFrame != null)
+                        impactFrame.TriggerImpactFrame(targetPos + Vector3.up * 1.25f, duration: 0.048f);
 
                     executedEffects = true;
                     onImpactExecuteEffects?.Invoke();
@@ -188,13 +231,18 @@ namespace BeyondTheBlue.Combat
                     await AnimateIntervalAsync(0.35f, t =>
                     {
                         if (atmo != null) atmo.SetDecreeDomainDim(Mathf.Lerp(0.65f, 0f, t));
+                        if (vfx != null)
+                            vfx.SetDynamicVfxLight(homePos + fwd * 0.8f + Vector3.up * 1.6f, accent, intensity: Mathf.Lerp(5.5f, 0f, t), range: 7.0f);
                     }, ct);
                 }
             }
             finally
             {
-                // Always restore timeScale, caster rig state, and cut-in banner!
+                // Always restore timeScale, impact frame, fiery dynamic light, caster rig state, and cut-in banner!
                 Time.timeScale = 1f;
+                if (impactFrame != null) impactFrame.ClearImpactFrame();
+                if (vfx != null) vfx.ClearDynamicVfxLight();
+
                 if (!executedEffects && !ct.IsCancellationRequested)
                     onImpactExecuteEffects?.Invoke();
                 if (casterTr != null) casterTr.position = homePos;

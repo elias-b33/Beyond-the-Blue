@@ -371,6 +371,18 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4275fea624ef99d4696661596b32c51f, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8616914159637068899}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4275fea624ef99d4696661596b32c51f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8809985508992539762}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4275fea624ef99d4696661596b32c51f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6661225133063092825}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4275fea624ef99d4696661596b32c51f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2439775767022513703}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4275fea624ef99d4696661596b32c51f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7150144575233947479}
   m_SourcePrefab: {fileID: 100100000, guid: 4275fea624ef99d4696661596b32c51f, type: 3}
 --- !u!4 &2257010326351015051 stripped
 Transform:
@@ -416,6 +428,87 @@ MonoBehaviour:
   shiftWingsObject: {fileID: 0}
   temperAuraObject: {fileID: 1028199649762491456}
   selectionRingObject: {fileID: 2258838023892067020}
+--- !u!114 &8809985508992539762
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7980325984786926630}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ca5d4d00ee58ad4c9f8e1cd9d887bf7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Character.AnimeSpringBone
+  _windDirection: {x: 0.42, y: 0.06, z: -0.9}
+  _windStrengthMultiplier: 1
+--- !u!114 &6661225133063092825
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7980325984786926630}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b26315f4c913ccf4992326db3f8a0b96, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Character.AnimeFacialExpressionController
+  _faceRenderer: {fileID: 0}
+  _idxBlink: -1
+  _idxBlinkLeft: -1
+  _idxBlinkRight: -1
+  _idxFierce: -1
+  _idxShout: -1
+  _idxSmile: -1
+  _idxWince: -1
+  _indicesBaked: 1
+  _maxEyeYawDeg: 10.5
+  _maxEyePitchDeg: 6.5
+  _breathFrequencyHz: 0.28
+  _breathChestDegrees: 1.15
+--- !u!114 &2439775767022513703
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7980325984786926630}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 345ebfc4b16097a42ba02098f43d1f25, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Character.HeroIdentityController
+  _heroId: char_soraia_kael
+  _floatingFocusOrbitPivot: {fileID: 0}
+  _bobAmplitude: 0.046
+  _bobFrequency: 1.45
+  _outerRingSpinDegPerSec: 22
+  _innerRingCounterSpinDegPerSec: -48
+  _coreSpinDegPerSec: 68
+--- !u!114 &7150144575233947479
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7980325984786926630}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43f8001c1dfe3d64ba1ee4826a1cc221, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.VFX.WeaponTrailController
+  weaponRootSocket: {fileID: 0}
+  weaponTipSocket: {fileID: 0}
+  weaponRendererOverride: {fileID: 0}
+  erosionSlashShader: {fileID: 0}
+  slashBrushMask: {fileID: 0}
+  voronoiNoiseTex: {fileID: 0}
+  elementType: 5
+  temperTier: 0
+  sampleLifetime: 0.24
+  fadeOutDuration: 0.16
+  minSampleMoveDistance: 0.018
 --- !u!4 &8102647605220400716 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -7922716906059813061, guid: 4275fea624ef99d4696661596b32c51f, type: 3}

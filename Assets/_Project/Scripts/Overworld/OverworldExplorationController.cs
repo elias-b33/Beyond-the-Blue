@@ -48,6 +48,12 @@ namespace BeyondTheBlue.Overworld
         [SerializeField] private float strikeOverlapRadius = 2.15f;
         [SerializeField] private float strikeForwardOffset = 1.40f;
 
+        [Header("Kinesthetics & Footstep Cadence")]
+        [SerializeField] private float walkFootstepInterval = 0.44f;
+        [SerializeField] private float sprintFootstepInterval = 0.29f;
+        [SerializeField] private float maxSprintBankDeg = 5.5f;
+        [SerializeField] private float landingBurstVelocityThreshold = -3.5f;
+
         private const string AvatarContainerName = "OverworldAvatarMount";
         private static readonly int AnimIsDashing = Animator.StringToHash("IsDashing");
         private static readonly int AnimCastSweep = Animator.StringToHash("Cast_WeaponSweep");
@@ -73,6 +79,21 @@ namespace BeyondTheBlue.Overworld
         private bool _hasAnnouncedZone;
         private Vector3 _lastSafeGroundedPosition;
         private bool _hasSafeGroundedPosition;
+
+        // Movement kinesthetics, banking & stride cadence state
+        private float _smoothedTurnRate;
+        private float _currentBankRoll;
+        private float _footstepTimer = 0.14f;
+        private float _footstepSide = 1f;
+        private bool _wasGrounded = true;
+        private float _prevVerticalVelocity;
+
+        // Lightweight pooled surface-aware footstep VFX (self-contained, zero per-step allocations)
+        private GameObject _footstepVfxRoot;
+        private ParticleSystem _marbleDustPs;
+        private ParticleSystem _sakuraPetalPs;
+        private ParticleSystem _grassWispPs;
+        private readonly List<UnityEngine.Object> _ownedFootstepAssets = new List<UnityEngine.Object>();
 
         private OverworldInteractable[] _cachedInteractables = Array.Empty<OverworldInteractable>();
 
@@ -108,6 +129,15 @@ namespace BeyondTheBlue.Overworld
             CurrentZoneName = ResolveZoneName(transform.position);
         }
 
+        private void Start()
+        {
+            if (Application.isPlaying && FindAnyObjectByType<OverworldSpatialAudioController>() == null)
+            {
+                var spatialGo = new GameObject("Citadel_SpatialAudio");
+                spatialGo.AddComponent<OverworldSpatialAudioController>();
+            }
+        }
+
         private void ClearAvatarMountChildren()
         {
             if (_avatarMount == null) return;
@@ -127,7 +157,11 @@ namespace BeyondTheBlue.Overworld
         private void OnDestroy()
         {
             if (overworldCamera != null)
+            {
                 overworldCamera.SuppressKeyOrbitE = false;
+                overworldCamera.SetMovementFeel(0f, false, 0f);
+            }
+            CleanupFootstepVfxPool();
         }
 
         private void ConfigureCharacterController()
@@ -198,8 +232,15 @@ namespace BeyondTheBlue.Overworld
             if (!enabled)
             {
                 SetLocomotionAnim(false, false);
+                _smoothedTurnRate = 0f;
+                _currentBankRoll = 0f;
+                if (_avatarMount != null)
+                    _avatarMount.localRotation = Quaternion.identity;
                 if (overworldCamera != null)
+                {
                     overworldCamera.SuppressKeyOrbitE = false;
+                    overworldCamera.SetMovementFeel(0f, false, 0f);
+                }
                 if (FocusedInteractable != null)
                 {
                     FocusedInteractable = null;
@@ -267,7 +308,14 @@ namespace BeyondTheBlue.Overworld
             _cc.enabled = false;
             transform.SetPositionAndRotation(pos, rot);
             _verticalVelocity = 0f;
+            _prevVerticalVelocity = 0f;
+            _wasGrounded = true;
             _coyoteTimer = 0f;
+            _footstepTimer = 0.14f;
+            _smoothedTurnRate = 0f;
+            _currentBankRoll = 0f;
+            if (_avatarMount != null)
+                _avatarMount.localRotation = Quaternion.identity;
             _cc.enabled = wasEnabled;
 
             _lastSafeGroundedPosition = pos;
@@ -316,7 +364,13 @@ namespace BeyondTheBlue.Overworld
 
             ElementType elem = ActiveLeaderDef != null ? ActiveLeaderDef.NativeElement : ElementType.Iron;
             combatVfx?.SpawnSlashArc(transform.position, strikeTargetPos, temperTier: 1, element: elem, isHeavySweep: useSweep);
-            combatAudio?.PlaySlashWhoosh(heavy: useSweep);
+            CombatAudioService audioSvc = ResolveAudioService();
+            if (audioSvc != null)
+            {
+                string activeHeroId = ActiveLeaderDef != null ? ActiveLeaderDef.CharacterId : null;
+                audioSvc.PlaySlashWhoosh(heavy: useSweep);
+                audioSvc.PlayWeaponFoley(activeHeroId, heavy: false);
+            }
 
             // Detect amphorae & enemy patrols in strike arc via Physics.OverlapSphere
             Vector3 overlapCenter = transform.position + transform.forward * strikeForwardOffset + Vector3.up * 0.95f;
@@ -491,17 +545,21 @@ namespace BeyondTheBlue.Overworld
                 _coyoteTimer = Mathf.Max(0f, _coyoteTimer - dt);
             }
 
+            bool jumpTakenThisFrame = false;
             if (jumpPressed && _coyoteTimer > 0f)
             {
                 _verticalVelocity = jumpSpeed;
                 _coyoteTimer = 0f;
+                jumpTakenThisFrame = true;
             }
 
+            float preMoveVerticalVel = _verticalVelocity;
             _verticalVelocity += gravity * dt;
 
             float speed = sprintHeld ? sprintSpeed : walkSpeed;
             Vector3 horizontalVel = moveDir * (speed * inputMag);
 
+            float prevYaw = transform.eulerAngles.y;
             if (inputMag > 0.05f && _attackAnimLockTimer <= 0.08f)
             {
                 Quaternion targetRot = Quaternion.LookRotation(moveDir, Vector3.up);
@@ -509,11 +567,353 @@ namespace BeyondTheBlue.Overworld
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, rotT);
             }
 
+            float deltaYaw = Mathf.DeltaAngle(prevYaw, transform.eulerAngles.y);
+            float rawTurnRate = dt > 1e-4f ? (deltaYaw / dt) : 0f;
+            _smoothedTurnRate = Mathf.Lerp(_smoothedTurnRate, rawTurnRate, 1f - Mathf.Exp(-12f * dt));
+
             Vector3 motion = (horizontalVel + Vector3.up * _verticalVelocity) * dt;
             _cc.Move(motion);
 
+            bool isGroundedNow = _cc.isGrounded;
             bool isMoving = inputMag > 0.08f;
+            bool isSprintingNow = sprintHeld && isMoving;
+            float speed01 = sprintSpeed > 0.01f ? Mathf.Clamp01((speed * inputMag) / sprintSpeed) : 0f;
+
+            if (overworldCamera != null)
+                overworldCamera.SetMovementFeel(speed01, isSprintingNow, _smoothedTurnRate);
+
+            // Smooth procedural sprint turn banking (+/- 5.5 deg local Z roll on _avatarMount)
+            float targetBankRoll = (isSprintingNow && isGroundedNow && _attackAnimLockTimer <= 0.05f)
+                ? Mathf.Clamp(-_smoothedTurnRate * 0.045f, -maxSprintBankDeg, maxSprintBankDeg)
+                : 0f;
+            _currentBankRoll = Mathf.Lerp(_currentBankRoll, targetBankRoll, 1f - Mathf.Exp(-10f * dt));
+            if (_avatarMount != null)
+                _avatarMount.localRotation = Quaternion.Euler(0f, 0f, _currentBankRoll);
+
+            // Jump takeoff, landing impact & surface-aware stride footstep cadence
+            float landingImpactVel = Mathf.Min(_prevVerticalVelocity, _verticalVelocity);
+            if (jumpTakenThisFrame)
+            {
+                TriggerSurfaceFootstep(isSprinting: true, isLanding: false);
+                _footstepTimer = sprintFootstepInterval;
+            }
+            else if (isGroundedNow && !_wasGrounded && landingImpactVel < landingBurstVelocityThreshold)
+            {
+                TriggerSurfaceFootstep(isSprinting: sprintHeld, isLanding: true);
+                _footstepTimer = sprintHeld ? 0.24f : 0.36f;
+            }
+            else if (isGroundedNow && isMoving)
+            {
+                float interval = sprintHeld ? sprintFootstepInterval : walkFootstepInterval;
+                _footstepTimer -= dt;
+                if (_footstepTimer <= 0f)
+                {
+                    _footstepTimer = interval;
+                    TriggerSurfaceFootstep(isSprinting: sprintHeld, isLanding: false);
+                }
+            }
+            else
+            {
+                _footstepTimer = Mathf.Min(_footstepTimer, 0.14f);
+            }
+
+            _wasGrounded = isGroundedNow;
+            _prevVerticalVelocity = isGroundedNow ? 0f : preMoveVerticalVel;
+
             SetLocomotionAnim(isMoving, sprintHeld);
+        }
+
+        private void TriggerSurfaceFootstep(bool isSprinting, bool isLanding)
+        {
+            Vector3 worldPos = transform.position;
+            bool isGrass = worldPos.x < -22f;
+
+            _footstepSide = -_footstepSide;
+            Vector3 footPos = isLanding
+                ? worldPos + Vector3.up * 0.06f
+                : worldPos + transform.right * (_footstepSide * 0.16f) + Vector3.up * 0.05f;
+
+            SpawnPooledFootstepDust(footPos, isGrass, isSprinting, isLanding);
+
+            CombatAudioService audioSvc = ResolveAudioService();
+            if (audioSvc != null)
+                audioSvc.PlayFootstep(isGrass, isSprinting, isLanding);
+        }
+
+        private void EnsureFootstepVfxPool()
+        {
+            if (_footstepVfxRoot != null || !Application.isPlaying) return;
+
+            _footstepVfxRoot = new GameObject("OverworldFootstepVfxPool");
+
+            Texture2D puffTex = BuildFootstepPuffTexture(64);
+            Texture2D petalTex = BuildSakuraPetalTexture(64);
+            Texture2D wispTex = BuildGrassWispTexture(64);
+
+            Material marbleMat = CreateParticleMaterial(puffTex, new Color(0.96f, 0.93f, 0.87f, 0.72f));
+            Material petalMat = CreateParticleMaterial(petalTex, new Color(1.00f, 0.76f, 0.87f, 0.92f));
+            Material grassMat = CreateParticleMaterial(wispTex, new Color(0.32f, 0.84f, 0.48f, 0.86f));
+
+            _marbleDustPs = CreateFootstepParticleSystem("MarbleDustPuffs", marbleMat, gravityMod: -0.05f, drag: 2.2f);
+            _sakuraPetalPs = CreateFootstepParticleSystem("SakuraFootstepPetals", petalMat, gravityMod: 0.14f, drag: 1.8f);
+            _grassWispPs = CreateFootstepParticleSystem("EmeraldGrassWisps", grassMat, gravityMod: 0.35f, drag: 2.6f);
+        }
+
+        private ParticleSystem CreateFootstepParticleSystem(string psName, Material mat, float gravityMod, float drag)
+        {
+            var go = new GameObject(psName);
+            go.transform.SetParent(_footstepVfxRoot.transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+
+            var main = ps.main;
+            main.loop = false;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 128;
+            main.gravityModifier = gravityMod;
+
+            var emission = ps.emission;
+            emission.enabled = false;
+
+            var shape = ps.shape;
+            shape.enabled = false;
+
+            var limitVel = ps.limitVelocityOverLifetime;
+            limitVel.enabled = true;
+            limitVel.dampen = Mathf.Clamp01(drag * 0.12f);
+            limitVel.limit = 0.05f;
+
+            var sizeOverLife = ps.sizeOverLifetime;
+            sizeOverLife.enabled = true;
+            var sizeCurve = new AnimationCurve(
+                new Keyframe(0f, 0.45f),
+                new Keyframe(0.28f, 1.0f),
+                new Keyframe(1f, 0.12f));
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, sizeCurve);
+
+            var colOverLife = ps.colorOverLifetime;
+            colOverLife.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.12f), new GradientAlphaKey(0f, 1f) });
+            colOverLife.color = new ParticleSystem.MinMaxGradient(grad);
+
+            var psr = go.GetComponent<ParticleSystemRenderer>();
+            psr.renderMode = ParticleSystemRenderMode.Billboard;
+            psr.sharedMaterial = mat;
+            psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            psr.receiveShadows = false;
+
+            return ps;
+        }
+
+        private void SpawnPooledFootstepDust(Vector3 footPos, bool isGrass, bool isSprinting, bool isLanding)
+        {
+            EnsureFootstepVfxPool();
+            if (_footstepVfxRoot == null) return;
+
+            var ep = new ParticleSystem.EmitParams { applyShapeToPosition = false };
+
+            if (!isGrass)
+            {
+                if (_marbleDustPs == null) return;
+                int count = isLanding ? 12 : (isSprinting ? 7 : 4);
+                float baseSpeed = isLanding ? 1.55f : (isSprinting ? 1.05f : 0.65f);
+                for (int i = 0; i < count; i++)
+                {
+                    float angle = isLanding
+                        ? (i / (float)count) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.22f, 0.22f)
+                        : UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                    Vector3 radial = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                    ep.position = footPos + radial * (isLanding ? 0.18f : 0.08f);
+                    ep.velocity = radial * UnityEngine.Random.Range(baseSpeed * 0.55f, baseSpeed)
+                        + Vector3.up * UnityEngine.Random.Range(0.22f, isLanding ? 0.68f : 0.44f);
+                    ep.startSize = UnityEngine.Random.Range(isLanding ? 0.26f : 0.16f, isLanding ? 0.48f : (isSprinting ? 0.34f : 0.24f));
+                    ep.startLifetime = UnityEngine.Random.Range(0.32f, isLanding ? 0.58f : 0.46f);
+                    ep.rotation = UnityEngine.Random.Range(0f, 360f);
+                    ep.angularVelocity = UnityEngine.Random.Range(-70f, 70f);
+                    ep.startColor = Color.Lerp(
+                        new Color(0.97f, 0.94f, 0.86f, isLanding ? 0.72f : 0.54f),
+                        new Color(1.00f, 0.98f, 0.92f, isLanding ? 0.65f : 0.45f),
+                        UnityEngine.Random.value);
+                    _marbleDustPs.Emit(ep, 1);
+                }
+                return;
+            }
+
+            // Blossom Garden (pos.x < -22f): fluttering pink sakura petals + emerald grass wisps!
+            if (_sakuraPetalPs != null)
+            {
+                int petalCount = isLanding ? 9 : (isSprinting ? 5 : 3);
+                float petalSpeed = isLanding ? 1.65f : (isSprinting ? 1.15f : 0.72f);
+                for (int i = 0; i < petalCount; i++)
+                {
+                    float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                    Vector3 radial = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                    ep.position = footPos + radial * UnityEngine.Random.Range(0.05f, 0.22f) + Vector3.up * 0.06f;
+                    ep.velocity = radial * UnityEngine.Random.Range(petalSpeed * 0.45f, petalSpeed)
+                        + Vector3.up * UnityEngine.Random.Range(0.55f, isLanding ? 1.35f : 0.95f);
+                    ep.startSize = UnityEngine.Random.Range(0.11f, isLanding ? 0.20f : 0.16f);
+                    ep.startLifetime = UnityEngine.Random.Range(0.55f, isLanding ? 0.95f : 0.80f);
+                    ep.rotation = UnityEngine.Random.Range(0f, 360f);
+                    ep.angularVelocity = UnityEngine.Random.Range(-210f, 210f);
+                    ep.startColor = Color.Lerp(
+                        new Color(1.00f, 0.66f, 0.82f, 0.94f),
+                        new Color(1.00f, 0.86f, 0.93f, 0.90f),
+                        UnityEngine.Random.value);
+                    _sakuraPetalPs.Emit(ep, 1);
+                }
+            }
+
+            if (_grassWispPs != null)
+            {
+                int grassCount = isLanding ? 8 : (isSprinting ? 5 : 3);
+                float grassSpeed = isLanding ? 1.85f : (isSprinting ? 1.25f : 0.78f);
+                for (int i = 0; i < grassCount; i++)
+                {
+                    float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                    Vector3 radial = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                    ep.position = footPos + radial * 0.08f;
+                    ep.velocity = radial * UnityEngine.Random.Range(grassSpeed * 0.5f, grassSpeed)
+                        + Vector3.up * UnityEngine.Random.Range(0.45f, isLanding ? 1.15f : 0.82f);
+                    ep.startSize = UnityEngine.Random.Range(0.10f, isLanding ? 0.19f : 0.15f);
+                    ep.startLifetime = UnityEngine.Random.Range(0.32f, 0.54f);
+                    ep.rotation = UnityEngine.Random.Range(0f, 360f);
+                    ep.angularVelocity = UnityEngine.Random.Range(-140f, 140f);
+                    ep.startColor = Color.Lerp(
+                        new Color(0.24f, 0.78f, 0.42f, 0.88f),
+                        new Color(0.54f, 0.94f, 0.58f, 0.84f),
+                        UnityEngine.Random.value);
+                    _grassWispPs.Emit(ep, 1);
+                }
+            }
+        }
+
+        private Material CreateParticleMaterial(Texture2D tex, Color tint)
+        {
+            Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (sh == null) sh = Shader.Find("Sprites/Default");
+            var mat = new Material(sh);
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+            if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", tint);
+            if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 0);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 12;
+            _ownedFootstepAssets.Add(mat);
+            return mat;
+        }
+
+        private Texture2D BuildFootstepPuffTexture(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            var px = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float dy = ((y + 0.5f) / size - 0.5f) * 2f;
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = ((x + 0.5f) / size - 0.5f) * 2f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float puff = Mathf.Clamp01(1f - r);
+                    float a = puff * puff * (3f - 2f * puff);
+                    px[y * size + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            _ownedFootstepAssets.Add(tex);
+            return tex;
+        }
+
+        private Texture2D BuildSakuraPetalTexture(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            var px = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float dy = ((y + 0.5f) / size - 0.5f) * 2f;
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = ((x + 0.5f) / size - 0.5f) * 2f;
+                    // Stylized heart-notched sakura petal silhouette
+                    float taper = Mathf.Lerp(0.55f, 1.05f, Mathf.Clamp01((dy + 1f) * 0.5f));
+                    float ex = dx / Mathf.Max(0.2f, 0.62f * taper);
+                    float ey = dy / 0.86f;
+                    float dist = Mathf.Sqrt(ex * ex + ey * ey);
+                    float notch = dy > 0.35f ? Mathf.Exp(-Mathf.Abs(dx) * 9f) * (dy - 0.35f) * 1.15f : 0f;
+                    float a = Mathf.Clamp01((1f - (dist + notch)) * 4.5f);
+                    px[y * size + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            _ownedFootstepAssets.Add(tex);
+            return tex;
+        }
+
+        private Texture2D BuildGrassWispTexture(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            var px = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float dy = ((y + 0.5f) / size - 0.5f) * 2f;
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = ((x + 0.5f) / size - 0.5f) * 2f;
+                    float curveOffset = 0.22f * dy * dy;
+                    float width = Mathf.Lerp(0.32f, 0.05f, Mathf.Clamp01((dy + 1f) * 0.5f));
+                    float distX = Mathf.Abs(dx - curveOffset) / Mathf.Max(0.03f, width);
+                    float endFade = Mathf.Clamp01((1f - Mathf.Abs(dy)) * 4f);
+                    float a = Mathf.Clamp01((1f - distX) * 3.2f) * endFade;
+                    px[y * size + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            _ownedFootstepAssets.Add(tex);
+            return tex;
+        }
+
+        private void CleanupFootstepVfxPool()
+        {
+            if (_footstepVfxRoot != null)
+            {
+                if (Application.isPlaying) Destroy(_footstepVfxRoot);
+                else DestroyImmediate(_footstepVfxRoot);
+                _footstepVfxRoot = null;
+            }
+            _marbleDustPs = null;
+            _sakuraPetalPs = null;
+            _grassWispPs = null;
+
+            for (int i = 0; i < _ownedFootstepAssets.Count; i++)
+            {
+                UnityEngine.Object asset = _ownedFootstepAssets[i];
+                if (asset == null) continue;
+                if (Application.isPlaying) Destroy(asset);
+                else DestroyImmediate(asset);
+            }
+            _ownedFootstepAssets.Clear();
+        }
+
+        private CombatAudioService ResolveAudioService()
+        {
+            if (combatAudio != null) return combatAudio;
+            if (CombatAudioService.Instance != null) return CombatAudioService.Instance;
+            combatAudio = FindAnyObjectByType<CombatAudioService>();
+            return combatAudio;
         }
 
         private void UpdateFallFailSafe()

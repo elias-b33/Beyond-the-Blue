@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using BeyondTheBlue.Audio;
+using BeyondTheBlue.Character;
 using BeyondTheBlue.Combat;
 using BeyondTheBlue.Core;
 using BeyondTheBlue.Data;
@@ -249,10 +251,19 @@ namespace BeyondTheBlue.Editor
                         Vector3 uRight = Vector3.Cross(Vector3.up, uFwd).normalized;
                         float origFov = cam.fieldOfView;
 
-                        // Beat 1: Decree Callout + Cut-In Banner + Golden Halo + Decree Domain Dim + Dutch Angle!
+                        // Beat 1: Decree Callout + Cut-In Banner + Camera-Relative Back Halo + Dynamic Forward+ Fiery Rim Light!
                         kael.Visuals?.SetActiveTurnHighlight(false);
                         atmoUlt?.SetDecreeDomainDim(0.88f);
                         atmoUlt?.SetKeystoneColor(new Color(3.4f, 1.85f, 0.35f, 1f));
+                        var previewUltLightGo = new GameObject("TempPreview_HeroDecreeRimLight");
+                        Light previewUltLight = previewUltLightGo.AddComponent<Light>();
+                        previewUltLight.type = LightType.Point;
+                        previewUltLight.color = new Color(1.0f, 0.55f, 0.18f);
+                        previewUltLight.intensity = 6.5f;
+                        previewUltLight.range = 7.5f;
+                        previewUltLight.shadows = LightShadows.None;
+                        previewUltLightGo.AddComponent<UniversalAdditionalLightData>();
+
                         hud.HudCanvas.gameObject.SetActive(true);
                         hud.SetCinematicCutInOverlay(true, "UNBITTEN DECREE  //  SORAIA KAEL", "DECREE: GATEBREAKER", new Color(1.0f, 0.80f, 0.22f));
                         vfxUlt.ClearAllActive();
@@ -264,6 +275,7 @@ namespace BeyondTheBlue.Editor
                             cam.transform.position = kHome + uFwd * 2.45f + uRight * 0.85f + Vector3.up * 1.35f;
                             cam.transform.LookAt(kHome + Vector3.up * 1.25f);
                             cam.transform.Rotate(0f, 0f, -6f, Space.Self);
+                            previewUltLightGo.transform.position = kHome + uFwd * 1.35f + uRight * 0.85f + Vector3.up * 1.65f;
                             CaptureCanvasView(cam, hud.HudCanvas, 1280, 720, Path.Combine(outDir, "ult_beat1_decree.png"));
                         });
 
@@ -281,14 +293,17 @@ namespace BeyondTheBlue.Editor
                             cam.transform.position = uApex + uFwd * 2.15f + uRight * 2.10f - Vector3.up * 0.85f;
                             cam.transform.LookAt(uApex + Vector3.up * 0.85f);
                             cam.transform.Rotate(0f, 0f, 5f, Space.Self);
+                            previewUltLightGo.transform.position = uApex + uFwd * 1.15f + uRight * 1.10f + Vector3.up * 0.85f;
                             CaptureWorldOnly(cam, 1280, 720, Path.Combine(outDir, "ult_beat2_apex.png"));
                         });
 
-                        // Beat 3: Gatebreaker Plunge Impact + Giant Vertical 3D Sky-Cleaving Golden Crescent + Molten Ground Cracks!
+                        // Beat 3: Gatebreaker Plunge Impact + Giant Vertical 3D Sky-Cleaving Crimson-Gold Crescent + Molten Ground Cracks + Embers!
                         kael.InstanceRoot.transform.position = uStrike;
+                        previewUltLightGo.transform.position = uStrike + uRight * 1.0f + Vector3.up * 1.8f;
                         atmoUlt?.SetImpactPulseForPreview(0.36f, -0.14f, 0.12f);
                         vfxUlt.ClearAllActive();
                         vfxUlt.SpawnGatebreakerSkyCleave(bPos, uFwd);
+                        vfxUlt.SpawnLingeringEmbers(bPos);
                         vfxUlt.FreezeActiveAtPeakForPreview();
                         PoseAndRender("Cast_UltimatePose", 112f / 186f, () =>
                         {
@@ -297,6 +312,7 @@ namespace BeyondTheBlue.Editor
                             cam.transform.LookAt(bPos + Vector3.up * 1.25f);
                             CaptureWorldOnly(cam, 1280, 720, Path.Combine(outDir, "ult_beat3_impact.png"));
                         });
+                        UnityEngine.Object.DestroyImmediate(previewUltLightGo);
 
                         // Restore everything cleanly!
                         kael.InstanceRoot.transform.position = kHome;
@@ -377,6 +393,7 @@ namespace BeyondTheBlue.Editor
                             an.Play("Idle", 0, 0.22f);
                             an.Update(0f);
                             an.Update(0.016f);
+                            rig.GetComponent<HeroIdentityController>()?.ApplyPreviewStancePose(an);
                         }
                         foreach (var s in rig.GetComponentsInChildren<SkinnedMeshRenderer>())
                         {
@@ -487,7 +504,6 @@ namespace BeyondTheBlue.Editor
                         {
                             if (rig == null) continue;
                             var an = rig.GetComponentInChildren<Animator>();
-                            var s = rig.GetComponentInChildren<SkinnedMeshRenderer>();
                             if (an != null && an.runtimeAnimatorController != null)
                             {
                                 an.enabled = true;
@@ -496,12 +512,14 @@ namespace BeyondTheBlue.Editor
                                 an.Play("Idle", 0, 0.22f);
                                 an.Update(0f);
                                 an.Update(0.016f);
+                                rig.GetComponent<HeroIdentityController>()?.ApplyPreviewStancePose(an);
                             }
-                            if (s != null)
+                            foreach (var s in rig.GetComponentsInChildren<SkinnedMeshRenderer>())
                             {
+                                if (s == null) continue;
                                 var bm = new Mesh();
                                 s.BakeMesh(bm, true);
-                                var bg = new GameObject("TempBakedNyx_" + rig.name, typeof(MeshFilter), typeof(MeshRenderer));
+                                var bg = new GameObject("TempBakedNyx_" + rig.name + "_" + s.name, typeof(MeshFilter), typeof(MeshRenderer));
                                 bg.transform.SetPositionAndRotation(s.transform.position, s.transform.rotation);
                                 bg.GetComponent<MeshFilter>().sharedMesh = bm;
                                 bg.GetComponent<MeshRenderer>().sharedMaterials = s.sharedMaterials;
@@ -1344,6 +1362,7 @@ namespace BeyondTheBlue.Editor
             camGo.transform.position = new Vector3(0.3f, 3.6f, -9.2f);
             camGo.transform.LookAt(new Vector3(0f, 1.9f, 2.2f));
             BattleCameraController camCtrl = camGo.AddComponent<BattleCameraController>();
+            camGo.AddComponent<AnimeImpactFrameController>();
 
             // Persistent HSR / Genshin Anime Post-Processing Volume (Neutral Tonemapping + SplitToning + LiftGammaGain + HQ Bloom!)
             // CRITICAL: Every sub-component MUST be persisted via AssetDatabase.AddObjectToAsset(comp, profile)!
@@ -1606,6 +1625,7 @@ namespace BeyondTheBlue.Editor
             atmoCtrl.Configure(sun, skyMat, cloudMatUpper, keystoneRenderer, floaters,
                 new List<Material> { cloudMatLower, horizonCloudMat }, vol, skyFill);
             EditorUtility.SetDirty(atmoCtrl);
+            envRoot.AddComponent<OverworldSpatialAudioController>();
 
             // Spawn Markers
             var spawnsRoot = new GameObject("BattleSpawnPoints");
@@ -1904,6 +1924,7 @@ namespace BeyondTheBlue.Editor
             toonMat.SetFloat("_ShadowFloor", 0.24f);
             toonMat.SetFloat("_SpecIntensity", 0.65f);
             toonMat.SetColor("_ShadowColor", new Color(0.50f, 0.52f, 0.74f, 1f));
+            if (toonMat.HasProperty("_EnableHemSpring")) toonMat.SetFloat("_EnableHemSpring", 1f);
             EditorUtility.SetDirty(toonMat);
 
             // Build AC_CombatMaster + AOC_SoraiaKael from zero-credit Kael_StarterAnims.fbx
@@ -1955,6 +1976,14 @@ namespace BeyondTheBlue.Editor
 
             // Attach Kael's 3D Null-Brine Halberd cleanly in Unity T-pose world space (eliminates Blender->Unity axis flips!)
             MeshRenderer halberdRenderer = AttachNullBrineHalberd(tempRoot, anim, toon);
+
+            // Phase 3 Living Character Components: Hybrid Hem Spring + Eye Saccades/Expressions + Distinct Hero Stance + Blade Trail!
+            tempRoot.AddComponent<AnimeSpringBone>();
+            var kaelExpr = tempRoot.AddComponent<AnimeFacialExpressionController>();
+            kaelExpr.BakeBlendShapeIndicesInEditor();
+            var kaelId = tempRoot.AddComponent<HeroIdentityController>();
+            kaelId.Configure("char_soraia_kael");
+            tempRoot.AddComponent<WeaponTrailController>();
 
             visuals.ConfigurePrototypeParts(smr, halberdRenderer, null, null, temperAura, turnRing, headBone, chestBone, handBone);
 
@@ -2221,11 +2250,47 @@ namespace BeyondTheBlue.Editor
             }
             SkinnedMeshRenderer smr = allSmrs.Length > 0 ? allSmrs[0] : null;
 
-            // Attach Poly Haven CC0 sculpted Katana cleanly to Ren Vance's RightHand!
+            // Attach signature weapons: Ren's sculpted Katana, Caelum's Floating Abyssal Astrolabe, and Nyx's Floating Meridian Star-Compass!
             MeshRenderer weaponMr = null;
+            Transform floatingFocusPivot = null;
             if (assetName == "RenVance")
             {
                 weaponMr = AttachKatanaToRightHand(tempRoot, anim, toon);
+            }
+            else if (assetName == "CaelumOrin" || assetName == "NyxValen")
+            {
+                string focusFbx = assetName == "CaelumOrin"
+                    ? "Assets/_Project/Art/Characters/Shared/Weapon_Caelum_AbyssAstrolabe.fbx"
+                    : "Assets/_Project/Art/Characters/Shared/Weapon_Nyx_MeridianCompass.fbx";
+                Material goldShared = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Environment/Mat_Sanctuary_Gold.mat");
+                Material focusCrystal = LoadOrCreateMaterial(
+                    $"Assets/_Project/Art/Characters/Shared/Mat_{assetName}_FocusCrystal.mat", unlit);
+                if (focusCrystal.HasProperty("_BaseColor"))
+                {
+                    focusCrystal.SetColor("_BaseColor", assetName == "CaelumOrin"
+                        ? new Color(0.24f, 1.85f, 2.55f, 1f)
+                        : new Color(2.45f, 1.55f, 0.42f, 1f));
+                }
+                EditorUtility.SetDirty(focusCrystal);
+
+                var pivotGo = new GameObject("FloatingFocusOrbitPivot");
+                pivotGo.transform.SetParent(tempRoot.transform, false);
+                pivotGo.transform.localPosition = assetName == "CaelumOrin"
+                    ? new Vector3(-0.46f, 1.26f, 0.24f)
+                    : new Vector3( 0.46f, 1.28f, 0.24f);
+                floatingFocusPivot = pivotGo.transform;
+
+                var focusMap = new Dictionary<string, Material>
+                {
+                    { "Mat_Sanctuary_Gold", goldShared },
+                    { "Mat_Sanctuary_Crystal", focusCrystal }
+                };
+                GameObject focusInst = InstantiateEnvMesh(focusFbx, $"{assetName}_SignatureFocus", floatingFocusPivot,
+                    Vector3.zero, new Vector3(0.88f, 0.88f, 0.88f), focusMap, applyImporterRemap: false);
+                if (focusInst != null)
+                {
+                    weaponMr = focusInst.GetComponentInChildren<MeshRenderer>();
+                }
             }
 
             // Add Swirling URP Rift-Mist Phase Veil Shell & Towering Sovereign Scale for Boss Warden Veyr!
@@ -2291,6 +2356,20 @@ namespace BeyondTheBlue.Editor
                 outerCol: new Color(0.28f, 1.35f, 1.85f, 1f),
                 coreCol: new Color(0.85f, 1.85f, 2.20f, 1f), alpha: 0.80f);
             turnRing.SetActive(false);
+
+            // Phase 3 Living Character Components: 211+ Verlet Spring-Bones + Auto BlendShape/Eye Expressions + Hero Stance & Floating Focus + Blade Trails!
+            tempRoot.AddComponent<AnimeSpringBone>();
+            var exprCtrl = tempRoot.AddComponent<AnimeFacialExpressionController>();
+            exprCtrl.BakeBlendShapeIndicesInEditor();
+            if (!addPhaseShell)
+            {
+                string mappedHeroId = assetName == "RenVance" ? "char_ren_vance"
+                    : (assetName == "CaelumOrin" ? "char_caelum_orin"
+                    : (assetName == "NyxValen" ? "char_nyx_valen" : assetName));
+                var heroIdCtrl = tempRoot.AddComponent<HeroIdentityController>();
+                heroIdCtrl.Configure(mappedHeroId, floatingFocusPivot);
+                tempRoot.AddComponent<WeaponTrailController>();
+            }
 
             UnitVisualController visuals = tempRoot.AddComponent<UnitVisualController>();
             bool hasHumanAvatar = anim != null && anim.avatar != null && anim.avatar.isHuman;

@@ -41,6 +41,12 @@ namespace BeyondTheBlue.Overworld
         [SerializeField] private float minCollisionDistance = 0.85f;
         [SerializeField] private LayerMask collisionMask = ~0;
 
+        [Header("Movement Kinesthetics")]
+        [SerializeField] private float sprintFov = 62.5f;
+        [SerializeField] private float sprintPullBack = 0.42f;
+        [SerializeField] private float sprintTurnLookAhead = 0.38f;
+        [SerializeField] private float movementFeelSmoothSpeed = 7.5f;
+
         private const int IgnoreRaycastLayer = 2;
 
         private Camera _cam;
@@ -57,6 +63,14 @@ namespace BeyondTheBlue.Overworld
         private bool _hasInitializedPivot;
         private bool _isOrbitDragging;
 
+        // Smooth sprint FOV, pull-back, and turn shoulder look-ahead state
+        private float _feelSpeed01;
+        private bool _feelIsSprinting;
+        private float _feelTurnRateDegPerSec;
+        private float _currentFov = 56f;
+        private float _currentSprintPullBack;
+        private float _currentShoulderLookAhead;
+
         public float Yaw => _currentYaw;
         public float Pitch => _currentPitch;
         public Vector3 PlanarForward => Quaternion.Euler(0f, _currentYaw, 0f) * Vector3.forward;
@@ -71,6 +85,7 @@ namespace BeyondTheBlue.Overworld
             _targetDistance = Mathf.Clamp(defaultDistance, minDistance, maxDistance);
             _desiredDistance = _targetDistance;
             _currentDistance = _targetDistance;
+            _currentFov = overworldFov;
 
             if (followTarget != null)
             {
@@ -101,6 +116,23 @@ namespace BeyondTheBlue.Overworld
                 _smoothedPivot = followTarget.position + pivotOffset;
                 _hasInitializedPivot = true;
             }
+        }
+
+        public void SetMovementFeel(float speed01, bool isSprinting, float turnRateDegPerSec)
+        {
+            _feelSpeed01 = Mathf.Clamp01(speed01);
+            _feelIsSprinting = isSprinting;
+            _feelTurnRateDegPerSec = Mathf.Clamp(turnRateDegPerSec, -540f, 540f);
+        }
+
+        private void ResetMovementFeel()
+        {
+            _feelSpeed01 = 0f;
+            _feelIsSprinting = false;
+            _feelTurnRateDegPerSec = 0f;
+            _currentFov = overworldFov;
+            _currentSprintPullBack = 0f;
+            _currentShoulderLookAhead = 0f;
         }
 
         public void SetActive(bool active, bool snapImmediate = false, float? yawOverride = null, float? pitchOverride = null)
@@ -134,6 +166,7 @@ namespace BeyondTheBlue.Overworld
 
                 if (snapImmediate)
                 {
+                    ResetMovementFeel();
                     _currentYaw = _targetYaw;
                     _currentPitch = Mathf.Clamp(_targetPitch, minPitchDeg, maxPitchDeg);
                     _desiredDistance = Mathf.Clamp(_targetDistance, minDistance, maxDistance);
@@ -145,6 +178,7 @@ namespace BeyondTheBlue.Overworld
             else
             {
                 _isOrbitDragging = false;
+                ResetMovementFeel();
                 enabled = false;
 
                 if (_battleCamera != null)
@@ -157,6 +191,7 @@ namespace BeyondTheBlue.Overworld
             CacheSiblings();
             if (followTarget == null) return;
 
+            ResetMovementFeel();
             _targetYaw = followTarget.eulerAngles.y;
             _currentYaw = _targetYaw;
             _targetPitch = Mathf.Clamp(defaultPitchDeg, minPitchDeg, maxPitchDeg);
@@ -174,6 +209,7 @@ namespace BeyondTheBlue.Overworld
         public void SetPoseForPreview(Vector3 pivotPos, float yawDeg, float pitchDeg, float dist)
         {
             CacheSiblings();
+            ResetMovementFeel();
             _smoothedPivot = pivotPos;
             _hasInitializedPivot = true;
             _targetYaw = yawDeg;
@@ -209,7 +245,21 @@ namespace BeyondTheBlue.Overworld
             _currentYaw = Mathf.LerpAngle(_currentYaw, _targetYaw, rotLerp);
             _currentPitch = Mathf.Lerp(_currentPitch, _targetPitch, rotLerp);
 
-            Vector3 targetPivot = followTarget.position + pivotOffset;
+            // Smooth movement feel: 56 -> 62.5 deg sprint FOV, +0.42m sprint pull-back, gentle shoulder look-ahead on sprint turns
+            float feelLerp = 1f - Mathf.Exp(-Mathf.Max(1f, movementFeelSmoothSpeed) * dt);
+            float sprintWeight = _feelIsSprinting ? _feelSpeed01 : 0f;
+            float targetFov = Mathf.Lerp(overworldFov, sprintFov, sprintWeight);
+            _currentFov = Mathf.Lerp(_currentFov, targetFov, feelLerp);
+
+            float targetPullBack = sprintPullBack * sprintWeight;
+            _currentSprintPullBack = Mathf.Lerp(_currentSprintPullBack, targetPullBack, feelLerp);
+
+            float turnNorm = Mathf.Clamp(_feelTurnRateDegPerSec / 160f, -1f, 1f);
+            float targetShoulderOffset = turnNorm * sprintTurnLookAhead * (0.20f + 0.80f * sprintWeight) * _feelSpeed01;
+            float shoulderLerp = 1f - Mathf.Exp(-6.0f * dt);
+            _currentShoulderLookAhead = Mathf.Lerp(_currentShoulderLookAhead, targetShoulderOffset, shoulderLerp);
+
+            Vector3 targetPivot = followTarget.position + pivotOffset + PlanarRight * _currentShoulderLookAhead;
             if (!_hasInitializedPivot)
             {
                 _smoothedPivot = targetPivot;
@@ -227,7 +277,7 @@ namespace BeyondTheBlue.Overworld
             ApplyCameraTransform(immediateCollision: false, dt: dt);
 
             if (_cam != null)
-                _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, overworldFov, distLerp);
+                _cam.fieldOfView = _currentFov;
         }
 
         private void ReadOrbitInput(float dt)
@@ -278,7 +328,8 @@ namespace BeyondTheBlue.Overworld
             Quaternion orbitRot = Quaternion.Euler(_currentPitch, _currentYaw, 0f);
             Vector3 backDir = orbitRot * Vector3.back;
 
-            float safeDist = ResolveCollisionDistance(_smoothedPivot, backDir, _desiredDistance);
+            float requestedDist = Mathf.Clamp(_desiredDistance + _currentSprintPullBack, minDistance, maxDistance + sprintPullBack);
+            float safeDist = ResolveCollisionDistance(_smoothedPivot, backDir, requestedDist);
             if (immediateCollision)
             {
                 _currentDistance = safeDist;
