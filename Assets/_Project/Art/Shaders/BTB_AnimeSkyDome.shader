@@ -2,75 +2,66 @@ Shader "BeyondTheBlue/AnimeSkyDome"
 {
     Properties
     {
-        _ZenithColor ("Zenith Deep Cobalt", Color) = (0.07, 0.30, 0.78, 1)
-        _MidSkyColor ("Mid Cerulean Sky", Color) = (0.22, 0.58, 0.96, 1)
-        _HorizonColor ("Luminous Horizon Cyan", Color) = (0.72, 0.92, 1.00, 1)
-        _SunHorizonGlow ("Azimuthal Sun Horizon Cream", Color) = (1.00, 0.94, 0.80, 1)
-        _BelowHorizonColor ("Below Cloud Mist Color", Color) = (0.52, 0.78, 0.98, 1)
-        _SunDirection ("Sun Direction (Fallback)", Vector) = (0.35, 0.42, 0.84, 0)
-        [HDR] _SunColor ("Sun Core & Halo Color", Color) = (2.6, 2.25, 1.65, 1)
-        _CloudPanoramaTex ("Painterly Cirrus & Horizon Cloud Map", 2D) = "black" {}
-        _CloudColor ("High Cloud Lit Cream", Color) = (1.00, 0.99, 0.97, 1)
-        _CloudShadowColor ("High Cloud Periwinkle Shadow", Color) = (0.50, 0.72, 0.95, 1)
-        _CloudDriftSpeed ("High Cloud Drift Speed", Float) = 0.004
-        _DomainDim ("Ultimate Decree Domain Dim (0..1)", Range(0, 1)) = 0
-        _DomainZenith ("Domain Midnight Zenith", Color) = (0.03, 0.05, 0.16, 1)
-        _DomainHorizon ("Domain Molten Violet Horizon", Color) = (0.28, 0.14, 0.28, 1)
+        _HdriTex ("Real 2K Sky HDRI Panorama (Equirectangular)", 2D) = "black" {}
+        _UseHdriTex ("Use Real HDRI Sky (0/1)", Float) = 1.0
+        _HdriExposure ("HDRI Sky Exposure", Range(0.2, 3.0)) = 1.15
+        _HdriRotation ("HDRI Yaw Rotation (Degrees)", Range(0, 360)) = 145.0
+        _SkyTint ("WuWa Sky Color Grade", Color) = (0.88, 0.96, 1.08, 1)
+        _CloudPanoramaTex ("Fallback Cloud Panorama", 2D) = "black" {}
+
+        _ZenithColor ("Fallback Zenith Blue", Color) = (0.04, 0.16, 0.56, 1)
+        _MidSkyColor ("Fallback Mid-Sky Cerulean", Color) = (0.14, 0.42, 0.86, 1)
+        _HorizonColor ("Horizon Atmospheric Mist", Color) = (0.58, 0.80, 0.96, 1)
+        _BelowHorizonColor ("Below-Horizon Deep Sky", Color) = (0.28, 0.52, 0.82, 1)
+        _SunHorizonGlow ("Warm Golden Sun Halo", Color) = (1.15, 0.92, 0.65, 1)
+        _CloudColor ("Fallback Cloud Lit", Color) = (1.0, 0.99, 0.95, 1)
+        _CloudShadowColor ("Fallback Cloud Shadow", Color) = (0.35, 0.52, 0.82, 1)
+        _SunDirection ("Sun Direction", Vector) = (0.45, 0.46, 0.76, 0)
+        _DomainDim ("Decree Domain Dim (0=Day, 1=Starry Cosmos)", Range(0, 1)) = 0.0
     }
 
     SubShader
     {
-        Tags
-        {
-            "RenderPipeline" = "UniversalPipeline"
-            "Queue" = "Background"
-            "RenderType" = "Background"
-            "PreviewType" = "Skybox"
-        }
+        Tags { "Queue"="Background" "RenderType"="Background" "PreviewType"="Skybox" "RenderPipeline"="UniversalPipeline" }
         Cull Off
         ZWrite Off
 
         Pass
         {
+            Name "AnimeSkyDomePass"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            TEXTURE2D(_CloudPanoramaTex); SAMPLER(sampler_CloudPanoramaTex);
-
-            float _BTB_DomainDim;
-
-            CBUFFER_START(UnityPerMaterial)
-                half4 _ZenithColor;
-                half4 _MidSkyColor;
-                half4 _HorizonColor;
-                half4 _SunHorizonGlow;
-                half4 _BelowHorizonColor;
-                float4 _SunDirection;
-                half4 _SunColor;
-                float4 _CloudPanoramaTex_ST;
-                half4 _CloudColor;
-                half4 _CloudShadowColor;
-                float _CloudDriftSpeed;
-                half _DomainDim;
-                half4 _DomainZenith;
-                half4 _DomainHorizon;
-            CBUFFER_END
-
-            struct Attributes
-            {
-                float4 positionOS : POSITION;
-            };
-
+            struct Attributes { float4 positionOS : POSITION; };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-                float3 dir        : TEXCOORD0;
+                float3 dirOS      : TEXCOORD0;
             };
 
-            float hash21(float2 p)
+            TEXTURE2D(_HdriTex);          SAMPLER(sampler_HdriTex);
+            TEXTURE2D(_CloudPanoramaTex); SAMPLER(sampler_CloudPanoramaTex);
+
+            CBUFFER_START(UnityPerMaterial)
+                half   _UseHdriTex;
+                half   _HdriExposure;
+                half   _HdriRotation;
+                half4  _SkyTint;
+                half4  _ZenithColor;
+                half4  _MidSkyColor;
+                half4  _HorizonColor;
+                half4  _BelowHorizonColor;
+                half4  _SunHorizonGlow;
+                half4  _CloudColor;
+                half4  _CloudShadowColor;
+                float4 _SunDirection;
+                half   _DomainDim;
+            CBUFFER_END
+
+            half hash21(float2 p)
             {
                 p = frac(p * float2(123.34, 456.21));
                 p += dot(p, p + 45.32);
@@ -81,82 +72,81 @@ Shader "BeyondTheBlue/AnimeSkyDome"
             {
                 Varyings OUT;
                 OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
-                OUT.dir = IN.positionOS.xyz;
+                OUT.dirOS = IN.positionOS.xyz;
                 return OUT;
             }
 
             half4 frag(Varyings IN) : SV_Target
             {
-                float3 d = normalize(IN.dir);
-                float y = d.y;
+                float3 d = normalize(IN.dirOS);
+                float3 sunDir = normalize(_SunDirection.xyz);
+                half y = d.y;
 
-                // Automatically track directional sun light when present!
-                float3 mainSun = _MainLightPosition.xyz;
-                float3 sunDir = dot(mainSun, mainSun) > 0.01 ? normalize(mainSun) : normalize(_SunDirection.xyz);
-                float sunDot = saturate(dot(d, sunDir));
-                float sunAzimuth = saturate(dot(normalize(float3(d.x, 0.0, d.z) + 1e-5), normalize(float3(sunDir.x, 0.0, sunDir.z) + 1e-5)));
+                // Equirectangular UV with rotation
+                float rotRad = _HdriRotation * 0.0174532925;
+                float cr = cos(rotRad), sr = sin(rotRad);
+                float3 dr = float3(d.x * cr - d.z * sr, d.y, d.x * sr + d.z * cr);
+                float u = atan2(dr.x, dr.z) / (2.0 * PI) + 0.5;
+                float v = asin(clamp(dr.y, -1.0, 1.0)) / PI + 0.5;
 
-                // Makoto Shinkai / Relink vertical + azimuthal Mie scattering gradient
-                half3 horizonMix = lerp(_HorizonColor.rgb, _SunHorizonGlow.rgb, pow(sunAzimuth, 2.2) * 0.72h);
-                half3 daySky = lerp(horizonMix, _MidSkyColor.rgb, saturate(pow(max(0.0, y), 0.44)));
-                daySky = lerp(daySky, _ZenithColor.rgb, saturate(pow(max(0.0, y), 1.25)));
-                // Subtle warm Mie inscattering bloom wrapping around sun hemisphere
-                daySky += _SunHorizonGlow.rgb * pow(sunDot, 5.0) * 0.24h * smoothstep(-0.1, 0.45, y);
-                daySky = lerp(_BelowHorizonColor.rgb, daySky, smoothstep(-0.14, 0.04, y));
-
-                // Crisp stylized sun disc + radiant multi-band halo
-                half sunHalo = pow(sunDot, 16.0) * 0.36h + pow(sunDot, 160.0) * 1.15h;
-                half sunDisc = smoothstep(0.9968, 0.9988, sunDot);
-                daySky += _SunColor.rgb * (sunHalo * 0.48h + sunDisc * 1.35h);
-
-                // Authored 2K Painterly Panorama Cirrus + Distant Horizon Cumulus Belt
-                if (y > -0.02)
+                half3 daySky;
+                if (_UseHdriTex > 0.5h)
                 {
-                    float u = frac(atan2(d.x, d.z) / TWO_PI + 0.5 + _Time.y * _CloudDriftSpeed);
-                    // Map elevation y in [-0.02 .. 0.85] smoothly to panorama V [0..1]
-                    float v = saturate((y + 0.02) / 0.86);
-                    half4 cloudSample = SAMPLE_TEXTURE2D(_CloudPanoramaTex, sampler_CloudPanoramaTex, float2(u, v));
-                    // R = cloud alpha/density, G = painted sunlit crest shading, B = wispy cirrus highlights
-                    half density = cloudSample.r * smoothstep(-0.02, 0.05, y) * smoothstep(0.88, 0.55, y);
-                    half celShade = smoothstep(0.28h, 0.68h, cloudSample.g);
-                    half3 cCol = lerp(_CloudShadowColor.rgb, _CloudColor.rgb, celShade);
-                    // Sunlit golden silver-lining along clouds near the sun!
-                    half silverLine = pow(sunDot, 6.0) * (0.35h + 0.65h * (1.0h - density)) + cloudSample.b * 0.22h;
-                    cCol += _SunColor.rgb * silverLine * 0.32h;
-                    daySky = lerp(daySky, cCol, saturate(density * 0.92h));
+                    // Sample REAL 2K Poly Haven volumetric cumulus sky HDRI!
+                    // Keep UV strictly above the horizon band (v >= 0.52) and blend smoothly BEFORE clamping so ZERO vertical stripes ever appear!
+                    float vSample = clamp(v, 0.525, 0.995);
+                    half3 hdri = SAMPLE_TEXTURE2D(_HdriTex, sampler_HdriTex, float2(u, vSample)).rgb * _HdriExposure;
+                    // Soft Reinhard knee on unclamped sun pixels so clouds stay sculpted & colorful under ACES!
+                    hdri = hdri / (1.0h + hdri * 0.22h);
+                    hdri *= _SkyTint.rgb;
+                    half lum = dot(hdri, half3(0.299h, 0.587h, 0.114h));
+                    hdri = lerp(half3(lum, lum, lum), hdri, 1.28h);
+
+                    // Seamless horizon & below-horizon cerulean sea blend starting cleanly at y = +0.10 -> -0.18
+                    half horizonFade = smoothstep(0.10h, 0.01h, y);
+                    half belowFade = smoothstep(0.02h, -0.22h, y);
+                    daySky = lerp(hdri, _HorizonColor.rgb * 0.96h, horizonFade * 0.65h);
+                    daySky = lerp(daySky, _BelowHorizonColor.rgb * 0.92h, belowFade);
+                }
+                else
+                {
+                    half h = saturate(y);
+                    daySky = lerp(_HorizonColor.rgb, _MidSkyColor.rgb, pow(h, 0.45h));
+                    daySky = lerp(daySky, _ZenithColor.rgb, smoothstep(0.22h, 0.85h, h));
+                    daySky = lerp(daySky, _BelowHorizonColor.rgb, smoothstep(0.02h, -0.22h, y));
                 }
 
-                // Ultimate Decree Domain sky shift (dramatic indigo cosmos + crisp multi-tier twinkling stars!)
-                half dim = max(_DomainDim, _BTB_DomainDim);
-                if (dim > 0.001h)
+                // Subtle Golden Sun Mie Inscattering Glow + Crisp Sun Disc
+                half sunCos = saturate(dot(d, sunDir));
+                half sunHalo = pow(sunCos, 10.0h) * 0.24h + pow(sunCos, 64.0h) * 0.55h;
+                daySky += _SunHorizonGlow.rgb * sunHalo * (1.0h - _DomainDim * 0.82h);
+
+                // Dramatic Starry Midnight Indigo "Decree Domain" Cosmos during Ultimates & 5-Star Pulls!
+                half3 nightZenith  = half3(0.015h, 0.025h, 0.10h);
+                half3 nightMid     = half3(0.045h, 0.065h, 0.22h);
+                half3 nightHorizon = half3(0.11h,  0.14h,  0.34h);
+                half hN = saturate(y);
+                half3 nightSky = lerp(nightHorizon, nightMid, pow(hN, 0.45h));
+                nightSky = lerp(nightSky, nightZenith, smoothstep(0.20h, 0.80h, hN));
+
+                // Twinkling celestial starfield + faint aurora nebula ribbon in Decree Domain!
+                if (_DomainDim > 0.05h && y > -0.05h)
                 {
-                    half3 domSky = lerp(_DomainHorizon.rgb, _DomainZenith.rgb, saturate(pow(max(0.0, y + 0.08), 0.62)));
-                    // Subtle golden-magenta celestial rift band across zenith
-                    float rift = exp(-abs(d.x * 0.55 - d.y * 0.8 + 0.18) * 6.5);
-                    domSky += half3(0.22h, 0.16h, 0.36h) * rift * smoothstep(0.0, 0.35, y);
-
-                    // Crisp two-layer starfield
-                    float2 starUV1 = (d.xz / (abs(y) + 0.38)) * 28.0;
-                    float2 cell1 = floor(starUV1);
-                    float2 loc1 = frac(starUV1) - 0.5;
-                    float seed1 = hash21(cell1);
-                    half twinkle = 0.72h + 0.28h * sin(_Time.y * 3.0 + seed1 * 40.0);
-                    float star1 = smoothstep(0.14, 0.015, length(loc1)) * step(0.935, seed1) * smoothstep(0.04, 0.32, y);
-
-                    float2 starUV2 = (d.xz / (abs(y) + 0.28)) * 52.0 + float2(17.3, 9.1);
-                    float2 cell2 = floor(starUV2);
-                    float2 loc2 = frac(starUV2) - 0.5;
-                    float seed2 = hash21(cell2);
-                    float star2 = smoothstep(0.11, 0.02, length(loc2)) * step(0.955, seed2) * smoothstep(0.02, 0.24, y);
-
-                    domSky += half3(1.65h, 1.38h, 0.85h) * star1 * twinkle;
-                    domSky += half3(0.85h, 1.25h, 1.80h) * star2;
-                    daySky = lerp(daySky, domSky, dim);
+                    float2 starGrid = float2(u * 190.0, v * 95.0);
+                    float2 cell = floor(starGrid);
+                    float2 f = frac(starGrid) - 0.5;
+                    half rnd = hash21(cell);
+                    half star = step(0.968h, rnd) * smoothstep(0.28h, 0.04h, length(f));
+                    half twinkle = 0.65h + 0.35h * sin(_Time.y * (2.5 + rnd * 5.0) + rnd * 40.0);
+                    half3 starCol = lerp(half3(0.75h, 0.90h, 1.0h), half3(1.0h, 0.88h, 0.55h), frac(rnd * 17.3));
+                    nightSky += starCol * star * twinkle * 1.45h * smoothstep(-0.02h, 0.18h, y);
                 }
 
-                return half4(daySky, 1.0h);
+                half3 finalSky = lerp(daySky, nightSky, _DomainDim);
+                return half4(finalSky, 1.0h);
             }
             ENDHLSL
         }
     }
+    FallBack Off
 }

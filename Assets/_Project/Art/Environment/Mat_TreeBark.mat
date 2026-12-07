@@ -39,7 +39,9 @@ Material:
     m_Floats:
     - _AerialStrength: 0.72
     - _BumpScale: 0.65
+    - _Cull: 2
     - _EdgeWearStrength: 0.2
+    - _EnvReflectStrength: 0.85
     - _HeightFogStrength: 0.55
     - _MetallicScale: 0
     - _MossStrength: 0.35
@@ -47,6 +49,7 @@ Material:
     - _RimStrength: 0.2
     - _ShadowFloor: 0.44
     - _SmoothnessScale: 0.12
+    - _UseArmPacking: 0
     - _VertexAOStrength: 0.55
     m_Colors:
     - _BaseColor: {r: 0.96, g: 0.92, b: 0.86, a: 1}

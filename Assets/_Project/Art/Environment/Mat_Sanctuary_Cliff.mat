@@ -24,35 +24,38 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 557ee5520cd6f7349856ffa46f4bfeeb, type: 3}
+        m_Texture: {fileID: 2800000, guid: 952b88709bac84e40877f9446455c95c, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: 39648c9ac9621b940bed8acdd1e2c7e5, type: 3}
+        m_Texture: {fileID: 2800000, guid: 92f692683c8c9ce45b5ae27c6b08b819, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MaskMap:
-        m_Texture: {fileID: 2800000, guid: c8c51bf500fdc5346acc9c46a4fa7ce0, type: 3}
+        m_Texture: {fileID: 2800000, guid: a095ca6e847eed944ab5aea686e18e56, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _AerialStrength: 0.95
-    - _BumpScale: 0.78
-    - _EdgeWearStrength: 0.38
-    - _HeightFogStrength: 1.05
+    - _AerialStrength: 0.92
+    - _BumpScale: 1.15
+    - _Cull: 2
+    - _EdgeWearStrength: 0.26
+    - _EnvReflectStrength: 0.55
+    - _HeightFogStrength: 1
     - _MetallicScale: 0
-    - _MossStrength: 0.85
+    - _MossStrength: 0.34
     - _RimPower: 4
-    - _RimStrength: 0.22
-    - _ShadowFloor: 0.44
-    - _SmoothnessScale: 0.14
+    - _RimStrength: 0.24
+    - _ShadowFloor: 0.18
+    - _SmoothnessScale: 0.24
+    - _UseArmPacking: 1
     - _VertexAOStrength: 0.55
     m_Colors:
-    - _BaseColor: {r: 0.84, g: 0.88, b: 0.95, a: 1}
+    - _BaseColor: {r: 0.68, g: 0.74, b: 0.82, a: 1}
     - _EdgeWearColor: {r: 1, g: 0.96999997, b: 0.88, a: 1}
     - _MossColor: {r: 0.33999997, g: 0.6399999, b: 0.39999998, a: 1}
     - _RimColor: {r: 0.85, g: 0.94, b: 1, a: 1}
-    - _ShadowTint: {r: 0.32, g: 0.44, b: 0.68, a: 1}
+    - _ShadowTint: {r: 0.22, g: 0.32, b: 0.56, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

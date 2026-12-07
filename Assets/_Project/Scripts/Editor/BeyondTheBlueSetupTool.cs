@@ -136,30 +136,33 @@ namespace BeyondTheBlue.Editor
                         kAnim.Update(0.016f);
 
                         // In -batchmode outside PlayerLoop, SkinnedMeshRenderer doesn't dispatch GPU skinning;
-                        // BakeMesh computes the exact Play-Mode skinned mesh synchronously so we visually verify real fingers & grip!
-                        var smr = kael.InstanceRoot.GetComponentInChildren<SkinnedMeshRenderer>();
-                        GameObject bakedGo = null;
-                        Mesh bakedMesh = null;
-                        bool prevSmrEnabled = smr != null && smr.enabled;
+                        // BakeMesh computes the exact Play-Mode skinned mesh synchronously across ALL SkinnedMeshRenderers (Body + Face + Hair)!
+                        var smrs = kael.InstanceRoot.GetComponentsInChildren<SkinnedMeshRenderer>();
+                        var tempBaked = new List<(SkinnedMeshRenderer smr, bool prevEnabled, GameObject go, Mesh mesh)>();
                         try
                         {
-                            if (smr != null)
+                            foreach (var smr in smrs)
                             {
-                                bakedMesh = new Mesh();
-                                smr.BakeMesh(bakedMesh, true);
-                                bakedGo = new GameObject("TempBakedKaelPreview", typeof(MeshFilter), typeof(MeshRenderer));
-                                bakedGo.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
-                                bakedGo.GetComponent<MeshFilter>().sharedMesh = bakedMesh;
-                                bakedGo.GetComponent<MeshRenderer>().sharedMaterials = smr.sharedMaterials;
+                                if (smr == null) continue;
+                                var bm = new Mesh();
+                                smr.BakeMesh(bm, true);
+                                var bg = new GameObject("TempBakedKael_" + smr.name, typeof(MeshFilter), typeof(MeshRenderer));
+                                bg.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
+                                bg.GetComponent<MeshFilter>().sharedMesh = bm;
+                                bg.GetComponent<MeshRenderer>().sharedMaterials = smr.sharedMaterials;
+                                tempBaked.Add((smr, smr.enabled, bg, bm));
                                 smr.enabled = false;
                             }
                             renderFn();
                         }
                         finally
                         {
-                            if (smr != null) smr.enabled = prevSmrEnabled;
-                            if (bakedGo != null) UnityEngine.Object.DestroyImmediate(bakedGo);
-                            if (bakedMesh != null) UnityEngine.Object.DestroyImmediate(bakedMesh);
+                            foreach (var tb in tempBaked)
+                            {
+                                if (tb.smr != null) tb.smr.enabled = tb.prevEnabled;
+                                if (tb.go != null) UnityEngine.Object.DestroyImmediate(tb.go);
+                                if (tb.mesh != null) UnityEngine.Object.DestroyImmediate(tb.mesh);
+                            }
                         }
                     }
 
@@ -210,7 +213,6 @@ namespace BeyondTheBlue.Editor
                         {
                             if (u == null || u.InstanceRoot == null || u == kael) return;
                             var an = u.InstanceRoot.GetComponentInChildren<Animator>();
-                            var s = u.InstanceRoot.GetComponentInChildren<SkinnedMeshRenderer>();
                             if (an != null && an.runtimeAnimatorController != null)
                             {
                                 an.enabled = true;
@@ -220,11 +222,12 @@ namespace BeyondTheBlue.Editor
                                 an.Update(0f);
                                 an.Update(0.016f);
                             }
-                            if (s != null)
+                            foreach (var s in u.InstanceRoot.GetComponentsInChildren<SkinnedMeshRenderer>())
                             {
+                                if (s == null) continue;
                                 var bm = new Mesh();
                                 s.BakeMesh(bm, true);
-                                var bg = new GameObject("TempBakedUnit_" + u.DisplayName, typeof(MeshFilter), typeof(MeshRenderer));
+                                var bg = new GameObject("TempBakedUnit_" + u.DisplayName + "_" + s.name, typeof(MeshFilter), typeof(MeshRenderer));
                                 bg.transform.SetPositionAndRotation(s.transform.position, s.transform.rotation);
                                 bg.GetComponent<MeshFilter>().sharedMesh = bm;
                                 bg.GetComponent<MeshRenderer>().sharedMaterials = s.sharedMaterials;
@@ -364,7 +367,6 @@ namespace BeyondTheBlue.Editor
                     {
                         if (rig == null) continue;
                         var an = rig.GetComponentInChildren<Animator>();
-                        var s = rig.GetComponentInChildren<SkinnedMeshRenderer>();
                         if (an != null && an.runtimeAnimatorController != null)
                         {
                             an.enabled = true;
@@ -374,11 +376,12 @@ namespace BeyondTheBlue.Editor
                             an.Update(0f);
                             an.Update(0.016f);
                         }
-                        if (s != null)
+                        foreach (var s in rig.GetComponentsInChildren<SkinnedMeshRenderer>())
                         {
+                            if (s == null) continue;
                             var bm = new Mesh();
                             s.BakeMesh(bm, true);
-                            var bg = new GameObject("TempBakedHub_" + rig.name, typeof(MeshFilter), typeof(MeshRenderer));
+                            var bg = new GameObject("TempBakedHub_" + rig.name + "_" + s.name, typeof(MeshFilter), typeof(MeshRenderer));
                             bg.transform.SetPositionAndRotation(s.transform.position, s.transform.rotation);
                             bg.GetComponent<MeshFilter>().sharedMesh = bm;
                             bg.GetComponent<MeshRenderer>().sharedMaterials = s.sharedMaterials;
@@ -854,32 +857,34 @@ namespace BeyondTheBlue.Editor
             Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
 
-            // Directional Sun (Warm Golden High-Blue Daylight streaming diagonally through the Meridian Gate!)
+            // WuWa / HSR Dramatic Golden-Hour Directional Key Sun (raking sculpted shadows across the marble sanctuary!)
             var sunGo = new GameObject("SunLight");
             Light sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.intensity = 1.38f;
-            sun.color = new Color(1.00f, 0.95f, 0.86f);
+            sun.intensity = 1.48f;
+            sun.color = new Color(1.00f, 0.92f, 0.80f);
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.66f;
-            sun.shadowBias = 0.03f;
-            sun.shadowNormalBias = 0.26f;
+            sun.shadowStrength = 0.85f;
+            sun.shadowBias = 0.02f;
+            sun.shadowNormalBias = 0.16f;
             sunGo.AddComponent<UniversalAdditionalLightData>();
-            sunGo.transform.rotation = Quaternion.Euler(34f, -32f, 0f);
+            sunGo.transform.rotation = Quaternion.Euler(27f, -48f, 0f);
             Vector3 sunDir = -sunGo.transform.forward;
 
-            // High-Blue Sky Hemisphere Ambient Lighting (rich cerulean sky + deep sapphire ground bounce, zero washout!)
+            // WuWa / HSR Deep Sapphire Hemisphere Ambient (rich contrast, zero washed-out chalk!)
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.38f, 0.65f, 0.98f);
-            RenderSettings.ambientEquatorColor = new Color(0.62f, 0.76f, 0.94f);
-            RenderSettings.ambientGroundColor = new Color(0.28f, 0.38f, 0.58f);
-            // Unified custom BTB_Atmosphere.hlsl handles Aerial Perspective, Sun Mie Inscattering & Height Fog cleanly!
+            RenderSettings.ambientSkyColor = new Color(0.18f, 0.30f, 0.54f);
+            RenderSettings.ambientEquatorColor = new Color(0.24f, 0.34f, 0.48f);
+            RenderSettings.ambientGroundColor = new Color(0.08f, 0.12f, 0.22f);
             RenderSettings.fog = false;
             Shader.SetGlobalFloat("_BTB_DomainDim", 0f);
 
-            // Track 1 AAA Environment Textures & Materials (2K Painterly Trim Sheet + Clouds + Foliage + Banners + Waterfall + God Rays)
+            // Real Poly Haven 2K CC0 PBR Textures, Real 2K HDRI Skybox & Pre-Convolved IBL Cubemap!
             const string envDir = "Assets/_Project/Art/Environment";
             const string texDir = envDir + "/Textures";
+            const string cc0TexDir = envDir + "/CC0/Textures";
+            const string cc0HdriDir = envDir + "/CC0/HDRI";
+            const string cc0PropsDir = envDir + "/CC0/Props";
             EnsureFolderPath(envDir);
             EnsureFolderPath(texDir);
 
@@ -892,20 +897,60 @@ namespace BeyondTheBlue.Editor
             Texture2D grassTex      = ConfigureEnvTexture($"{texDir}/Grass_TuftCluster.png",      isNormal: false, srgb: true,  clampV: true,  maxSize: 512, alphaTransparency: true);
             Texture2D bannerTex     = ConfigureEnvTexture($"{texDir}/Banner_Sanctuary.png",       isNormal: false, srgb: true,  clampV: true,  maxSize: 1024, alphaTransparency: true);
 
+            // Poly Haven 2K CC0 PBR Maps (Marble Tiles, Carved Sandstone Masonry, Marble Cliff)
+            Texture2D phMarbleDiff = ConfigureEnvTexture($"{cc0TexDir}/marble_tiles_Diffuse.jpg",              isNormal: false, srgb: true,  clampV: false, maxSize: 2048);
+            Texture2D phMarbleNorm = ConfigureEnvTexture($"{cc0TexDir}/marble_tiles_nor_gl.png",               isNormal: true,  srgb: false, clampV: false, maxSize: 1024);
+            Texture2D phMarbleArm  = ConfigureEnvTexture($"{cc0TexDir}/marble_tiles_arm.jpg",                  isNormal: false, srgb: false, clampV: false, maxSize: 2048);
+
+            Texture2D phStoneDiff  = ConfigureEnvTexture($"{cc0TexDir}/large_sandstone_blocks_01_Diffuse.jpg", isNormal: false, srgb: true,  clampV: false, maxSize: 2048);
+            Texture2D phStoneNorm  = ConfigureEnvTexture($"{cc0TexDir}/large_sandstone_blocks_01_nor_gl.png",  isNormal: true,  srgb: false, clampV: false, maxSize: 1024);
+            Texture2D phStoneArm   = ConfigureEnvTexture($"{cc0TexDir}/large_sandstone_blocks_01_arm.jpg",     isNormal: false, srgb: false, clampV: false, maxSize: 2048);
+
+            Texture2D phCliffDiff  = ConfigureEnvTexture($"{cc0TexDir}/marble_cliff_01_Diffuse.jpg",           isNormal: false, srgb: true,  clampV: false, maxSize: 2048);
+            Texture2D phCliffNorm  = ConfigureEnvTexture($"{cc0TexDir}/marble_cliff_01_nor_gl.png",            isNormal: true,  srgb: false, clampV: false, maxSize: 1024);
+            Texture2D phCliffArm   = ConfigureEnvTexture($"{cc0TexDir}/marble_cliff_01_arm.jpg",               isNormal: false, srgb: false, clampV: false, maxSize: 2048);
+
+            // Real Poly Haven 2K Pure-Sky HDRI Panorama + Pre-Convolved 360° IBL Reflection Cubemap!
+            Texture2D phSkyHdri   = ConfigureHdriPanorama($"{cc0HdriDir}/kloppenheim_06_puresky.hdr", maxSize: 2048);
+            Cubemap   phIblCube   = ConfigureHdriCubemap($"{cc0HdriDir}/kloppenheim_06_puresky_IBL.hdr", maxSize: 512);
+            if (phIblCube != null)
+            {
+                RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+                RenderSettings.customReflectionTexture = phIblCube;
+                RenderSettings.reflectionIntensity = 0.72f;
+            }
+            else
+            {
+                RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+                RenderSettings.reflectionIntensity = 1.15f;
+            }
+
             Shader skyShader = Shader.Find("BeyondTheBlue/AnimeSkyDome");
             Material skyMat = LoadOrCreateMaterial($"{envDir}/Mat_AnimeSkyDome.mat", skyShader ?? unlit);
             if (skyShader != null)
             {
                 skyMat.SetVector("_SunDirection", sunDir);
                 skyMat.SetFloat("_DomainDim", 0f);
+                if (phSkyHdri != null)
+                {
+                    skyMat.SetTexture("_HdriTex", phSkyHdri);
+                    skyMat.SetFloat("_UseHdriTex", 1f);
+                    skyMat.SetFloat("_HdriExposure", 0.86f);
+                    skyMat.SetFloat("_HdriRotation", 162f);
+                    skyMat.SetColor("_SkyTint", new Color(0.84f, 0.93f, 1.12f, 1f));
+                }
+                else
+                {
+                    skyMat.SetFloat("_UseHdriTex", 0f);
+                }
                 if (skyCloudTex != null) skyMat.SetTexture("_CloudPanoramaTex", skyCloudTex);
-                skyMat.SetColor("_ZenithColor", new Color(0.03f, 0.20f, 0.72f, 1f));
-                skyMat.SetColor("_MidSkyColor", new Color(0.13f, 0.48f, 0.94f, 1f));
-                skyMat.SetColor("_HorizonColor", new Color(0.62f, 0.88f, 1.00f, 1f));
-                skyMat.SetColor("_SunHorizonGlow", new Color(1.00f, 0.93f, 0.76f, 1f));
-                skyMat.SetColor("_BelowHorizonColor", new Color(0.46f, 0.75f, 0.98f, 1f));
-                skyMat.SetColor("_CloudColor", new Color(1.00f, 0.99f, 0.96f, 1f));
-                skyMat.SetColor("_CloudShadowColor", new Color(0.42f, 0.64f, 0.92f, 1f));
+                skyMat.SetColor("_ZenithColor", new Color(0.03f, 0.16f, 0.58f, 1f));
+                skyMat.SetColor("_MidSkyColor", new Color(0.12f, 0.40f, 0.86f, 1f));
+                skyMat.SetColor("_HorizonColor", new Color(0.56f, 0.80f, 0.96f, 1f));
+                skyMat.SetColor("_SunHorizonGlow", new Color(1.18f, 0.92f, 0.64f, 1f));
+                skyMat.SetColor("_BelowHorizonColor", new Color(0.28f, 0.54f, 0.84f, 1f));
+                skyMat.SetColor("_CloudColor", new Color(1.00f, 0.99f, 0.95f, 1f));
+                skyMat.SetColor("_CloudShadowColor", new Color(0.36f, 0.54f, 0.84f, 1f));
                 EditorUtility.SetDirty(skyMat);
                 RenderSettings.skybox = skyMat;
             }
@@ -957,51 +1002,72 @@ namespace BeyondTheBlue.Editor
             Material arenaDeckMat = LoadOrCreateMaterial($"{envDir}/Mat_SkyStoneArena.mat", arenaShader ?? lit);
             if (arenaShader != null)
             {
-                if (trimBaseTex != null) arenaDeckMat.SetTexture("_BaseMap", trimBaseTex);
-                if (trimNormalTex != null) arenaDeckMat.SetTexture("_BumpMap", trimNormalTex);
-                if (trimMaskTex != null) arenaDeckMat.SetTexture("_MaskMap", trimMaskTex);
-                arenaDeckMat.SetFloat("_BumpScale", 0.48f);
-                arenaDeckMat.SetColor("_StoneBaseColor", new Color(0.74f, 0.77f, 0.80f, 1f));
-                arenaDeckMat.SetColor("_StoneLightColor", new Color(0.92f, 0.89f, 0.83f, 1f));
-                arenaDeckMat.SetColor("_StoneShadowColor", new Color(0.38f, 0.49f, 0.72f, 1f));
-                arenaDeckMat.SetColor("_CliffRockColor", new Color(0.46f, 0.56f, 0.72f, 1f));
-                arenaDeckMat.SetColor("_MossColor", new Color(0.34f, 0.65f, 0.38f, 1f));
-                arenaDeckMat.SetColor("_GoldTrimColor", new Color(0.98f, 0.80f, 0.36f, 1f));
-                arenaDeckMat.SetColor("_RuneGlowColor", new Color(0.34f, 1.65f, 2.45f, 1f));
+                Texture2D deckBase = phMarbleDiff != null ? phMarbleDiff : trimBaseTex;
+                Texture2D deckNorm = phMarbleNorm != null ? phMarbleNorm : trimNormalTex;
+                Texture2D deckArm  = phMarbleArm  != null ? phMarbleArm  : trimMaskTex;
+                if (deckBase != null) arenaDeckMat.SetTexture("_BaseMap", deckBase);
+                if (deckNorm != null) arenaDeckMat.SetTexture("_BumpMap", deckNorm);
+                if (deckArm  != null) arenaDeckMat.SetTexture("_MaskMap", deckArm);
+                arenaDeckMat.SetFloat("_BumpScale", 0.92f);
+                arenaDeckMat.SetFloat("_TileScale", 0.28f);
+                arenaDeckMat.SetColor("_StoneBaseColor", new Color(0.50f, 0.55f, 0.64f, 1f));
+                arenaDeckMat.SetColor("_StoneLightColor", new Color(0.76f, 0.73f, 0.68f, 1f));
+                arenaDeckMat.SetColor("_StoneShadowColor", new Color(0.18f, 0.26f, 0.46f, 1f));
+                arenaDeckMat.SetColor("_CliffRockColor", new Color(0.28f, 0.36f, 0.50f, 1f));
+                arenaDeckMat.SetColor("_MossColor", new Color(0.22f, 0.48f, 0.30f, 1f));
+                arenaDeckMat.SetColor("_GoldTrimColor", new Color(0.96f, 0.75f, 0.28f, 1f));
+                arenaDeckMat.SetColor("_RuneGlowColor", new Color(0.30f, 1.95f, 3.00f, 1f));
                 arenaDeckMat.SetFloat("_ArenaRadius", 8.05f);
-                arenaDeckMat.SetFloat("_RunePulse", 0.76f);
+                arenaDeckMat.SetFloat("_RunePulse", 0.95f);
+                arenaDeckMat.SetFloat("_EnvReflectStrength", 1.12f);
             }
             EditorUtility.SetDirty(arenaDeckMat);
 
             Shader archShader = Shader.Find("BeyondTheBlue/StylizedArchitecture") ?? lit;
 
             Material marbleMat = LoadOrCreateMaterial($"{envDir}/Mat_Sanctuary_Marble.mat", archShader);
-            ConfigureArchMaterial(marbleMat, trimBaseTex, trimNormalTex, trimMaskTex,
-                baseColor: new Color(0.97f, 0.95f, 0.92f, 1f), bumpScale: 0.62f,
-                metallicScale: 0.08f, smoothnessScale: 0.24f,
-                shadowTint: new Color(0.42f, 0.54f, 0.78f, 1f), shadowFloor: 0.50f,
-                mossStrength: 0.62f, edgeWear: 0.32f, rimStrength: 0.28f, aerial: 0.78f, heightFog: 0.80f);
+            ConfigureArchMaterial(marbleMat,
+                phStoneDiff != null ? phStoneDiff : trimBaseTex,
+                phStoneNorm != null ? phStoneNorm : trimNormalTex,
+                phStoneArm  != null ? phStoneArm  : trimMaskTex,
+                baseColor: new Color(0.76f, 0.78f, 0.83f, 1f), bumpScale: 1.05f,
+                metallicScale: 0.04f, smoothnessScale: 0.42f,
+                shadowTint: new Color(0.26f, 0.36f, 0.60f, 1f), shadowFloor: 0.20f,
+                mossStrength: 0.26f, edgeWear: 0.24f, rimStrength: 0.32f, aerial: 0.78f, heightFog: 0.75f,
+                useArmPacking: phStoneArm != null, envReflect: 0.88f);
 
             Material goldMat = LoadOrCreateMaterial($"{envDir}/Mat_Sanctuary_Gold.mat", archShader);
-            ConfigureArchMaterial(goldMat, trimBaseTex, trimNormalTex, trimMaskTex,
-                baseColor: new Color(1.00f, 0.86f, 0.46f, 1f), bumpScale: 0.55f,
-                metallicScale: 0.92f, smoothnessScale: 0.78f,
-                shadowTint: new Color(0.44f, 0.36f, 0.28f, 1f), shadowFloor: 0.42f,
-                mossStrength: 0.0f, edgeWear: 0.15f, rimStrength: 0.40f, aerial: 0.72f, heightFog: 0.70f);
+            ConfigureArchMaterial(goldMat,
+                phMarbleDiff != null ? phMarbleDiff : trimBaseTex,
+                phMarbleNorm != null ? phMarbleNorm : trimNormalTex,
+                phMarbleArm  != null ? phMarbleArm  : trimMaskTex,
+                baseColor: new Color(1.00f, 0.80f, 0.34f, 1f), bumpScale: 0.42f,
+                metallicScale: 0.95f, smoothnessScale: 0.84f,
+                shadowTint: new Color(0.34f, 0.24f, 0.16f, 1f), shadowFloor: 0.20f,
+                mossStrength: 0.0f, edgeWear: 0.18f, rimStrength: 0.46f, aerial: 0.65f, heightFog: 0.60f,
+                useArmPacking: phMarbleArm != null, envReflect: 1.48f);
 
             Material cliffMat = LoadOrCreateMaterial($"{envDir}/Mat_Sanctuary_Cliff.mat", archShader);
-            ConfigureArchMaterial(cliffMat, trimBaseTex, trimNormalTex, trimMaskTex,
-                baseColor: new Color(0.84f, 0.88f, 0.95f, 1f), bumpScale: 0.78f,
-                metallicScale: 0.0f, smoothnessScale: 0.14f,
-                shadowTint: new Color(0.32f, 0.44f, 0.68f, 1f), shadowFloor: 0.44f,
-                mossStrength: 0.85f, edgeWear: 0.38f, rimStrength: 0.22f, aerial: 0.95f, heightFog: 1.05f);
+            ConfigureArchMaterial(cliffMat,
+                phCliffDiff != null ? phCliffDiff : trimBaseTex,
+                phCliffNorm != null ? phCliffNorm : trimNormalTex,
+                phCliffArm  != null ? phCliffArm  : trimMaskTex,
+                baseColor: new Color(0.68f, 0.74f, 0.82f, 1f), bumpScale: 1.15f,
+                metallicScale: 0.0f, smoothnessScale: 0.24f,
+                shadowTint: new Color(0.22f, 0.32f, 0.56f, 1f), shadowFloor: 0.18f,
+                mossStrength: 0.34f, edgeWear: 0.26f, rimStrength: 0.24f, aerial: 0.92f, heightFog: 1.00f,
+                useArmPacking: phCliffArm != null, envReflect: 0.55f);
 
             Material distantIsleMat = LoadOrCreateMaterial($"{envDir}/Mat_DistantSkyIslet.mat", archShader);
-            ConfigureArchMaterial(distantIsleMat, trimBaseTex, trimNormalTex, trimMaskTex,
-                baseColor: new Color(0.86f, 0.91f, 0.98f, 1f), bumpScale: 0.65f,
-                metallicScale: 0.0f, smoothnessScale: 0.14f,
-                shadowTint: new Color(0.38f, 0.54f, 0.80f, 1f), shadowFloor: 0.52f,
-                mossStrength: 0.95f, edgeWear: 0.35f, rimStrength: 0.30f, aerial: 1.18f, heightFog: 0.85f);
+            ConfigureArchMaterial(distantIsleMat,
+                phCliffDiff != null ? phCliffDiff : trimBaseTex,
+                phCliffNorm != null ? phCliffNorm : trimNormalTex,
+                phCliffArm  != null ? phCliffArm  : trimMaskTex,
+                baseColor: new Color(0.68f, 0.78f, 0.90f, 1f), bumpScale: 0.85f,
+                metallicScale: 0.0f, smoothnessScale: 0.20f,
+                shadowTint: new Color(0.32f, 0.48f, 0.76f, 1f), shadowFloor: 0.34f,
+                mossStrength: 0.40f, edgeWear: 0.22f, rimStrength: 0.36f, aerial: 1.55f, heightFog: 1.10f,
+                useArmPacking: phCliffArm != null, envReflect: 0.40f);
 
             Material barkMat = LoadOrCreateMaterial($"{envDir}/Mat_TreeBark.mat", archShader);
             ConfigureArchMaterial(barkMat, trimBaseTex, trimNormalTex, trimMaskTex,
@@ -1059,10 +1125,10 @@ namespace BeyondTheBlue.Editor
 
             Shader godRayShader = Shader.Find("BeyondTheBlue/GodRayShaft") ?? unlit;
             Material godRayMat = LoadOrCreateMaterial($"{envDir}/Mat_GodRayShaft.mat", godRayShader);
-            godRayMat.SetColor("_RayColor", new Color(1.38f, 1.22f, 0.88f, 1f));
-            godRayMat.SetFloat("_Intensity", 0.25f);
-            godRayMat.SetFloat("_FresnelPower", 1.65f);
-            godRayMat.SetFloat("_SoftDepth", 2.2f);
+            godRayMat.SetColor("_RayColor", new Color(1.32f, 1.16f, 0.82f, 1f));
+            godRayMat.SetFloat("_Intensity", 0.14f);
+            godRayMat.SetFloat("_FresnelPower", 2.45f);
+            godRayMat.SetFloat("_SoftDepth", 2.8f);
             EditorUtility.SetDirty(godRayMat);
 
             // Unified Named-Material Remap Dictionary (100% immune to FBX submesh index reordering!)
@@ -1101,38 +1167,38 @@ namespace BeyondTheBlue.Editor
             camGo.transform.LookAt(new Vector3(0f, 1.9f, 2.2f));
             BattleCameraController camCtrl = camGo.AddComponent<BattleCameraController>();
 
-            // Track 1 AAA Anime Post-Processing Volume (Neutral Tonemapping + Split Toning + Wide Scatter Bloom + Soft Sapphire Vignette!)
+            // WuWa / HSR ACES Filmic Post-Processing Volume (HDR ACES + Controlled Bloom + Sapphire/Champagne Split Toning!)
             var volGo = new GameObject("GlobalPostProcessVolume");
             Volume vol = volGo.AddComponent<Volume>();
             vol.isGlobal = true;
             VolumeProfile profile = LoadOrCreateAsset<VolumeProfile>($"{DataRoot}/SkyArena_VolumeProfile.asset");
             if (!profile.TryGet(out Bloom bloom)) bloom = profile.Add<Bloom>(true);
             bloom.active = true;
-            bloom.threshold.overrideState = true; bloom.threshold.value = 1.02f;
-            bloom.intensity.overrideState = true; bloom.intensity.value = 0.42f;
-            bloom.scatter.overrideState = true; bloom.scatter.value = 0.74f;
+            bloom.threshold.overrideState = true; bloom.threshold.value = 1.16f;
+            bloom.intensity.overrideState = true; bloom.intensity.value = 0.34f;
+            bloom.scatter.overrideState = true; bloom.scatter.value = 0.72f;
 
             if (!profile.TryGet(out Tonemapping tone)) tone = profile.Add<Tonemapping>(true);
             tone.active = true;
-            tone.mode.overrideState = true; tone.mode.value = TonemappingMode.Neutral;
+            tone.mode.overrideState = true; tone.mode.value = TonemappingMode.ACES;
 
             if (!profile.TryGet(out SplitToning split)) split = profile.Add<SplitToning>(true);
             split.active = true;
-            split.shadows.overrideState = true; split.shadows.value = new Color(0.70f, 0.80f, 1.00f);
-            split.highlights.overrideState = true; split.highlights.value = new Color(1.00f, 0.96f, 0.88f);
-            split.balance.overrideState = true; split.balance.value = 6f;
+            split.shadows.overrideState = true; split.shadows.value = new Color(0.58f, 0.72f, 1.00f);
+            split.highlights.overrideState = true; split.highlights.value = new Color(1.00f, 0.93f, 0.80f);
+            split.balance.overrideState = true; split.balance.value = -8f;
 
             if (!profile.TryGet(out ColorAdjustments colorAdj)) colorAdj = profile.Add<ColorAdjustments>(true);
             colorAdj.active = true;
-            colorAdj.postExposure.overrideState = true; colorAdj.postExposure.value = -0.02f;
-            colorAdj.contrast.overrideState = true; colorAdj.contrast.value = 11f;
-            colorAdj.saturation.overrideState = true; colorAdj.saturation.value = 16f;
+            colorAdj.postExposure.overrideState = true; colorAdj.postExposure.value = 0.02f;
+            colorAdj.contrast.overrideState = true; colorAdj.contrast.value = 14f;
+            colorAdj.saturation.overrideState = true; colorAdj.saturation.value = 13f;
 
             if (!profile.TryGet(out Vignette vig)) vig = profile.Add<Vignette>(true);
             vig.active = true;
-            vig.color.overrideState = true; vig.color.value = new Color(0.08f, 0.16f, 0.34f);
-            vig.intensity.overrideState = true; vig.intensity.value = 0.14f;
-            vig.smoothness.overrideState = true; vig.smoothness.value = 0.58f;
+            vig.color.overrideState = true; vig.color.value = new Color(0.05f, 0.10f, 0.24f);
+            vig.intensity.overrideState = true; vig.intensity.value = 0.22f;
+            vig.smoothness.overrideState = true; vig.smoothness.value = 0.56f;
 
             EditorUtility.SetDirty(profile);
             vol.sharedProfile = profile;
@@ -1169,7 +1235,14 @@ namespace BeyondTheBlue.Editor
             InstantiateEnvMesh($"{envDir}/SanctuaryBanner.fbx", "SanctuaryBanner_Right", envRoot.transform,
                 new Vector3(5.38f, 4.06f, 6.84f), Vector3.one, envMatMap);
 
-            // 3. Four Sculpted Perimeter Floating Sky-Crystal Braziers + Forward+ Luminous Cyan Point Lights!
+            // 2c. Real Artist-Sculpted CC0 Gothic Cathedral Guardian Statues flanking the Meridian Gate Arch!
+            var cc0MatCache = BuildCc0PropMaterials(cc0PropsDir, archShader, unlit);
+            InstantiateCc0Prop(cc0PropsDir, "gothic_statue", "SanctuaryGuardian_West", envRoot.transform,
+                new Vector3(-4.55f, 0.0f, 5.75f), new Vector3(1.52f, 1.52f, 1.52f), Quaternion.Euler(0f, 152f, 0f), cc0MatCache);
+            InstantiateCc0Prop(cc0PropsDir, "gothic_statue", "SanctuaryGuardian_East", envRoot.transform,
+                new Vector3( 4.55f, 0.0f, 5.75f), new Vector3(1.52f, 1.52f, 1.52f), Quaternion.Euler(0f, -152f, 0f), cc0MatCache);
+
+            // 3. Four Sculpted Perimeter Floating Sky-Crystal Braziers (gleaming IBL gold + glowing cyan crystals + Forward+ Point Lights!)
             Vector3[] brazierPositions =
             {
                 new Vector3(-6.45f, 1.80f, -1.65f),
@@ -1190,54 +1263,49 @@ namespace BeyondTheBlue.Editor
                     Light pt = lightGo.AddComponent<Light>();
                     pt.type = LightType.Point;
                     pt.color = new Color(0.42f, 0.88f, 1.00f);
-                    pt.intensity = 2.6f;
-                    pt.range = 7.5f;
+                    pt.intensity = 3.2f;
+                    pt.range = 8.5f;
                     pt.shadows = LightShadows.None;
                     lightGo.AddComponent<UniversalAdditionalLightData>();
                 }
             }
 
-            // 4. Two Windswept High-Blue Ghibli Sanctuary Trees perched on Sculpted Mossy Side Ledges (clear of banners!)
-            InstantiateEnvMesh($"{envDir}/SanctuaryTree.fbx", "SanctuaryTree_West", envRoot.transform,
-                new Vector3(-8.20f, -0.04f, 4.55f), new Vector3(1.16f, 1.16f, 1.16f), envMatMap,
-                Quaternion.Euler(0f, 42f, 0f));
-            InstantiateEnvMesh($"{envDir}/SanctuaryTree.fbx", "SanctuaryTree_East", envRoot.transform,
-                new Vector3(8.25f, -0.04f, 4.55f), new Vector3(1.04f, 1.04f, 1.04f), envMatMap,
-                Quaternion.Euler(0f, -138f, 0f));
+            // 4. Two Real Artist-Sculpted CC0 Island Sanctuary Trees (64K-tri organic trunks, branches & 3D leaves!)
+            GameObject treeW = InstantiateCc0Prop(cc0PropsDir, "island_tree_01", "SanctuaryTree_West", envRoot.transform,
+                new Vector3(-8.45f, -0.22f, 4.75f), new Vector3(1.18f, 1.18f, 1.18f), Quaternion.Euler(0f, 38f, 0f), cc0MatCache);
+            if (treeW == null)
+                InstantiateEnvMesh($"{envDir}/SanctuaryTree.fbx", "SanctuaryTree_West", envRoot.transform,
+                    new Vector3(-8.20f, -0.04f, 4.55f), new Vector3(1.16f, 1.16f, 1.16f), envMatMap, Quaternion.Euler(0f, 42f, 0f));
 
-            // 5. Lush Perimeter Stylized Grass & Golden Wildflower Tufts (nestled cleanly along outer stone rim & tree roots!)
-            var grassParent = new GameObject("Sanctuary_PerimeterGrass").transform;
-            grassParent.SetParent(envRoot.transform, false);
-            (Vector3 pos, float yaw, float sc)[] grassPlacements =
+            GameObject treeE = InstantiateCc0Prop(cc0PropsDir, "island_tree_01", "SanctuaryTree_East", envRoot.transform,
+                new Vector3( 8.50f, -0.22f, 4.75f), new Vector3(1.06f, 1.06f, 1.06f), Quaternion.Euler(0f, -135f, 0f), cc0MatCache);
+            if (treeE == null)
+                InstantiateEnvMesh($"{envDir}/SanctuaryTree.fbx", "SanctuaryTree_East", envRoot.transform,
+                    new Vector3( 8.25f, -0.04f, 4.55f), new Vector3(1.04f, 1.04f, 1.04f), envMatMap, Quaternion.Euler(0f, -138f, 0f));
+
+            // 5. Real Artist-Sculpted CC0 Alpine Ferns nestled along the Sanctuary Rim, Tree Roots & Guardian Pedestals!
+            var fernParent = new GameObject("Sanctuary_CC0Ferns").transform;
+            fernParent.SetParent(envRoot.transform, false);
+            (Vector3 pos, float yaw, float sc)[] fernPlacements =
             {
-                (new Vector3(-6.95f, 0.0f, 3.85f), 15f, 1.15f),
-                (new Vector3(-7.45f, 0.0f, 4.35f), 80f, 1.25f),
-                (new Vector3(-6.60f, 0.0f, 5.15f), 145f, 1.10f),
-                (new Vector3(-5.85f, 0.0f, 5.95f), 210f, 1.05f),
-                (new Vector3(-7.40f, 0.0f, 1.95f), 42f, 0.95f),
-                (new Vector3(-7.55f, 0.0f, 0.25f), 115f, 1.00f),
-                (new Vector3(-7.30f, 0.0f, -1.55f), 188f, 0.92f),
-                (new Vector3(-6.65f, 0.0f, -3.10f), 255f, 0.88f),
-                (new Vector3( 6.95f, 0.0f, 4.35f), 28f, 1.18f),
-                (new Vector3( 7.55f, 0.0f, 4.85f), 96f, 1.22f),
-                (new Vector3( 6.45f, 0.0f, 5.65f), 164f, 1.05f),
-                (new Vector3( 7.45f, 0.0f, 2.35f), 55f, 0.98f),
-                (new Vector3( 7.58f, 0.0f, 0.55f), 132f, 1.04f),
-                (new Vector3( 7.35f, 0.0f, -1.40f), 205f, 0.95f),
-                (new Vector3( 6.75f, 0.0f, -2.95f), 275f, 0.86f),
-                (new Vector3(-4.95f, 0.0f, 6.75f), 62f, 1.12f),
-                (new Vector3(-3.65f, 0.0f, 7.15f), 128f, 0.92f),
-                (new Vector3( 4.95f, 0.0f, 6.80f), 194f, 1.10f),
-                (new Vector3( 3.65f, 0.0f, 7.18f), 248f, 0.90f),
-                (new Vector3(-5.90f, 0.0f, 4.55f), 312f, 0.94f),
-                (new Vector3( 5.85f, 0.0f, 4.75f), 18f, 0.92f),
-                (new Vector3(-7.15f, 0.0f, 3.05f), 88f, 1.08f),
+                (new Vector3(-7.05f, -0.02f, 3.85f),  18f, 0.85f),
+                (new Vector3(-7.55f, -0.02f, 4.80f),  85f, 0.95f),
+                (new Vector3(-5.55f, -0.02f, 6.20f), 145f, 0.78f),
+                (new Vector3(-7.45f, -0.02f, 1.75f),  44f, 0.74f),
+                (new Vector3(-7.35f, -0.02f, -1.35f),190f, 0.68f),
+                (new Vector3( 7.05f, -0.02f, 4.10f),  28f, 0.88f),
+                (new Vector3( 7.55f, -0.02f, 5.05f), 102f, 0.92f),
+                (new Vector3( 5.55f, -0.02f, 6.20f), 165f, 0.78f),
+                (new Vector3( 7.45f, -0.02f, 2.05f),  58f, 0.74f),
+                (new Vector3( 7.35f, -0.02f, -1.25f),215f, 0.68f),
+                (new Vector3(-3.85f, -0.02f, 6.95f), 122f, 0.72f),
+                (new Vector3( 3.85f, -0.02f, 6.95f), 240f, 0.72f),
             };
-            for (int g = 0; g < grassPlacements.Length; g++)
+            for (int f = 0; f < fernPlacements.Length; f++)
             {
-                var gp = grassPlacements[g];
-                InstantiateEnvMesh($"{envDir}/SanctuaryGrassTuft.fbx", $"GrassTuft_{g}", grassParent,
-                    gp.pos, new Vector3(gp.sc, gp.sc, gp.sc), envMatMap, Quaternion.Euler(0f, gp.yaw, 0f));
+                var fp = fernPlacements[f];
+                InstantiateCc0Prop(cc0PropsDir, "fern_02", $"SanctuaryFern_{f}", fernParent,
+                    fp.pos, new Vector3(fp.sc, fp.sc, fp.sc), Quaternion.Euler(0f, fp.yaw, 0f), cc0MatCache);
             }
 
             // 6. Cascading Cel-Shaded Sky Waterfall pouring cleanly from Rear-Left Mossy Spillway into the Cloud Sea!
@@ -1245,24 +1313,22 @@ namespace BeyondTheBlue.Editor
                 new Vector3(-6.28f, -0.02f, 5.95f), Vector3.one, envMatMap,
                 Quaternion.Euler(0f, -42f, 0f));
 
-            // 7. Volumetric Sun-Beam God Ray Shafts streaming diagonally through the Meridian Gate Arch!
+            // 7. Subtle Volumetric Sun-Beam God Ray Shafts streaming diagonally through the Meridian Gate Arch!
             var raysRoot = new GameObject("Volumetric_GodRays").transform;
             raysRoot.SetParent(envRoot.transform, false);
-            Quaternion sunRayRot = Quaternion.Euler(28f, -32f, -14f);
+            Quaternion sunRayRot = Quaternion.Euler(27f, -48f, -14f);
             InstantiateEnvMesh($"{envDir}/GodRayCone.fbx", "GodRay_GateCenter", raysRoot,
-                new Vector3(0.8f, -0.8f, 4.6f), new Vector3(1.25f, 1.10f, 1.25f), envMatMap, sunRayRot);
+                new Vector3(0.8f, -0.8f, 4.6f), new Vector3(1.20f, 1.05f, 1.20f), envMatMap, sunRayRot);
             InstantiateEnvMesh($"{envDir}/GodRayCone.fbx", "GodRay_GateWest", raysRoot,
-                new Vector3(-2.5f, -0.5f, 5.4f), new Vector3(0.92f, 1.02f, 0.92f), envMatMap, sunRayRot);
-            InstantiateEnvMesh($"{envDir}/GodRayCone.fbx", "GodRay_EastTerrace", raysRoot,
-                new Vector3(4.6f, -0.6f, 3.4f), new Vector3(0.85f, 0.98f, 0.85f), envMatMap, sunRayRot);
+                new Vector3(-2.5f, -0.5f, 5.4f), new Vector3(0.88f, 0.98f, 0.88f), envMatMap, sunRayRot);
 
-            // 8. Four Sculpted Distant Floating Sky-Mountain Crags with Ruined Temple Arches (ZERO upside-down cones!)
+            // 8. Distant Atmospheric Floating Sky-Mountain Islands (pushed cleanly into deep cerulean horizon haze!)
             (string fbx, Vector3 pos, Vector3 scale, float yaw)[] distantIslets =
             {
-                ("DistantSkyIslet_A.fbx", new Vector3(-34f,  3.5f,  46f), new Vector3(1.55f, 1.55f, 1.55f),  24f),
-                ("DistantSkyIslet_B.fbx", new Vector3( 38f,  6.0f,  54f), new Vector3(1.85f, 1.85f, 1.85f), -35f),
-                ("DistantSkyIslet_A.fbx", new Vector3(-22f, 11.5f,  86f), new Vector3(2.35f, 2.35f, 2.35f), 118f),
-                ("DistantSkyIslet_B.fbx", new Vector3( 26f, 14.0f, 102f), new Vector3(2.60f, 2.60f, 2.60f), -72f),
+                ("DistantSkyIslet_A.fbx", new Vector3(-62f, -2.5f,  92f), new Vector3(1.65f, 1.45f, 1.65f),  32f),
+                ("DistantSkyIslet_B.fbx", new Vector3( 68f,  1.0f, 104f), new Vector3(1.85f, 1.55f, 1.85f), -42f),
+                ("DistantSkyIslet_A.fbx", new Vector3(-36f,  8.5f, 142f), new Vector3(2.15f, 1.85f, 2.15f), 118f),
+                ("DistantSkyIslet_B.fbx", new Vector3( 42f, 10.0f, 156f), new Vector3(2.35f, 1.95f, 2.35f), -76f),
             };
             for (int k = 0; k < distantIslets.Length; k++)
             {
@@ -1272,29 +1338,7 @@ namespace BeyondTheBlue.Editor
                 if (isl != null) floaters.Add(isl.transform);
             }
 
-            // 9. Eight Towering 3D Sculpted Ghibli Horizon Cumulus Cloud Banks (360-degree sky painting around sanctuary!)
-            var cloudRingRoot = new GameObject("Horizon_3DCumulusRing").transform;
-            cloudRingRoot.SetParent(envRoot.transform, false);
-            (string fbx, float angleDeg, float dist, float y, float scale)[] horizonClouds =
-            {
-                ("HorizonCloudBank_A.fbx",   26f, 148f, -4.0f, 2.35f),
-                ("HorizonCloudBank_B.fbx",  -28f, 155f, -5.5f, 2.55f),
-                ("HorizonCloudBank_A.fbx",   72f, 168f, -2.0f, 2.80f),
-                ("HorizonCloudBank_B.fbx",  -76f, 162f, -3.5f, 2.65f),
-                ("HorizonCloudBank_A.fbx",  126f, 175f,  2.0f, 2.90f),
-                ("HorizonCloudBank_B.fbx", -132f, 172f,  0.5f, 2.75f),
-                ("HorizonCloudBank_A.fbx",  180f, 185f,  4.0f, 3.10f),
-                ("HorizonCloudBank_B.fbx",    4f, 198f,  6.0f, 2.40f),
-            };
-            for (int c = 0; c < horizonClouds.Length; c++)
-            {
-                var hc = horizonClouds[c];
-                float rad = hc.angleDeg * Mathf.Deg2Rad;
-                Vector3 cPos = new Vector3(Mathf.Sin(rad) * hc.dist, hc.y, Mathf.Cos(rad) * hc.dist);
-                InstantiateEnvMesh($"{envDir}/{hc.fbx}", $"HorizonCloud_{c}", cloudRingRoot,
-                    cPos, new Vector3(hc.scale, hc.scale, hc.scale), envMatMap,
-                    Quaternion.Euler(0f, hc.angleDeg + 180f, 0f));
-            }
+            // 9. Real 2K Poly Haven Pure-Sky HDRI provides natural 360° volumetric cumulus clouds (no chunky low-poly cloud blobs!)
 
             // 10. Dual-Layer Parallax Stylized Cloud Sea Below the Sanctuary (Worley-billow + Soft Depth Fade!)
             GameObject cloudsUpper = GameObject.CreatePrimitive(PrimitiveType.Plane);
@@ -1331,7 +1375,7 @@ namespace BeyondTheBlue.Editor
             };
             Transform[] eSpawns =
             {
-                CreateSpawnMarker(spawnsRoot.transform, "EnemySpawn_Boss", new Vector3(0.0f, 0f, 3.4f))
+                CreateSpawnMarker(spawnsRoot.transform, "EnemySpawn_Boss", new Vector3(0.0f, 0f, 2.55f))
             };
 
             // Battle Manager + Step 0 HUD + Milestone 4 Sky Sanctuary Hub + Milestone 5 Act 0 Story Overlay!
@@ -1586,17 +1630,23 @@ namespace BeyondTheBlue.Editor
             if (ormTex != null) toonMat.SetTexture("_ORMMap", ormTex);
             if (rampLut != null) toonMat.SetTexture("_RampTex", rampLut);
             if (metalMatCap != null) toonMat.SetTexture("_MetalMatCapTex", metalMatCap);
+            toonMat.SetFloat("_UseORMMap", ormTex != null ? 1f : 0f);
             toonMat.SetFloat("_UseILMMap", 0f);
             toonMat.SetFloat("_UseRampTex", rampLut != null ? 1f : 0f);
-            toonMat.SetFloat("_RampRow", 0.10f); // Warm coral-peach anime skin/valkyrie ramp!
-            toonMat.SetFloat("_MatCapIntensity", 0.85f);
-            toonMat.SetFloat("_DepthRimWidth", 2.0f);
+            toonMat.SetFloat("_RampRow", 0.14f);
+            toonMat.SetFloat("_FaceMode", 0f);
+            toonMat.SetFloat("_Cull", 2f);
+            toonMat.SetFloat("_MatCapIntensity", 0.65f);
+            toonMat.SetFloat("_EnvReflectStrength", 1.18f);
+            toonMat.SetFloat("_DepthRimWidth", 1.8f);
             toonMat.SetFloat("_DepthRimIntensity", 0.72f);
-            toonMat.SetFloat("_OutlineAlbedoTint", 0.65f);
-            toonMat.SetFloat("_OutlineWidth", 0.0026f);
-            toonMat.SetFloat("_BumpScale", 0.10f);
-            toonMat.SetFloat("_AmbientLift", 0.30f);
-            toonMat.SetColor("_ShadowColor", new Color(0.84f, 0.72f, 0.78f, 1f));
+            toonMat.SetFloat("_OutlineAlbedoTint", 0.72f);
+            toonMat.SetFloat("_OutlineWidth", 0.0018f);
+            toonMat.SetFloat("_BumpScale", 0.24f);
+            toonMat.SetFloat("_AmbientLift", 0.14f);
+            toonMat.SetFloat("_ShadowFloor", 0.22f);
+            toonMat.SetFloat("_SpecIntensity", 0.72f);
+            toonMat.SetColor("_ShadowColor", new Color(0.46f, 0.46f, 0.68f, 1f));
             EditorUtility.SetDirty(toonMat);
 
             // Build AC_CombatMaster + AOC_SoraiaKael from zero-credit Kael_StarterAnims.fbx
@@ -1657,6 +1707,37 @@ namespace BeyondTheBlue.Editor
             return savedPrefab;
         }
 
+        [Serializable]
+        private class VrmMatEntry
+        {
+            public string name;
+            public string orig;
+            public string baseMap;
+            public bool alphaClip;
+            public float cutoff;
+            public bool doubleSided;
+            public bool faceMode;
+            public bool noOutline;
+            public bool isHair;
+            public bool isSkin;
+            public bool isBossSeraph;
+            public float outlineWidth;
+            public float baseColorR = 1f;
+            public float baseColorG = 1f;
+            public float baseColorB = 1f;
+            public float baseColorA = 1f;
+        }
+
+        [Serializable]
+        private class VrmCharManifest
+        {
+            public string assetName;
+            public string fbxPath;
+            public float targetHeight;
+            public float hoverZ;
+            public List<VrmMatEntry> materials;
+        }
+
         private static GameObject BuildStylizedHumanoidPrefab(
             string assetName,
             string prefabName,
@@ -1667,12 +1748,7 @@ namespace BeyondTheBlue.Editor
         {
             string charDir = $"Assets/_Project/Art/Characters/{assetName}";
             string fbxPath = $"{charDir}/{assetName}.fbx";
-            string texPath = $"{charDir}/{assetName}_BaseMap.png";
-            string ilmPath = $"{charDir}/{assetName}_ILM.png";
-            string normPath = $"{charDir}/{assetName}_Normal.png";
-            string emisPath = $"{charDir}/{assetName}_Emission.png";
-            string toonMatPath = $"{charDir}/Mat_{assetName}_Toon.mat";
-            string glowMatPath = $"{charDir}/Mat_{assetName}_Glow.mat";
+            string manifestPath = $"{charDir}/char_manifest.json";
             string prefabPath = $"Assets/_Project/Prefabs/{prefabName}.prefab";
 
             if (!File.Exists(fbxPath)) return null;
@@ -1683,37 +1759,108 @@ namespace BeyondTheBlue.Editor
 
             Texture2D rampLut = ConfigureSharedToonMap("Assets/_Project/Art/Characters/Shared/ToonRamp_MultiRow_LUT.png", isRamp: true);
             Texture2D metalMatCap = ConfigureSharedToonMap("Assets/_Project/Art/Characters/Shared/AnimeMetal_MatCap.png", isRamp: false);
-            Texture2D baseTex = ConfigureEnvTexture(texPath, isNormal: false, srgb: true, clampV: true, maxSize: 2048);
-            Texture2D ilmTex  = ConfigureEnvTexture(ilmPath, isNormal: false, srgb: false, clampV: true, maxSize: 2048);
-            Texture2D normTex = ConfigureEnvTexture(normPath, isNormal: true, srgb: false, clampV: true, maxSize: 2048);
-            Texture2D emisTex = ConfigureEnvTexture(emisPath, isNormal: false, srgb: true, clampV: true, maxSize: 2048);
 
-            Material toonMat = LoadOrCreateMaterial(toonMatPath, toon);
-            if (baseTex != null) toonMat.SetTexture("_BaseMap", baseTex);
-            if (ilmTex != null) toonMat.SetTexture("_ILMMap", ilmTex);
-            if (normTex != null) toonMat.SetTexture("_BumpMap", normTex);
-            if (emisTex != null) toonMat.SetTexture("_EmissionMap", emisTex);
-            if (rampLut != null) toonMat.SetTexture("_RampTex", rampLut);
-            if (metalMatCap != null) toonMat.SetTexture("_MetalMatCapTex", metalMatCap);
+            var remapsToApply = new Dictionary<string, Material>();
 
-            toonMat.SetFloat("_UseILMMap", ilmTex != null ? 1f : 0f);
-            toonMat.SetFloat("_UseRampTex", rampLut != null ? 1f : 0f);
-            toonMat.SetFloat("_BumpScale", normTex != null ? (addPhaseShell ? 0.36f : 0.16f) : 0f);
-            toonMat.SetFloat("_MatCapIntensity", addPhaseShell ? 1.15f : 0.92f);
-            toonMat.SetFloat("_AmbientLift", addPhaseShell ? 0.24f : 0.30f);
-            toonMat.SetFloat("_SpecIntensity", addPhaseShell ? 0.82f : 0.58f);
-            toonMat.SetFloat("_DepthRimWidth", 2.0f);
-            toonMat.SetFloat("_DepthRimIntensity", addPhaseShell ? 0.92f : 0.78f);
-            toonMat.SetFloat("_OutlineWidth", addPhaseShell ? 0.0036f : 0.0024f);
-            toonMat.SetFloat("_OutlineAlbedoTint", 0.68f);
-            toonMat.SetFloat("_UseBakedSmoothNormals", 1f);
-            toonMat.SetColor("_ShadowColor", new Color(0.74f, 0.72f, 0.86f, 1f));
-            toonMat.SetColor("_EmissionMapColor", emisTex != null ? hdrGlowColor * 1.15f : Color.black);
-            EditorUtility.SetDirty(toonMat);
+            // Studio CC0 VRM multi-material pipeline (RenVance, CaelumOrin/Vita, NyxValen/Darkness_Shibu, WardenVeyr/MegaAngel!)
+            if (File.Exists(manifestPath))
+            {
+                string matDir = $"{charDir}/Materials";
+                EnsureFolderPath(matDir);
+                VrmCharManifest manifest = JsonUtility.FromJson<VrmCharManifest>(File.ReadAllText(manifestPath));
+                if (manifest != null && manifest.materials != null)
+                {
+                    foreach (VrmMatEntry entry in manifest.materials)
+                    {
+                        if (entry == null || string.IsNullOrEmpty(entry.name)) continue;
+                        Texture2D baseTex = !string.IsNullOrEmpty(entry.baseMap)
+                            ? ConfigureEnvTexture(entry.baseMap, isNormal: false, srgb: true, clampV: true, maxSize: 2048, alphaTransparency: entry.alphaClip, clampU: true)
+                            : null;
 
-            Material glowMat = LoadOrCreateMaterial(glowMatPath, unlit);
-            if (glowMat.HasProperty("_BaseColor")) glowMat.SetColor("_BaseColor", hdrGlowColor);
-            EditorUtility.SetDirty(glowMat);
+                        Material m = LoadOrCreateMaterial($"{matDir}/Mat_{entry.name}.mat", toon);
+                        if (baseTex != null) m.SetTexture("_BaseMap", baseTex);
+                        if (rampLut != null) m.SetTexture("_RampTex", rampLut);
+                        if (metalMatCap != null) m.SetTexture("_MetalMatCapTex", metalMatCap);
+
+                        Color tintCol = new Color(
+                            entry.baseColorR > 0.0001f || entry.baseColorG > 0.0001f || entry.baseColorB > 0.0001f ? entry.baseColorR : 1f,
+                            entry.baseColorR > 0.0001f || entry.baseColorG > 0.0001f || entry.baseColorB > 0.0001f ? entry.baseColorG : 1f,
+                            entry.baseColorR > 0.0001f || entry.baseColorG > 0.0001f || entry.baseColorB > 0.0001f ? entry.baseColorB : 1f,
+                            entry.baseColorA > 0.0001f ? entry.baseColorA : 1f);
+                        // Lift Caelum Orin's deep-ocean diver suit slightly so rich sapphire stays vivid under ACES Filmic!
+                        if (assetName == "CaelumOrin" && !entry.isSkin && !entry.isHair && !entry.faceMode)
+                        {
+                            tintCol = new Color(tintCol.r * 1.18f, tintCol.g * 1.32f, tintCol.b * 1.52f, tintCol.a);
+                        }
+                        m.SetColor("_BaseColor", tintCol);
+                        m.SetFloat("_AlphaClip", entry.alphaClip ? 1f : 0f);
+                        m.SetFloat("_Cutoff", entry.cutoff > 0.01f ? entry.cutoff : 0.42f);
+                        m.SetFloat("_Cull", entry.doubleSided ? 0f : 2f);
+                        m.SetFloat("_UseORMMap", 0f);
+                        m.SetFloat("_UseILMMap", 0f);
+                        m.SetFloat("_UseRampTex", rampLut != null ? 1f : 0f);
+                        m.SetFloat("_RampRow", entry.isSkin ? 0.12f : (entry.isHair ? 0.34f : (entry.isBossSeraph ? 0.56f : 0.26f)));
+                        m.SetFloat("_FaceMode", entry.faceMode ? 1f : 0f);
+                        m.SetFloat("_BumpScale", 0f);
+
+                        // WuWa / HSR high-contrast semi-PBR shading + controlled Skybox IBL gleam!
+                        m.SetColor("_ShadowColor", entry.isSkin ? new Color(0.72f, 0.58f, 0.68f, 1f) : new Color(0.42f, 0.46f, 0.68f, 1f));
+                        m.SetFloat("_ShadowThreshold", entry.faceMode ? -0.06f : 0.06f);
+                        m.SetFloat("_ShadowSmooth", entry.faceMode ? 0.14f : 0.075f);
+                        m.SetFloat("_AmbientLift", entry.faceMode ? 0.22f : 0.14f);
+                        m.SetFloat("_ShadowFloor", entry.faceMode ? 0.38f : 0.22f);
+
+                        m.SetFloat("_EnvReflectStrength", entry.isBossSeraph ? 0.95f : (entry.isHair ? 0.52f : (entry.isSkin ? 0.15f : 0.45f)));
+                        m.SetFloat("_MetallicOverride", entry.isBossSeraph ? 0.26f : 0.0f);
+                        m.SetFloat("_SmoothnessOverride", entry.isBossSeraph ? 0.66f : (entry.isHair ? 0.58f : (entry.isSkin ? 0.18f : 0.38f)));
+                        m.SetFloat("_MatCapIntensity", entry.isBossSeraph ? 0.68f : 0.35f);
+                        m.SetFloat("_SpecIntensity", entry.isBossSeraph ? 0.85f : (entry.isHair ? 0.62f : (entry.isSkin ? 0.10f : 0.40f)));
+                        m.SetFloat("_SpecPower", entry.isHair ? 32f : 48f);
+
+                        m.SetFloat("_RimIntensity", entry.faceMode ? 0.25f : (entry.isBossSeraph ? 0.88f : 0.62f));
+                        m.SetFloat("_DepthRimWidth", entry.faceMode ? 0f : 1.6f);
+                        m.SetFloat("_DepthRimIntensity", entry.faceMode ? 0f : (entry.isBossSeraph ? 0.90f : 0.66f));
+                        m.SetFloat("_OutlineWidth", entry.noOutline ? 0f : Mathf.Max(0.0012f, entry.outlineWidth));
+                        m.SetFloat("_OutlineAlbedoTint", 0.74f);
+                        m.SetFloat("_UseBakedSmoothNormals", 0f);
+                        m.SetColor("_EmissionMapColor", Color.black);
+                        EditorUtility.SetDirty(m);
+                        remapsToApply[entry.name] = m;
+                    }
+                }
+            }
+            else
+            {
+                string texPath = $"{charDir}/{assetName}_BaseMap.png";
+                string ilmPath = $"{charDir}/{assetName}_ILM.png";
+                string normPath = $"{charDir}/{assetName}_Normal.png";
+                string emisPath = $"{charDir}/{assetName}_Emission.png";
+                Texture2D baseTex = ConfigureEnvTexture(texPath, isNormal: false, srgb: true, clampV: true, maxSize: 2048);
+                Texture2D ilmTex  = ConfigureEnvTexture(ilmPath, isNormal: false, srgb: false, clampV: true, maxSize: 2048);
+                Texture2D normTex = ConfigureEnvTexture(normPath, isNormal: true, srgb: false, clampV: true, maxSize: 2048);
+                Texture2D emisTex = ConfigureEnvTexture(emisPath, isNormal: false, srgb: true, clampV: true, maxSize: 2048);
+
+                Material toonMat = LoadOrCreateMaterial($"{charDir}/Mat_{assetName}_Toon.mat", toon);
+                if (baseTex != null) toonMat.SetTexture("_BaseMap", baseTex);
+                if (ilmTex != null) toonMat.SetTexture("_ILMMap", ilmTex);
+                if (normTex != null) toonMat.SetTexture("_BumpMap", normTex);
+                if (emisTex != null) toonMat.SetTexture("_EmissionMap", emisTex);
+                if (rampLut != null) toonMat.SetTexture("_RampTex", rampLut);
+                if (metalMatCap != null) toonMat.SetTexture("_MetalMatCapTex", metalMatCap);
+                toonMat.SetFloat("_UseILMMap", ilmTex != null ? 1f : 0f);
+                toonMat.SetFloat("_UseRampTex", rampLut != null ? 1f : 0f);
+                toonMat.SetFloat("_AmbientLift", 0.14f);
+                toonMat.SetFloat("_ShadowFloor", 0.22f);
+                toonMat.SetColor("_ShadowColor", new Color(0.44f, 0.48f, 0.68f, 1f));
+                EditorUtility.SetDirty(toonMat);
+
+                Material glowMat = LoadOrCreateMaterial($"{charDir}/Mat_{assetName}_Glow.mat", unlit);
+                if (glowMat.HasProperty("_BaseColor")) glowMat.SetColor("_BaseColor", hdrGlowColor);
+                EditorUtility.SetDirty(glowMat);
+
+                remapsToApply[$"Mat_{assetName}_Toon"] = toonMat;
+                remapsToApply[$"Mat_{assetName}_Glow"] = glowMat;
+            }
 
             // Configure Humanoid FBX with ImportStandard + exact named material remaps & custom normals!
             var modelImp = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
@@ -1743,19 +1890,16 @@ namespace BeyondTheBlue.Editor
                 }
                 if (dirty) modelImp.SaveAndReimport();
 
-                var idToon = new AssetImporter.SourceAssetIdentifier(typeof(Material), $"Mat_{assetName}_Toon");
-                var idGlow = new AssetImporter.SourceAssetIdentifier(typeof(Material), $"Mat_{assetName}_Glow");
                 var extMap = modelImp.GetExternalObjectMap();
                 bool remapDirty = false;
-                if (!extMap.TryGetValue(idToon, out UnityEngine.Object curT) || curT != toonMat)
+                foreach (var kv in remapsToApply)
                 {
-                    modelImp.AddRemap(idToon, toonMat);
-                    remapDirty = true;
-                }
-                if (!extMap.TryGetValue(idGlow, out UnityEngine.Object curG) || curG != glowMat)
-                {
-                    modelImp.AddRemap(idGlow, glowMat);
-                    remapDirty = true;
+                    var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), kv.Key);
+                    if (!extMap.TryGetValue(id, out UnityEngine.Object cur) || cur != kv.Value)
+                    {
+                        modelImp.AddRemap(id, kv.Value);
+                        remapDirty = true;
+                    }
                 }
                 if (remapDirty) modelImp.SaveAndReimport();
             }
@@ -1774,25 +1918,35 @@ namespace BeyondTheBlue.Editor
                 anim.applyRootMotion = false;
             }
 
-            SkinnedMeshRenderer smr = tempRoot.GetComponentInChildren<SkinnedMeshRenderer>();
-            if (smr != null)
+            SkinnedMeshRenderer[] allSmrs = tempRoot.GetComponentsInChildren<SkinnedMeshRenderer>();
+            foreach (SkinnedMeshRenderer s in allSmrs)
             {
-                smr.updateWhenOffscreen = true;
+                if (s != null) s.updateWhenOffscreen = true;
+            }
+            SkinnedMeshRenderer smr = allSmrs.Length > 0 ? allSmrs[0] : null;
+
+            // Attach Poly Haven CC0 sculpted Katana cleanly to Ren Vance's RightHand!
+            MeshRenderer weaponMr = null;
+            if (assetName == "RenVance")
+            {
+                weaponMr = AttachKatanaToRightHand(tempRoot, anim, toon);
             }
 
-            // Add Swirling URP Rift-Mist Phase Veil Shell for Boss Warden Veyr!
+            // Add Swirling URP Rift-Mist Phase Veil Shell & Towering Sovereign Scale for Boss Warden Veyr!
             GameObject phaseShell = null;
             if (addPhaseShell)
             {
+                tempRoot.transform.localScale = new Vector3(1.92f, 1.92f, 1.92f);
                 phaseShell = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 UnityEngine.Object.DestroyImmediate(phaseShell.GetComponent<Collider>());
                 phaseShell.name = "PhaseVeil_RiftMistShell";
                 phaseShell.transform.SetParent(tempRoot.transform, false);
-                phaseShell.transform.localPosition = new Vector3(0f, 1.38f, 0f);
-                phaseShell.transform.localScale = new Vector3(2.35f, 2.85f, 2.35f);
+                phaseShell.transform.localPosition = new Vector3(0f, 1.08f, 0f);
+                phaseShell.transform.localScale = new Vector3(2.10f, 2.25f, 2.10f);
 
                 Shader veilShader = Shader.Find("BeyondTheBlue/PhaseVeilMist") ?? unlit;
                 Material veilMat = LoadOrCreateMaterial($"{charDir}/Mat_{assetName}_PhaseVeil.mat", veilShader);
+                veilMat.SetFloat("_Opacity", 0.56f);
                 EditorUtility.SetDirty(veilMat);
                 phaseShell.GetComponent<Renderer>().sharedMaterial = veilMat;
                 phaseShell.SetActive(true);
@@ -1823,7 +1977,7 @@ namespace BeyondTheBlue.Editor
                 shiftWings.SetActive(false);
             }
 
-            // Clean hollow luminous TurnRing & TemperAura reticles (replaces flat solid plastic coasters!)
+            // Clean hollow luminous TurnRing & TemperAura reticles
             Shader vfxRingShader = Shader.Find("BeyondTheBlue/LuminousVFX") ?? lit;
             string sizeSuffix = addPhaseShell ? "Boss" : "Unit";
             GameObject temperAura = CreateFloorReticleRing(tempRoot.transform, "TemperAura", sizeSuffix,
@@ -1847,7 +2001,7 @@ namespace BeyondTheBlue.Editor
             Transform headBone = hasHumanAvatar ? anim.GetBoneTransform(HumanBodyBones.Head) : tempRoot.transform;
             Transform chestBone = hasHumanAvatar ? anim.GetBoneTransform(HumanBodyBones.UpperChest) : tempRoot.transform;
             Transform handBone = hasHumanAvatar ? anim.GetBoneTransform(HumanBodyBones.RightHand) : tempRoot.transform;
-            visuals.ConfigurePrototypeParts(smr, null, phaseShell, shiftWings, temperAura, turnRing, headBone, chestBone, handBone);
+            visuals.ConfigurePrototypeParts(smr, weaponMr, phaseShell, shiftWings, temperAura, turnRing, headBone, chestBone, handBone);
 
             GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(tempRoot, prefabPath);
             UnityEngine.Object.DestroyImmediate(tempRoot);
@@ -2339,9 +2493,8 @@ namespace BeyondTheBlue.Editor
                             if (veilTr != null) veilTr.gameObject.SetActive(false);
 
                             var an = inst.GetComponentInChildren<Animator>();
-                            var smr = inst.GetComponentInChildren<SkinnedMeshRenderer>();
-                            GameObject bakedGo = null;
-                            Mesh bakedMesh = null;
+                            var smrs = inst.GetComponentsInChildren<SkinnedMeshRenderer>();
+                            var portraitBaked = new List<(GameObject go, Mesh mesh)>();
                             try
                             {
                                 if (an != null && an.runtimeAnimatorController != null)
@@ -2355,37 +2508,41 @@ namespace BeyondTheBlue.Editor
                                 }
 
                                 Bounds b = new Bounds(stageOrigin + Vector3.up * 1.1f, new Vector3(0.8f, 1.8f, 0.8f));
-                                if (smr != null)
+                                bool hasBounds = false;
+                                foreach (var smr in smrs)
                                 {
-                                    bakedMesh = new Mesh();
-                                    smr.BakeMesh(bakedMesh, true);
-                                    bakedGo = new GameObject("TempPortraitBaked", typeof(MeshFilter), typeof(MeshRenderer));
-                                    bakedGo.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
-                                    bakedGo.GetComponent<MeshFilter>().sharedMesh = bakedMesh;
-                                    var mr = bakedGo.GetComponent<MeshRenderer>();
+                                    if (smr == null) continue;
+                                    var bm = new Mesh();
+                                    smr.BakeMesh(bm, true);
+                                    var bg = new GameObject("TempPortraitBaked_" + smr.name, typeof(MeshFilter), typeof(MeshRenderer));
+                                    bg.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
+                                    bg.GetComponent<MeshFilter>().sharedMesh = bm;
+                                    var mr = bg.GetComponent<MeshRenderer>();
                                     mr.sharedMaterials = smr.sharedMaterials;
                                     smr.enabled = false;
-                                    b = mr.bounds;
+                                    portraitBaked.Add((bg, bm));
+                                    if (!hasBounds) { b = mr.bounds; hasBounds = true; }
+                                    else b.Encapsulate(mr.bounds);
                                 }
 
-                                // Frame directly on Humanoid Head bone (immune to tall polearm/glaive vertical bounds!)
+                                // Frame directly on Humanoid Head bone (immune to tall polearm bounds; use visual upper-bust bounds for Winged Seraphim Boss!)
                                 Transform headTr = (an != null && an.isHuman) ? an.GetBoneTransform(HumanBodyBones.Head) : null;
-                                float focusX = headTr != null ? headTr.position.x : stageOrigin.x;
-                                float focusZ = headTr != null ? headTr.position.z : stageOrigin.z;
-                                float bustY = headTr != null
-                                    ? headTr.position.y - (c.IsBoss ? 0.16f : 0.08f)
-                                    : Mathf.Lerp(b.min.y, b.max.y, c.IsBoss ? 0.62f : 0.76f);
-                                float dist = c.IsBoss ? 2.08f : 1.30f;
+                                float focusX = c.IsBoss ? b.center.x : (headTr != null ? headTr.position.x : stageOrigin.x);
+                                float focusZ = c.IsBoss ? b.center.z : (headTr != null ? headTr.position.z : stageOrigin.z);
+                                float bustY = c.IsBoss
+                                    ? Mathf.Lerp(b.min.y, b.max.y, 0.70f)
+                                    : (headTr != null ? headTr.position.y - 0.04f : Mathf.Lerp(b.min.y, b.max.y, 0.78f));
+                                float dist = c.IsBoss ? 3.15f : 1.18f;
 
                                 pCam.clearFlags = CameraClearFlags.SolidColor;
                                 pCam.backgroundColor = topCol;
-                                pCam.transform.position = new Vector3(focusX + dist * 0.14f, bustY + (c.IsBoss ? 0.08f : 0.04f), focusZ - dist);
+                                pCam.transform.position = new Vector3(focusX + dist * 0.14f, bustY + (c.IsBoss ? 0.06f : 0.03f), focusZ - dist);
                                 pCam.transform.LookAt(new Vector3(focusX, bustY, focusZ));
 
                                 // Position studio backdrop cleanly behind the character facing the portrait camera!
-                                backdropGo.transform.position = new Vector3(focusX, bustY, focusZ + 2.8f);
+                                backdropGo.transform.position = new Vector3(focusX, bustY, focusZ + 3.2f);
                                 backdropGo.transform.rotation = Quaternion.LookRotation(backdropGo.transform.position - pCam.transform.position, Vector3.up);
-                                backdropGo.transform.localScale = new Vector3(8f, 8f, 1f);
+                                backdropGo.transform.localScale = new Vector3(9f, 9f, 1f);
 
                                 pCam.targetTexture = rt;
                                 pCam.Render();
@@ -2396,12 +2553,15 @@ namespace BeyondTheBlue.Editor
                                 byte[] pngBytes = tex.EncodeToPNG();
                                 File.WriteAllBytes(absPngPath, pngBytes);
                                 UnityEngine.Object.DestroyImmediate(tex);
-                                Debug.Log($"[BeyondTheBlue] Captured URP Portrait: {fileName} ({pngBytes.Length} bytes, headY={bustY - stageOrigin.y:F2}, boundsH={b.size.y:F2})");
+                                Debug.Log($"[BeyondTheBlue] Captured URP Portrait: {fileName} ({pngBytes.Length} bytes, headY={bustY - stageOrigin.y:F2}, smrs={smrs.Length})");
                             }
                             finally
                             {
-                                if (bakedGo != null) UnityEngine.Object.DestroyImmediate(bakedGo);
-                                if (bakedMesh != null) UnityEngine.Object.DestroyImmediate(bakedMesh);
+                                foreach (var pb in portraitBaked)
+                                {
+                                    if (pb.go != null) UnityEngine.Object.DestroyImmediate(pb.go);
+                                    if (pb.mesh != null) UnityEngine.Object.DestroyImmediate(pb.mesh);
+                                }
                                 UnityEngine.Object.DestroyImmediate(inst);
                             }
                         }
@@ -2687,16 +2847,20 @@ namespace BeyondTheBlue.Editor
             Material mat, Texture2D baseTex, Texture2D normalTex, Texture2D maskTex,
             Color baseColor, float bumpScale, float metallicScale, float smoothnessScale,
             Color shadowTint, float shadowFloor, float mossStrength, float edgeWear,
-            float rimStrength, float aerial, float heightFog)
+            float rimStrength, float aerial, float heightFog,
+            bool useArmPacking = false, float envReflect = 0.85f, float cullMode = 2f)
         {
             if (mat == null) return;
             if (baseTex != null && mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", baseTex);
             if (normalTex != null && mat.HasProperty("_BumpMap")) mat.SetTexture("_BumpMap", normalTex);
             if (maskTex != null && mat.HasProperty("_MaskMap")) mat.SetTexture("_MaskMap", maskTex);
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseColor);
+            if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", cullMode);
             if (mat.HasProperty("_BumpScale")) mat.SetFloat("_BumpScale", bumpScale);
+            if (mat.HasProperty("_UseArmPacking")) mat.SetFloat("_UseArmPacking", useArmPacking ? 1f : 0f);
             if (mat.HasProperty("_MetallicScale")) mat.SetFloat("_MetallicScale", metallicScale);
             if (mat.HasProperty("_SmoothnessScale")) mat.SetFloat("_SmoothnessScale", smoothnessScale);
+            if (mat.HasProperty("_EnvReflectStrength")) mat.SetFloat("_EnvReflectStrength", envReflect);
             if (mat.HasProperty("_ShadowTint")) mat.SetColor("_ShadowTint", shadowTint);
             if (mat.HasProperty("_ShadowFloor")) mat.SetFloat("_ShadowFloor", shadowFloor);
             if (mat.HasProperty("_MossStrength")) mat.SetFloat("_MossStrength", mossStrength);
@@ -2705,6 +2869,184 @@ namespace BeyondTheBlue.Editor
             if (mat.HasProperty("_AerialStrength")) mat.SetFloat("_AerialStrength", aerial);
             if (mat.HasProperty("_HeightFogStrength")) mat.SetFloat("_HeightFogStrength", heightFog);
             EditorUtility.SetDirty(mat);
+        }
+
+        private static Texture2D ConfigureHdriPanorama(string assetPath, int maxSize = 2048)
+        {
+            if (!File.Exists(assetPath)) return null;
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+            var ti = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (ti != null)
+            {
+                bool dirty = false;
+                if (ti.textureType != TextureImporterType.Default) { ti.textureType = TextureImporterType.Default; dirty = true; }
+                if (ti.textureShape != TextureImporterShape.Texture2D) { ti.textureShape = TextureImporterShape.Texture2D; dirty = true; }
+                if (ti.sRGBTexture) { ti.sRGBTexture = false; dirty = true; }
+                if (ti.maxTextureSize != maxSize) { ti.maxTextureSize = maxSize; dirty = true; }
+                if (ti.wrapModeU != TextureWrapMode.Repeat) { ti.wrapModeU = TextureWrapMode.Repeat; dirty = true; }
+                if (ti.wrapModeV != TextureWrapMode.Clamp) { ti.wrapModeV = TextureWrapMode.Clamp; dirty = true; }
+                if (ti.mipmapEnabled) { ti.mipmapEnabled = false; dirty = true; }
+                if (ti.textureCompression != TextureImporterCompression.Uncompressed) { ti.textureCompression = TextureImporterCompression.Uncompressed; dirty = true; }
+                if (dirty) ti.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+        }
+
+        private static Cubemap ConfigureHdriCubemap(string assetPath, int maxSize = 512)
+        {
+            if (!File.Exists(assetPath)) return null;
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+            var ti = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (ti != null)
+            {
+                bool dirty = false;
+                if (ti.textureType != TextureImporterType.Default) { ti.textureType = TextureImporterType.Default; dirty = true; }
+                if (ti.textureShape != TextureImporterShape.TextureCube) { ti.textureShape = TextureImporterShape.TextureCube; dirty = true; }
+                if (ti.generateCubemap != TextureImporterGenerateCubemap.Cylindrical) { ti.generateCubemap = TextureImporterGenerateCubemap.Cylindrical; dirty = true; }
+                if (ti.sRGBTexture) { ti.sRGBTexture = false; dirty = true; }
+                if (ti.maxTextureSize != maxSize) { ti.maxTextureSize = maxSize; dirty = true; }
+                if (!ti.mipmapEnabled) { ti.mipmapEnabled = true; dirty = true; }
+                if (ti.textureCompression != TextureImporterCompression.CompressedHQ) { ti.textureCompression = TextureImporterCompression.CompressedHQ; dirty = true; }
+                if (dirty) ti.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Cubemap>(assetPath);
+        }
+
+        private static Dictionary<string, Material> BuildCc0PropMaterials(string cc0PropsDir, Shader archShader, Shader unlitShader)
+        {
+            var map = new Dictionary<string, Material>();
+            string matDir = cc0PropsDir + "/Materials";
+            EnsureFolderPath(matDir);
+
+            void RegisterPropMat(string matName, string propFolder, string diffFile, string norFile, string armFile,
+                Color tint, float bump, float metal, float smooth, float moss, float envRefl, bool doubleSided = false, bool isGlowFlame = false)
+            {
+                string matPath = $"{matDir}/Mat_{matName.Replace(".", "_")}.mat";
+                if (isGlowFlame)
+                {
+                    Material fm = LoadOrCreateMaterial(matPath, unlitShader);
+                    if (fm.HasProperty("_BaseColor")) fm.SetColor("_BaseColor", new Color(0.38f, 2.15f, 3.10f, 1f));
+                    EditorUtility.SetDirty(fm);
+                    map[matName] = fm;
+                    return;
+                }
+                Texture2D dTex = ConfigureEnvTexture($"{cc0PropsDir}/{propFolder}/{diffFile}", isNormal: false, srgb: true,  clampV: false, maxSize: 2048);
+                Texture2D nTex = ConfigureEnvTexture($"{cc0PropsDir}/{propFolder}/{norFile}",  isNormal: true,  srgb: false, clampV: false, maxSize: 1024);
+                Texture2D aTex = ConfigureEnvTexture($"{cc0PropsDir}/{propFolder}/{armFile}",  isNormal: false, srgb: false, clampV: false, maxSize: 2048);
+                Material m = LoadOrCreateMaterial(matPath, archShader);
+                ConfigureArchMaterial(m, dTex, nTex, aTex,
+                    baseColor: tint, bumpScale: bump, metallicScale: metal, smoothnessScale: smooth,
+                    shadowTint: new Color(0.24f, 0.34f, 0.58f, 1f), shadowFloor: 0.20f,
+                    mossStrength: moss, edgeWear: 0.20f, rimStrength: doubleSided ? 0.45f : 0.30f,
+                    aerial: 0.80f, heightFog: 0.72f, useArmPacking: aTex != null, envReflect: envRefl, cullMode: doubleSided ? 0f : 2f);
+                map[matName] = m;
+            }
+
+            RegisterPropMat("CC0_gothic_statue_M0_gothic_statue", "gothic_statue",
+                "gothic_statue_diff_2k.jpg", "gothic_statue_nor_gl_2k.jpg", "gothic_statue_arm_2k.jpg",
+                new Color(0.86f, 0.87f, 0.90f, 1f), 1.05f, 0.05f, 0.46f, 0.18f, 0.92f);
+
+            RegisterPropMat("CC0_island_tree_01_M0_island_tree_01", "island_tree_01",
+                "island_tree_01_diff_2k.jpg", "island_tree_01_nor_gl_2k.jpg", "island_tree_01_arm_2k.jpg",
+                new Color(0.82f, 0.78f, 0.74f, 1f), 1.05f, 0.0f, 0.24f, 0.28f, 0.35f);
+            RegisterPropMat("CC0_island_tree_01_M1_island_tree_01_leaves", "island_tree_01",
+                "island_tree_01_leaves_diff_2k.jpg", "island_tree_01_leaves_nor_gl_2k.jpg", "island_tree_01_leaves_arm_2k.jpg",
+                new Color(0.82f, 1.04f, 0.86f, 1f), 0.75f, 0.0f, 0.36f, 0.0f, 0.42f, doubleSided: true);
+            RegisterPropMat("CC0_island_tree_01_M2_island_tree_01_branches", "island_tree_01",
+                "island_tree_01_branches_diff_2k.jpg", "island_tree_01_branches_nor_gl_2k.jpg", "island_tree_01_branches_arm_2k.jpg",
+                new Color(0.82f, 0.80f, 0.76f, 1f), 0.85f, 0.0f, 0.26f, 0.0f, 0.32f, doubleSided: true);
+
+            RegisterPropMat("CC0_brass_diya_lantern_M0_brass_diya_lantern.001", "brass_diya_lantern",
+                "brass_diya_lantern_diff_2k.jpg", "brass_diya_lantern_nor_gl_2k.jpg", "brass_diya_lantern_arm_2k.jpg",
+                new Color(1.00f, 0.84f, 0.42f, 1f), 0.75f, 0.90f, 0.80f, 0.0f, 1.45f);
+            RegisterPropMat("CC0_brass_diya_lantern_M1_brass_diya_lantern_glass", "brass_diya_lantern",
+                "brass_diya_lantern_diff_2k.jpg", "brass_diya_lantern_nor_gl_2k.jpg", "brass_diya_lantern_arm_2k.jpg",
+                new Color(0.65f, 0.92f, 1.00f, 1f), 0.25f, 0.15f, 0.92f, 0.0f, 1.55f);
+            RegisterPropMat("CC0_brass_diya_lantern_M2_brass_diya_lantern_flame", "brass_diya_lantern",
+                "brass_diya_lantern_diff_2k.jpg", "brass_diya_lantern_nor_gl_2k.jpg", "brass_diya_lantern_arm_2k.jpg",
+                Color.white, 0f, 0f, 0f, 0f, 0f, isGlowFlame: true);
+            RegisterPropMat("CC0_brass_diya_lantern_M3_brass_diya_lantern", "brass_diya_lantern",
+                "brass_diya_lantern_diff_2k.jpg", "brass_diya_lantern_nor_gl_2k.jpg", "brass_diya_lantern_arm_2k.jpg",
+                new Color(1.00f, 0.84f, 0.42f, 1f), 0.75f, 0.90f, 0.80f, 0.0f, 1.45f);
+
+            RegisterPropMat("CC0_coastal_cliff_02_M0_coastal_cliff_02", "coastal_cliff_02",
+                "coastal_cliff_02_diff_2k.jpg", "coastal_cliff_02_nor_gl_2k.jpg", "coastal_cliff_02_arm_2k.jpg",
+                new Color(0.74f, 0.79f, 0.88f, 1f), 1.15f, 0.0f, 0.24f, 0.36f, 0.50f);
+            RegisterPropMat("CC0_coast_rocks_01_M0_coast_rocks_01", "coast_rocks_01",
+                "coast_rocks_01_diff_2k.jpg", "coast_rocks_01_nor_gl_2k.jpg", "coast_rocks_01_arm_2k.jpg",
+                new Color(0.72f, 0.78f, 0.88f, 1f), 1.10f, 0.0f, 0.22f, 0.32f, 0.48f);
+            RegisterPropMat("CC0_fern_02_M0_fern_02", "fern_02",
+                "fern_02_diff_1k.jpg", "fern_02_nor_gl_1k.jpg", "fern_02_arm_1k.jpg",
+                new Color(0.78f, 1.05f, 0.76f, 1f), 0.72f, 0.0f, 0.36f, 0.0f, 0.38f, doubleSided: true);
+
+            return map;
+        }
+
+        private static GameObject InstantiateCc0Prop(
+            string cc0PropsDir, string propId, string instanceName, Transform parent,
+            Vector3 pos, Vector3 scale, Quaternion rot, Dictionary<string, Material> matCache)
+        {
+            string fbxPath = $"{cc0PropsDir}/{propId}/CC0_{propId}.fbx";
+            return InstantiateEnvMesh(fbxPath, instanceName, parent, pos, scale, matCache, rot);
+        }
+
+        private static MeshRenderer AttachKatanaToRightHand(GameObject heroRoot, Animator anim, Shader toonShader)
+        {
+            const string katFbxPath = "Assets/_Project/Art/Weapons/Katana_GalePrism.fbx";
+            const string katTexDir  = "Assets/_Project/Art/Weapons/Katana_Textures";
+            const string katMatPath = "Assets/_Project/Art/Weapons/Mat_Katana_GalePrism.mat";
+            if (!File.Exists(katFbxPath) || anim == null || !anim.isHuman) return null;
+
+            var imp = AssetImporter.GetAtPath(katFbxPath) as ModelImporter;
+            if (imp != null && imp.materialImportMode != ModelImporterMaterialImportMode.None)
+            {
+                imp.materialImportMode = ModelImporterMaterialImportMode.None;
+                imp.SaveAndReimport();
+            }
+
+            Texture2D kDiff = ConfigureEnvTexture($"{katTexDir}/antique_katana_01_diff_2k.jpg",   isNormal: false, srgb: true,  clampV: false, maxSize: 1024);
+            Texture2D kNorm = ConfigureEnvTexture($"{katTexDir}/antique_katana_01_nor_gl_2k.jpg", isNormal: true,  srgb: false, clampV: false, maxSize: 1024);
+            Texture2D kArm  = ConfigureEnvTexture($"{katTexDir}/antique_katana_01_arm_2k.jpg",    isNormal: false, srgb: false, clampV: false, maxSize: 1024);
+
+            Material katMat = LoadOrCreateMaterial(katMatPath, toonShader);
+            if (kDiff != null) katMat.SetTexture("_BaseMap", kDiff);
+            if (kNorm != null) katMat.SetTexture("_BumpMap", kNorm);
+            if (kArm  != null) katMat.SetTexture("_ORMMap", kArm);
+            katMat.SetFloat("_UseORMMap", kArm != null ? 1f : 0f);
+            katMat.SetFloat("_BumpScale", kNorm != null ? 0.55f : 0f);
+            katMat.SetFloat("_EnvReflectStrength", 1.45f);
+            katMat.SetFloat("_MetallicOverride", 0.72f);
+            katMat.SetFloat("_SmoothnessOverride", 0.82f);
+            katMat.SetFloat("_AmbientLift", 0.14f);
+            katMat.SetFloat("_ShadowFloor", 0.22f);
+            katMat.SetFloat("_OutlineWidth", 0.0014f);
+            EditorUtility.SetDirty(katMat);
+
+            Transform rh = anim.GetBoneTransform(HumanBodyBones.RightHand);
+            if (rh == null) return null;
+            Transform mp = anim.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
+            Vector3 palmWorld = mp != null ? Vector3.Lerp(rh.position, mp.position, 0.65f) : rh.position + rh.right * 0.06f;
+
+            var socketGo = new GameObject("WeaponSocket_RightHand");
+            socketGo.transform.position = palmWorld;
+            socketGo.transform.rotation = Quaternion.Euler(72f, 10f, -15f);
+            socketGo.transform.SetParent(rh, worldPositionStays: true);
+
+            GameObject katAsset = AssetDatabase.LoadAssetAtPath<GameObject>(katFbxPath);
+            if (katAsset == null) return null;
+            GameObject katInst = (GameObject)PrefabUtility.InstantiatePrefab(katAsset);
+            katInst.name = "Katana_GalePrism";
+            katInst.transform.SetParent(socketGo.transform, false);
+            katInst.transform.localPosition = Vector3.zero;
+            katInst.transform.localRotation = katAsset.transform.localRotation;
+            katInst.transform.localScale = Vector3.one;
+
+            MeshRenderer mr = katInst.GetComponentInChildren<MeshRenderer>();
+            if (mr != null)
+            {
+                mr.sharedMaterial = katMat;
+            }
+            return mr;
         }
 
         private static Texture2D EnsureRadialGlowTexture(string assetPath)

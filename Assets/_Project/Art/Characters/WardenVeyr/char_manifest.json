@@ -1,0 +1,26 @@
+{
+  "assetName": "WardenVeyr",
+  "fbxPath": "Assets/_Project/Art/Characters/WardenVeyr/WardenVeyr.fbx",
+  "targetHeight": 2.48,
+  "hoverZ": 0.3,
+  "materials": [
+    {
+      "name": "WardenVeyr_250_mat",
+      "orig": "250_mat",
+      "baseMap": "Assets/_Project/Art/Characters/WardenVeyr/Textures/WardenVeyr_250_mat_BaseMap.png",
+      "alphaClip": false,
+      "cutoff": 0.45,
+      "doubleSided": true,
+      "faceMode": false,
+      "noOutline": false,
+      "isHair": false,
+      "isSkin": false,
+      "isBossSeraph": true,
+      "outlineWidth": 0.0022,
+      "baseColorR": 1.0,
+      "baseColorG": 1.0,
+      "baseColorB": 1.0,
+      "baseColorA": 1.0
+    }
+  ]
+}

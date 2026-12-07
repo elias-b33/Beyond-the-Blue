@@ -27,21 +27,29 @@ Material:
         m_Texture: {fileID: 2800000, guid: 337a3d50960864a49a8e033b76d5fdc2, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _HdriTex:
+        m_Texture: {fileID: 2800000, guid: b73a077f631997e4baea60daeb5d2944, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _CloudDriftSpeed: 0.004
     - _DomainDim: 0
+    - _HdriExposure: 0.86
+    - _HdriRotation: 162
+    - _UseHdriTex: 1
     m_Colors:
-    - _BelowHorizonColor: {r: 0.46, g: 0.75, b: 0.98, a: 1}
-    - _CloudColor: {r: 1, g: 0.99, b: 0.96, a: 1}
-    - _CloudShadowColor: {r: 0.42, g: 0.64, b: 0.92, a: 1}
+    - _BelowHorizonColor: {r: 0.28, g: 0.54, b: 0.84, a: 1}
+    - _CloudColor: {r: 1, g: 0.99, b: 0.95, a: 1}
+    - _CloudShadowColor: {r: 0.36, g: 0.54, b: 0.84, a: 1}
     - _DomainHorizon: {r: 0.27999997, g: 0.13999996, b: 0.23999995, a: 1}
     - _DomainZenith: {r: 0.04, g: 0.059999965, b: 0.17999998, a: 1}
-    - _HorizonColor: {r: 0.62, g: 0.88, b: 1, a: 1}
-    - _MidSkyColor: {r: 0.13, g: 0.48, b: 0.94, a: 1}
+    - _HorizonColor: {r: 0.56, g: 0.8, b: 0.96, a: 1}
+    - _MidSkyColor: {r: 0.12, g: 0.4, b: 0.86, a: 1}
+    - _SkyTint: {r: 0.84, g: 0.93, b: 1.12, a: 1}
     - _SunColor: {r: 2.2, g: 1.95, b: 1.45, a: 1}
-    - _SunDirection: {r: 0.439323, g: 0.5591929, b: -0.7030637, a: 0}
-    - _SunHorizonGlow: {r: 1, g: 0.93, b: 0.76, a: 1}
-    - _ZenithColor: {r: 0.03, g: 0.2, b: 0.72, a: 1}
+    - _SunDirection: {r: 0.66214687, g: 0.4539905, b: -0.59619975, a: 0}
+    - _SunHorizonGlow: {r: 1.18, g: 0.92, b: 0.64, a: 1}
+    - _ZenithColor: {r: 0.03, g: 0.16, b: 0.58, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

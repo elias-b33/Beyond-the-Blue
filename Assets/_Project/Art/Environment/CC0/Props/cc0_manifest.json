@@ -1,0 +1,177 @@
+{
+  "coastal_cliff_02": {
+    "fbx": "Assets/_Project/Art/Environment/CC0/Props/coastal_cliff_02/CC0_coastal_cliff_02.fbx",
+    "size_xyz_blender": [
+      40.928,
+      8.648,
+      10.053
+    ],
+    "tris": 37731,
+    "materials": [
+      {
+        "name": "CC0_coastal_cliff_02_M0_coastal_cliff_02",
+        "diff": "Assets/_Project/Art/Environment/CC0/Props/coastal_cliff_02/coastal_cliff_02_diff_2k.jpg",
+        "nor": "Assets/_Project/Art/Environment/CC0/Props/coastal_cliff_02/coastal_cliff_02_nor_gl_2k.jpg",
+        "arm": "Assets/_Project/Art/Environment/CC0/Props/coastal_cliff_02/coastal_cliff_02_arm_2k.jpg",
+        "is_foliage": false
+      }
+    ]
+  },
+  "coast_rocks_01": {
+    "fbx": "Assets/_Project/Art/Environment/CC0/Props/coast_rocks_01/CC0_coast_rocks_01.fbx",
+    "size_xyz_blender": [
+      59.507,
+      42.52,
+      3.289
+    ],
+    "tris": 27197,
+    "materials": [
+      {
+        "name": "CC0_coast_rocks_01_M0_coast_rocks_01",
+        "diff": "Assets/_Project/Art/Environment/CC0/Props/coast_rocks_01/coast_rocks_01_diff_2k.jpg",
+        "nor": "Assets/_Project/Art/Environment/CC0/Props/coast_rocks_01/coast_rocks_01_nor_gl_2k.jpg",
+        "arm": "Assets/_Project/Art/Environment/CC0/Props/coast_rocks_01/coast_rocks_01_arm_2k.jpg",
+        "is_foliage": false
+      }
+    ]
+  },
+  "island_tree_01": {
+    "fbx": "Assets/_Project/Art/Environment/CC0/Props/island_tree_01/CC0_island_tree_01.fbx",
+    "size_xyz_blender": [
+      4.755,
+      4.818,
+      5.027
+    ],
+    "tris": 63976,
+    "materials": [
+      {
+        "name": "CC0_island_tree_01_M0_island_tree_01",
+        "diff": "Assets/_Project/Art/Environment/CC0/Props/island_tree_01/island_tree_01_diff_2k.jpg",
+        "nor": "Assets/_Project/Art/Environment/CC0/Props/island_tree_01/island_tree_01_nor_gl_2k.jpg",
+        "arm": "Assets/_Project/Art/Environment/CC0/Props/island_tree_01/island_tree_01_arm_2k.jpg",
+        "is_foliage": false
+      },
+      {
+        "name": "CC0_island_tree_01_M1_island_tree_01_leaves",
+        "diff": "Assets/_Project/Art/Environment/CC0/Props/island_tree_01/island_tree_01_leaves_diff_2k.jpg",
+        "nor": "Assets/_Project/Art/Environment/CC0/Props/island_tree_01/island_tree_01_leaves_nor_gl_2k.jpg",
+        "arm": "Assets/_Project/Art/Environment/CC0/Props/island_tree_01/island_tree_01_leaves_arm_2k.jpg",
+        "is_foliage": true
+      },
+      {
+        "name": "CC0_island_tree_01_M2_island_tree_01_branches",
+        "diff": "Assets/_Project/Art/Environment/CC0/Props/island_tree_01/island_tree_01_branches_diff_2k.jpg",
+        "nor": "Assets/_Project/Art/Environment/CC0/Props/island_tree_01/island_tree_01_branches_nor_gl_2k.jpg",
+        "arm": "Assets/_Project/Art/Environment/CC0/Props/island_tree_01/island_tree_01_branches_arm_2k.jpg",
+        "is_foliage": true
+      }
+    ]
+  },
+  "jacaranda_tree": {
+    "fbx": "Assets/_Project/Art/Environment/CC0/Props/jacaranda_tree/CC0_jacaranda_tree.fbx",
+    "size_xyz_blender": [
+      24.417,
+      19.155,
+      19.469
+    ],
+    "tris": 154553,
+    "materials": [
+      {
+        "name": "CC0_jacaranda_tree_M0_jacaranda_tree_branches",
+        "diff": "Assets/_Project/Art/Environment/CC0/Props/jacaranda_tree/jacaranda_tree_branches_diff_2k.jpg",
+        "nor": "Assets/_Project/Art/Environment/CC0/Props/jacaranda_tree/jacaranda_tree_branches_nor_gl_2k.jpg",
+        "arm": "Assets/_Project/Art/Environment/CC0/Props/jacaranda_tree/jacaranda_tree_branches_arm_2k.jpg",
+        "is_foliage": true
+      },
+      {
+        "name": "CC0_jacaranda_tree_M1_jacaranda_tree_trunk",
+        "diff": "Assets/_Project/Art/Environment/CC0/Props/jacaranda_tree/jacaranda_tree_trunk_diff_2k.jpg",
+        "nor": "Assets/_Project/Art/Environment/CC0/Props/jacaranda_tree/jacaranda_tree_trunk_nor_gl_2k.jpg",
+        "arm": "Assets/_Project/Art/Environment/CC0/Props/jacaranda_tree/jacaranda_tree_trunk_arm_2k.jpg",
+        "is_foliage": false
+      },
+      {
+        "name": "CC0_jacaranda_tree_M2_jacaranda_tree_leaves",
+        "diff": "Assets/_Project/Art/Environment/CC0/Props/jacaranda_tree/jacaranda_tree_leaves_diff_2k.jpg",
+        "nor": "Assets/_Project/Art/Environment/CC0/Props/jacaranda_tree/jacaranda_tree_leaves_nor_gl_2k.jpg",
+        "arm": "Assets/_Project/Art/Environment/CC0/Props/jacaranda_tree/jacaranda_tree_leaves_arm_2k.jpg",
+        "is_foliage": true
+      }
+    ]
+  },
+  "brass_diya_lantern": {
+    "fbx": "Assets/_Project/Art/Environment/CC0/Props/brass_diya_lantern/CC0_brass_diya_lantern.fbx",
+    "size_xyz_blender": [
+      0.123,
+      0.123,
+      0.381
+    ],
+    "tris": 8000,
+    "materials": [
+      {
+        "name": "CC0_brass_diya_lantern_M0_brass_diya_lantern.001",
+        "diff": "Assets/_Project/Art/Environment/CC0/Props/brass_diya_lantern/brass_diya_lantern_diff_2k.jpg",
+        "nor": "Assets/_Project/Art/Environment/CC0/Props/brass_diya_lantern/brass_diya_lantern_nor_gl_2k.jpg",
+        "arm": "Assets/_Project/Art/Environment/CC0/Props/brass_diya_lantern/brass_diya_lantern_arm_2k.jpg",
+        "is_foliage": false
+      },
+      {
+        "name": "CC0_brass_diya_lantern_M1_brass_diya_lantern_glass",
+        "diff": "Assets/_Project/Art/Environment/CC0/Props/brass_diya_lantern/brass_diya_lantern_diff_2k.jpg",
+        "nor": "Assets/_Project/Art/Environment/CC0/Props/brass_diya_lantern/brass_diya_lantern_nor_gl_2k.jpg",
+        "arm": "Assets/_Project/Art/Environment/CC0/Props/brass_diya_lantern/brass_diya_lantern_arm_2k.jpg",
+        "is_foliage": false
+      },
+      {
+        "name": "CC0_brass_diya_lantern_M2_brass_diya_lantern_flame",
+        "diff": "Assets/_Project/Art/Environment/CC0/Props/brass_diya_lantern/brass_diya_lantern_diff_2k.jpg",
+        "nor": "Assets/_Project/Art/Environment/CC0/Props/brass_diya_lantern/brass_diya_lantern_nor_gl_2k.jpg",
+        "arm": "Assets/_Project/Art/Environment/CC0/Props/brass_diya_lantern/brass_diya_lantern_arm_2k.jpg",
+        "is_foliage": false
+      },
+      {
+        "name": "CC0_brass_diya_lantern_M3_brass_diya_lantern",
+        "diff": "Assets/_Project/Art/Environment/CC0/Props/brass_diya_lantern/brass_diya_lantern_diff_2k.jpg",
+        "nor": "Assets/_Project/Art/Environment/CC0/Props/brass_diya_lantern/brass_diya_lantern_nor_gl_2k.jpg",
+        "arm": "Assets/_Project/Art/Environment/CC0/Props/brass_diya_lantern/brass_diya_lantern_arm_2k.jpg",
+        "is_foliage": false
+      }
+    ]
+  },
+  "gothic_statue": {
+    "fbx": "Assets/_Project/Art/Environment/CC0/Props/gothic_statue/CC0_gothic_statue.fbx",
+    "size_xyz_blender": [
+      1.477,
+      1.564,
+      1.74
+    ],
+    "tris": 14000,
+    "materials": [
+      {
+        "name": "CC0_gothic_statue_M0_gothic_statue",
+        "diff": "Assets/_Project/Art/Environment/CC0/Props/gothic_statue/gothic_statue_diff_2k.jpg",
+        "nor": "Assets/_Project/Art/Environment/CC0/Props/gothic_statue/gothic_statue_nor_gl_2k.jpg",
+        "arm": "Assets/_Project/Art/Environment/CC0/Props/gothic_statue/gothic_statue_arm_2k.jpg",
+        "is_foliage": false
+      }
+    ]
+  },
+  "fern_02": {
+    "fbx": "Assets/_Project/Art/Environment/CC0/Props/fern_02/CC0_fern_02.fbx",
+    "size_xyz_blender": [
+      1.973,
+      1.724,
+      0.428
+    ],
+    "tris": 5999,
+    "materials": [
+      {
+        "name": "CC0_fern_02_M0_fern_02",
+        "diff": "Assets/_Project/Art/Environment/CC0/Props/fern_02/fern_02_diff_1k.jpg",
+        "nor": "Assets/_Project/Art/Environment/CC0/Props/fern_02/fern_02_nor_gl_1k.jpg",
+        "arm": "Assets/_Project/Art/Environment/CC0/Props/fern_02/fern_02_arm_1k.jpg",
+        "is_foliage": true
+      }
+    ]
+  }
+}

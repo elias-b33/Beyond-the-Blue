@@ -228,9 +228,17 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -1399406855172020185, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
       propertyPath: m_Name
       value: Prefab_CaelumOrin
+      objectReference: {fileID: 0}
+    - target: {fileID: 1630794972795428178, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
       propertyPath: m_Controller
@@ -240,7 +248,7 @@ PrefabInstance:
       propertyPath: m_ApplyRootMotion
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 6211433668354755297, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
+    - target: {fileID: 6868716418057165105, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
@@ -258,24 +266,24 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 5227390170522051112}
   m_SourcePrefab: {fileID: 100100000, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
---- !u!4 &75786537423406371 stripped
+--- !u!4 &2014745050835076027 stripped
 Transform:
-  m_CorrespondingSourceObject: {fileID: -297264774999909327, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
+  m_CorrespondingSourceObject: {fileID: 7000590283532769961, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
   m_PrefabInstance: {fileID: 8850373949813807378}
   m_PrefabAsset: {fileID: 0}
---- !u!4 &2405339683266953466 stripped
+--- !u!4 &6136562627027566097 stripped
 Transform:
-  m_CorrespondingSourceObject: {fileID: 6607804874090535400, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
+  m_CorrespondingSourceObject: {fileID: 3457545177268201219, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
   m_PrefabInstance: {fileID: 8850373949813807378}
   m_PrefabAsset: {fileID: 0}
---- !u!137 &3234053149155791859 stripped
+--- !u!4 &7096307052844560207 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -7446141653869136291, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
+  m_PrefabInstance: {fileID: 8850373949813807378}
+  m_PrefabAsset: {fileID: 0}
+--- !u!137 &7814703391022711872 stripped
 SkinnedMeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 6211433668354755297, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
-  m_PrefabInstance: {fileID: 8850373949813807378}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &5930169314235603966 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -6296338333183606036, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
+  m_CorrespondingSourceObject: {fileID: 1630794972795428178, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
   m_PrefabInstance: {fileID: 8850373949813807378}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &8508339725454074947 stripped
@@ -295,13 +303,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9c3112f189b9e0a47bbad1174945f0e3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Combat.UnitVisualController
-  rightHandSocket: {fileID: 75786537423406371}
+  rightHandSocket: {fileID: 7096307052844560207}
   leftHandSocket: {fileID: 0}
-  weaponTipSocket: {fileID: 75786537423406371}
-  chestCoreSocket: {fileID: 5930169314235603966}
-  headAuraSocket: {fileID: 2405339683266953466}
+  weaponTipSocket: {fileID: 7096307052844560207}
+  chestCoreSocket: {fileID: 2014745050835076027}
+  headAuraSocket: {fileID: 6136562627027566097}
   feetGroundSocket: {fileID: 9032076023930863353}
-  bodyRenderer: {fileID: 3234053149155791859}
+  bodyRenderer: {fileID: 7814703391022711872}
   weaponRenderer: {fileID: 0}
   phaseShellObject: {fileID: 0}
   shiftWingsObject: {fileID: 0}

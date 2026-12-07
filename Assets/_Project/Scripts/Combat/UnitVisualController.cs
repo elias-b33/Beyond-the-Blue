@@ -31,6 +31,7 @@ namespace BeyondTheBlue.Combat
         private static readonly int PropHitEffectColor = Shader.PropertyToID("_HitEffectColor");
 
         private readonly List<Material> _ownedRuntimeMaterials = new List<Material>();
+        private readonly List<Material> _bodyMatInstances = new List<Material>();
         private Vector3 _homePosition;
         private Quaternion _homeRotation;
         private Vector3 _originalScale = Vector3.one;
@@ -66,6 +67,7 @@ namespace BeyondTheBlue.Combat
                 if (mat != null) Destroy(mat);
             }
             _ownedRuntimeMaterials.Clear();
+            _bodyMatInstances.Clear();
             _bodyMatInstance = null;
             _weaponMatInstance = null;
             _weaponCoreMatInstance = null;
@@ -159,13 +161,42 @@ namespace BeyondTheBlue.Combat
             if (bodyRenderer == null)
                 bodyRenderer = GetComponentInChildren<SkinnedMeshRenderer>();
 
-            if (bodyRenderer != null && _bodyMatInstance == null)
+            if (_bodyMatInstances.Count == 0)
             {
-                _bodyMatInstance = bodyRenderer.material;
-                if (!_ownedRuntimeMaterials.Contains(_bodyMatInstance))
-                    _ownedRuntimeMaterials.Add(_bodyMatInstance);
-                _originalBodyColor = GetMatColor(_bodyMatInstance);
-                _originalBodyEmission = GetMatEmission(_bodyMatInstance);
+                SkinnedMeshRenderer[] allSmrs = GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                if (allSmrs != null && allSmrs.Length > 0)
+                {
+                    foreach (SkinnedMeshRenderer s in allSmrs)
+                    {
+                        if (s == null) continue;
+                        Material[] mats = s.materials;
+                        if (mats == null) continue;
+                        foreach (Material m in mats)
+                        {
+                            if (m == null) continue;
+                            _bodyMatInstances.Add(m);
+                            if (!_ownedRuntimeMaterials.Contains(m))
+                                _ownedRuntimeMaterials.Add(m);
+                        }
+                    }
+                }
+                else if (bodyRenderer != null)
+                {
+                    Material m = bodyRenderer.material;
+                    if (m != null)
+                    {
+                        _bodyMatInstances.Add(m);
+                        if (!_ownedRuntimeMaterials.Contains(m))
+                            _ownedRuntimeMaterials.Add(m);
+                    }
+                }
+
+                if (_bodyMatInstances.Count > 0)
+                {
+                    _bodyMatInstance = _bodyMatInstances[0];
+                    _originalBodyColor = GetMatColor(_bodyMatInstance);
+                    _originalBodyEmission = GetMatEmission(_bodyMatInstance);
+                }
             }
 
             if (weaponRenderer != null && _weaponMatInstance == null)
@@ -219,11 +250,14 @@ namespace BeyondTheBlue.Combat
                 ? new Color(1.0f, 0.42f, 0.12f)
                 : new Color(0.96f, 0.72f, 0.18f);
 
-            if (_bodyMatInstance != null && _bodyMatInstance.HasProperty("_TemperAmount"))
+            foreach (Material bm in _bodyMatInstances)
             {
-                _bodyMatInstance.SetFloat("_TemperAmount", temperTier >= 2 ? 0.95f : (temperTier == 1 ? 0.55f : 0f));
-                if (_bodyMatInstance.HasProperty("_TemperColor"))
-                    _bodyMatInstance.SetColor("_TemperColor", moltenGold * (temperTier >= 2 ? 2.2f : 1.4f));
+                if (bm != null && bm.HasProperty("_TemperAmount"))
+                {
+                    bm.SetFloat("_TemperAmount", temperTier >= 2 ? 0.95f : (temperTier == 1 ? 0.55f : 0f));
+                    if (bm.HasProperty("_TemperColor"))
+                        bm.SetColor("_TemperColor", moltenGold * (temperTier >= 2 ? 2.2f : 1.4f));
+                }
             }
 
             if (_weaponMatInstance != null)
@@ -310,18 +344,19 @@ namespace BeyondTheBlue.Combat
             {
                 TriggerHitReactAnim();
                 Vector3 offset = -transform.forward * (wasPhased ? 0.15f : 0.45f);
-                if (_bodyMatInstance != null)
+                Color flash = wasPhased ? new Color(0.32f, 0.85f, 1.0f) : new Color(1.0f, 0.96f, 0.86f);
+                foreach (Material bm in _bodyMatInstances)
                 {
-                    Color flash = wasPhased ? new Color(0.32f, 0.85f, 1.0f) : new Color(1.0f, 0.96f, 0.86f);
-                    if (_bodyMatInstance.HasProperty(PropHitEffectBlend))
+                    if (bm == null) continue;
+                    if (bm.HasProperty(PropHitEffectBlend))
                     {
-                        _bodyMatInstance.SetFloat(PropHitEffectBlend, 0.88f);
-                        if (_bodyMatInstance.HasProperty(PropHitEffectColor))
-                            _bodyMatInstance.SetColor(PropHitEffectColor, flash * 2.2f);
+                        bm.SetFloat(PropHitEffectBlend, 0.88f);
+                        if (bm.HasProperty(PropHitEffectColor))
+                            bm.SetColor(PropHitEffectColor, flash * 2.2f);
                     }
                     else
                     {
-                        SetMatEmission(_bodyMatInstance, flash * 1.6f);
+                        SetMatEmission(bm, flash * 1.6f);
                     }
                 }
 
@@ -334,11 +369,12 @@ namespace BeyondTheBlue.Combat
             }
             finally
             {
-                if (_bodyMatInstance != null)
+                foreach (Material bm in _bodyMatInstances)
                 {
-                    if (_bodyMatInstance.HasProperty(PropHitEffectBlend))
-                        _bodyMatInstance.SetFloat(PropHitEffectBlend, 0f);
-                    SetMatEmission(_bodyMatInstance, _originalBodyEmission);
+                    if (bm == null) continue;
+                    if (bm.HasProperty(PropHitEffectBlend))
+                        bm.SetFloat(PropHitEffectBlend, 0f);
+                    SetMatEmission(bm, _originalBodyEmission);
                 }
             }
         }

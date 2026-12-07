@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_CaelumOrin_F00_000_00_EyeWhite_00_EYE
+  m_Shader: {fileID: 4800000, guid: 28e7cf48b670f6c40b00e19f21576fd9, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 8a064aa67c511d94498f6a92d1f17e72, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EmissionMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ILMMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MetalMatCapTex:
+        m_Texture: {fileID: 2800000, guid: 084e1fecd83828546bfb042725963cd2, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ORMMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RampTex:
+        m_Texture: {fileID: 2800000, guid: 7707ddaea4d6f324dbc0a9aa003d5b38, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AlphaClip: 0
+    - _AmbientLift: 0.22
+    - _BumpScale: 0
+    - _Cull: 2
+    - _Cutoff: 0.45
+    - _DepthRimIntensity: 0
+    - _DepthRimWidth: 0
+    - _EnvReflectStrength: 0.45
+    - _FaceMode: 1
+    - _HitEffectBlend: 0
+    - _MatCapIntensity: 0.35
+    - _MetallicOverride: 0
+    - _OutlineAlbedoTint: 0.74
+    - _OutlineWidth: 0
+    - _RampRow: 0.26
+    - _RimIntensity: 0.25
+    - _RimPower: 3.2
+    - _ShadowFloor: 0.38
+    - _ShadowSmooth: 0.14
+    - _ShadowThreshold: -0.06
+    - _SmoothnessOverride: 0.38
+    - _SpecIntensity: 0.4
+    - _SpecPower: 48
+    - _TemperAmount: 0
+    - _UseBakedSmoothNormals: 0
+    - _UseILMMap: 0
+    - _UseORMMap: 0
+    - _UseRampTex: 1
+    m_Colors:
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _EmissionMapColor: {r: 0, g: 0, b: 0, a: 1}
+    - _HitEffectColor: {r: 1.8, g: 1.85, b: 2.1, a: 1}
+    - _OutlineColor: {r: 0.059999965, g: 0.06999998, b: 0.12999997, a: 1}
+    - _RimColor: {r: 0.82, g: 0.93, b: 1, a: 1}
+    - _ShadowColor: {r: 0.42, g: 0.46, b: 0.68, a: 1}
+    - _SpecColor: {r: 1, g: 0.96, b: 0.88, a: 1}
+    - _TemperColor: {r: 2.2, g: 1.3, b: 0.35, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

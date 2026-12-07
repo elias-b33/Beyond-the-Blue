@@ -2,88 +2,51 @@ Shader "BeyondTheBlue/StylizedArchitecture"
 {
     Properties
     {
-        [MainTexture] _BaseMap ("Painterly Trim BaseMap", 2D) = "white" {}
-        [MainColor] _BaseColor ("Tint Color", Color) = (1, 1, 1, 1)
-        [NoScaleOffset] _BumpMap ("Broad Normal Map", 2D) = "bump" {}
-        _BumpScale ("Normal Strength", Range(0, 1.5)) = 0.55
-        [NoScaleOffset] _MaskMap ("Mask (R:Metal G:AO B:EdgeWear A:Smooth)", 2D) = "white" {}
+        _BaseMap ("Albedo Map (2K PBR)", 2D) = "white" {}
+        _BaseColor ("Base Tint", Color) = (0.86, 0.88, 0.92, 1)
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull Mode (0=Off, 2=Back)", Float) = 2
+        _BumpMap ("Normal Map (GL)", 2D) = "bump" {}
+        _BumpScale ("Normal Strength", Range(0, 2.5)) = 1.05
+        _MaskMap ("ARM / Mask Map (R=AO, G=Roughness, B=Metallic)", 2D) = "white" {}
+        _UseArmPacking ("Mask is PolyHaven ARM (0=Legacy, 1=ARM)", Float) = 1.0
+        _MetallicScale ("Metallic Scale", Range(0, 1)) = 0.05
+        _SmoothnessScale ("Smoothness Scale", Range(0.05, 1)) = 0.42
+        _EnvReflectStrength ("Skybox IBL Reflection", Range(0, 2.5)) = 0.95
 
-        [Header(Material Calibration)]
-        _MetallicScale ("Metallic Multiplier", Range(0, 1)) = 0.0
-        _SmoothnessScale ("Smoothness Multiplier", Range(0, 1)) = 0.25
-        _ShadowTint ("Cool Shadow Tint", Color) = (0.44, 0.54, 0.78, 1)
-        _ShadowFloor ("Ambient Shadow Lift", Range(0.15, 0.85)) = 0.46
-        _EdgeWearColor ("Chipped Sunlit Edge Color", Color) = (1.0, 0.97, 0.88, 1)
-        _EdgeWearStrength ("Edge Wear Highlight", Range(0, 1)) = 0.28
-
-        [Header(Sanctuary Moss and Weathering)]
-        _MossColor ("High-Blue Moss Color", Color) = (0.34, 0.64, 0.40, 1)
-        _MossStrength ("Vertex Moss Strength", Range(0, 1)) = 0.65
-        _VertexAOStrength ("Vertex Crevice AO Strength", Range(0, 1)) = 0.55
-
-        [Header(Stylized Rim and Atmosphere)]
-        _RimColor ("Sky Rim Light Color", Color) = (0.85, 0.94, 1.0, 1)
-        _RimPower ("Rim Sharpness", Range(1.5, 8.0)) = 4.0
-        _RimStrength ("Rim Intensity", Range(0, 1)) = 0.26
-        _AerialStrength ("Aerial Perspective Strength", Range(0, 1.5)) = 0.90
-        _HeightFogStrength ("Cloud-Sea Height Fog", Range(0, 1.5)) = 0.85
+        _ShadowTint ("WuWa Cool Sapphire Shadow Tint", Color) = (0.28, 0.38, 0.62, 1)
+        _ShadowFloor ("Minimum Shadow Brightness", Range(0.08, 0.55)) = 0.20
+        _MossColor ("Moss / Patina Color", Color) = (0.22, 0.46, 0.28, 1)
+        _MossStrength ("Upward Moss / Weathering Blend", Range(0, 1.5)) = 0.22
+        _EdgeWearColor ("Warm Sunlit Edge Highlight", Color) = (1.00, 0.95, 0.85, 1)
+        _EdgeWearStrength ("Edge Wear Strength", Range(0, 1)) = 0.22
+        _RimStrength ("Sun-Rim Strength", Range(0, 1)) = 0.30
+        _AerialStrength ("Aerial Perspective Strength", Range(0, 1.5)) = 0.85
+        _HeightFogStrength ("Cloud-Sea Mist Strength", Range(0, 1.5)) = 0.85
     }
 
     SubShader
     {
-        Tags
-        {
-            "RenderPipeline" = "UniversalPipeline"
-            "RenderType" = "Opaque"
-            "Queue" = "Geometry"
-        }
+        Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" "Queue"="Geometry" }
 
         Pass
         {
-            Name "ForwardLit"
-            Tags { "LightMode" = "UniversalForward" }
-            Cull Back
-            ZWrite On
+            Name "StylizedArchForward"
+            Tags { "LightMode"="UniversalForward" }
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
-            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
-            #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "BTB_Atmosphere.hlsl"
-
-            TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
-            TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
-            TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
-
-            CBUFFER_START(UnityPerMaterial)
-                float4 _BaseMap_ST;
-                half4 _BaseColor;
-                half _BumpScale;
-                half _MetallicScale;
-                half _SmoothnessScale;
-                half4 _ShadowTint;
-                half _ShadowFloor;
-                half4 _EdgeWearColor;
-                half _EdgeWearStrength;
-                half4 _MossColor;
-                half _MossStrength;
-                half _VertexAOStrength;
-                half4 _RimColor;
-                half _RimPower;
-                half _RimStrength;
-                half _AerialStrength;
-                half _HeightFogStrength;
-            CBUFFER_END
 
             struct Attributes
             {
@@ -92,128 +55,154 @@ Shader "BeyondTheBlue/StylizedArchitecture"
                 float4 tangentOS  : TANGENT;
                 float2 uv         : TEXCOORD0;
                 half4  color      : COLOR;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
             {
-                float4 positionCS : SV_POSITION;
-                float3 positionWS : TEXCOORD0;
-                float3 normalWS   : TEXCOORD1;
-                float4 tangentWS  : TEXCOORD2;
-                float2 uv         : TEXCOORD3;
-                half4  color      : TEXCOORD4;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
+                float4 positionCS  : SV_POSITION;
+                float2 uv          : TEXCOORD0;
+                float3 positionWS  : TEXCOORD1;
+                float3 normalWS    : TEXCOORD2;
+                float4 tangentWS   : TEXCOORD3;
+                float4 shadowCoord : TEXCOORD4;
+                half4  vcol        : COLOR;
             };
+
+            TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+            TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
+            TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
+
+            CBUFFER_START(UnityPerMaterial)
+                float4 _BaseMap_ST;
+                half4  _BaseColor;
+                half   _BumpScale;
+                half   _UseArmPacking;
+                half   _MetallicScale;
+                half   _SmoothnessScale;
+                half   _EnvReflectStrength;
+                half4  _ShadowTint;
+                half   _ShadowFloor;
+                half4  _MossColor;
+                half   _MossStrength;
+                half4  _EdgeWearColor;
+                half   _EdgeWearStrength;
+                half   _RimStrength;
+                half   _AerialStrength;
+                half   _HeightFogStrength;
+            CBUFFER_END
 
             Varyings vert(Attributes IN)
             {
                 Varyings OUT;
-                UNITY_SETUP_INSTANCE_ID(IN);
-                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
-
                 VertexPositionInputs pos = GetVertexPositionInputs(IN.positionOS.xyz);
                 VertexNormalInputs nrm = GetVertexNormalInputs(IN.normalOS, IN.tangentOS);
-
                 OUT.positionCS = pos.positionCS;
                 OUT.positionWS = pos.positionWS;
                 OUT.normalWS = nrm.normalWS;
-                OUT.tangentWS = float4(nrm.tangentWS, IN.tangentOS.w * GetOddNegativeScale());
+                OUT.tangentWS = float4(nrm.tangentWS, IN.tangentOS.w);
                 OUT.uv = TRANSFORM_TEX(IN.uv, _BaseMap);
-                OUT.color = IN.color;
+                OUT.shadowCoord = GetShadowCoord(pos);
+                OUT.vcol = IN.color;
                 return OUT;
             }
 
-            half4 frag(Varyings IN) : SV_Target
+            half4 frag(Varyings IN, half facing : VFACE) : SV_Target
             {
-                UNITY_SETUP_INSTANCE_ID(IN);
+                half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv).rgb * _BaseColor.rgb;
+                half4 mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, IN.uv);
 
-                float2 uv = IN.uv;
-                half4 baseTex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv);
-                half4 maskTex = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, uv);
-                half3 normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv), _BumpScale);
+                half aoTex, roughness, metallic;
+                if (_UseArmPacking > 0.5h)
+                {
+                    // Poly Haven ARM: R = AO, G = Roughness, B = Metallic
+                    aoTex = lerp(0.45h, 1.0h, mask.r);
+                    roughness = saturate(mask.g * (1.25h - _SmoothnessScale * 0.85h));
+                    metallic = saturate(max(mask.b, _MetallicScale));
+                }
+                else
+                {
+                    metallic = mask.r * _MetallicScale;
+                    roughness = saturate(1.0h - mask.g * _SmoothnessScale);
+                    aoTex = lerp(0.50h, 1.0h, mask.b);
+                }
+                half smoothness = 1.0h - roughness;
 
-                float3 nW = normalize(IN.normalWS);
-                float3 tW = normalize(IN.tangentWS.xyz);
-                float3 bW = normalize(cross(nW, tW) * IN.tangentWS.w);
-                half3 N = normalize(half3(tW * normalTS.x + bW * normalTS.y + nW * normalTS.z));
-                float3 V = GetWorldSpaceNormalizeViewDir(IN.positionWS);
+                half3 N = normalize(IN.normalWS) * (facing >= 0.0h ? 1.0h : -1.0h);
+                half3 T = normalize(IN.tangentWS.xyz);
+                half3 B = cross(N, T) * IN.tangentWS.w;
+                half3 tN = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, IN.uv), _BumpScale);
+                N = normalize(T * tN.x + B * tN.y + N * tN.z);
 
-                // Vertex color channels: R=crevice AO, G=moss mask, B=warm/cool slab shift, A=edge wear boost
-                half vAO = lerp(1.0h, saturate(IN.color.r), _VertexAOStrength);
-                half vMoss = saturate(IN.color.g) * _MossStrength;
-                half slabWarmth = (IN.color.b - 0.5h) * 0.16h;
-                half edgeWear = saturate(maskTex.b * 0.75h + (1.0h - IN.color.a) * 0.25h);
+                half3 V = normalize(GetWorldSpaceViewDir(IN.positionWS));
 
-                half metallic = saturate(maskTex.r * _MetallicScale + max(0.0h, _MetallicScale - 0.55h) * 1.4h);
-                half smoothness = saturate(maskTex.a * _SmoothnessScale + metallic * 0.45h);
-                half texAO = lerp(0.55h, 1.0h, maskTex.g);
+                // Upward moss accent in rock ledges/crevices
+                half mossNoise = frac(sin(dot(floor(IN.positionWS.xz * 2.4), float2(12.9898, 78.233))) * 43758.5453);
+                half upMoss = smoothstep(0.66h, 0.90h, N.y) * saturate(_MossStrength * (0.45h + 0.55h * mossNoise)) * (1.0h - metallic);
+                albedo = lerp(albedo, _MossColor.rgb * (0.75h + 0.35h * aoTex), upMoss * 0.72h);
 
-                // Base painterly albedo with warm/cool masonry tint & sunlit edge wear
-                half3 albedo = baseTex.rgb * _BaseColor.rgb;
-                albedo *= half3(1.0h + slabWarmth, 1.0h + slabWarmth * 0.35h, 1.0h - slabWarmth * 0.85h);
-                albedo = lerp(albedo, _EdgeWearColor.rgb, edgeWear * _EdgeWearStrength * (1.0h - metallic));
+                // Subtle sunlit edge polish
+                half edgeWear = saturate((1.0h - aoTex) * _EdgeWearStrength * 0.6h);
+                albedo = lerp(albedo, _EdgeWearColor.rgb, edgeWear * (1.0h - metallic * 0.5h));
 
-                // Upward-facing sanctuary moss blend (organic weathered temple feel!)
-                half upMask = smoothstep(0.45h, 0.85h, N.y);
-                half mossMask = saturate(vMoss * upMask * (1.0h - metallic));
-                albedo = lerp(albedo, _MossColor.rgb * (0.85h + 0.30h * baseTex.g), mossMask);
-
-                // Shadows + Screen-Space AO
-                float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
-                Light mainLight = GetMainLight(shadowCoord);
+                // Real URP Screen-Space Ambient Occlusion!
                 float2 screenUV = GetNormalizedScreenSpaceUV(IN.positionCS);
-                AmbientOcclusionFactor aoFactor = GetScreenSpaceAmbientOcclusion(screenUV);
-                half combinedAO = texAO * vAO * aoFactor.indirectAmbientOcclusion;
+                half ssao = 1.0h;
+                #if defined(_SCREEN_SPACE_OCCLUSION)
+                    AmbientOcclusionFactor aoFactor = GetScreenSpaceAmbientOcclusion(screenUV);
+                    ssao = aoFactor.indirectAmbientOcclusion;
+                #endif
+                half ao = aoTex * lerp(0.45h, 1.0h, ssao);
 
-                // Soft 2-band stylized cel shading (never muddy grey — shifts to cool sapphire/periwinkle!)
-                half NdotL = dot(N, mainLight.direction);
-                half litRamp = smoothstep(-0.04h, 0.28h, NdotL);
-                half softWrap = saturate(NdotL * 0.5h + 0.5h);
-                half directShadow = lerp(0.32h, 1.0h, mainLight.shadowAttenuation * aoFactor.directAmbientOcclusion);
-                half celTerm = saturate(lerp(softWrap * 0.42h, 1.0h, litRamp) * directShadow);
+                // Main Sun Key + Crisp Semi-PBR WuWa Contrast!
+                Light mainLight = GetMainLight(IN.shadowCoord);
+                half3 L = normalize(mainLight.direction);
+                half ndotl = dot(N, L);
+                half diff = smoothstep(-0.08h, 0.38h, ndotl);
+                half shadow = mainLight.shadowAttenuation;
+                half litTerm = diff * shadow;
 
-                half3 shGI = SampleSH(N) * 0.52h;
-                half3 coolShadow = lerp(_ShadowTint.rgb * _ShadowFloor, shGI + _ShadowTint.rgb * 0.28h, 0.48h);
-                half3 directLight = mainLight.color * 0.96h + shGI * 0.35h;
+                half3 directDiffuse = lerp(_ShadowTint.rgb * _ShadowFloor * 2.2h, mainLight.color, litTerm);
+                half3 ambient = SampleSH(N) * 0.24h;
+                half3 col = albedo * (1.0h - metallic * 0.72h) * (directDiffuse + ambient) * ao;
 
-                half3 diffuseCol = albedo * lerp(coolShadow, directLight, celTerm);
-                // Crevice AO cools shadows into sapphire-slate instead of neutral black
-                diffuseCol *= lerp(half3(0.56h, 0.66h, 0.86h), half3(1.0h, 1.0h, 1.0h), combinedAO);
+                // Real Skybox IBL Specular Reflection (HDR-clamped so unclamped HDRI sun pixels never blow out!)
+                half3 R = reflect(-V, N);
+                half3 envSpec = GlossyEnvironmentReflection(R, roughness, ao);
+                envSpec = min(envSpec / (1.0h + envSpec * 0.65h), half3(1.55h, 1.55h, 1.65h));
+                half fresnel = pow(1.0h - saturate(dot(N, V)), 4.0h);
+                half3 F0 = lerp(half3(0.05h, 0.05h, 0.06h), albedo, metallic);
+                half3 specIBL = envSpec * lerp(F0, half3(1.0h, 0.98h, 0.95h), fresnel * smoothness) * _EnvReflectStrength;
+                col += specIBL * lerp(0.55h, 1.35h, metallic);
 
-                // Analytical sky-reflection & crisp anime specular for gleaming gilded brass/gold!
-                half3 H = SafeNormalize(mainLight.direction + V);
-                half NdotH = saturate(dot(N, H));
-                half NdotV = saturate(dot(N, V));
-                half specExp = lerp(18.0h, 128.0h, smoothness);
-                half specPeak = pow(NdotH, specExp);
-                half stylizedSpec = smoothstep(0.28h, 0.68h, specPeak) * 0.65h + specPeak * 0.55h;
+                // Crisp Direct Sun Specular Highlight
+                half3 H = normalize(L + V);
+                half specExp = lerp(16.0h, 110.0h, smoothness);
+                half spec = pow(saturate(dot(N, H)), specExp) * lerp(0.18h, 1.65h, metallic) * litTerm;
+                col += mainLight.color * lerp(half3(1.0h, 0.97h, 0.90h), albedo, metallic) * spec;
 
-                // Sky-horizon-ground reflection approximation for gleaming gold filigree
-                float3 R = reflect(-V, N);
-                half3 skyRefl = lerp(
-                    half3(0.26h, 0.36h, 0.54h),
-                    lerp(half3(0.98h, 0.96h, 0.88h), half3(0.36h, 0.68h, 1.00h), saturate(R.y * 1.4h)),
-                    smoothstep(-0.22h, 0.16h, R.y));
-                half fresnel = pow(1.0h - NdotV, 3.5h);
+                // Forward+ Additional Lights (Crystal Braziers!)
+                InputData inputData = (InputData)0;
+                inputData.positionWS = IN.positionWS;
+                inputData.normalWS = N;
+                inputData.viewDirectionWS = V;
+                inputData.normalizedScreenSpaceUV = screenUV;
+                #if defined(_ADDITIONAL_LIGHTS)
+                    uint pixelLightCount = GetAdditionalLightsCount();
+                    #if USE_CLUSTER_LIGHT_LOOP
+                    LIGHT_LOOP_BEGIN(pixelLightCount)
+                        Light addLight = GetAdditionalLight(lightIndex, IN.positionWS, half4(1,1,1,1));
+                        half addNdotL = smoothstep(0.02h, 0.35h, dot(N, addLight.direction));
+                        col += albedo * addLight.color * (addLight.distanceAttenuation * addLight.shadowAttenuation * addNdotL * 0.85h);
+                    LIGHT_LOOP_END
+                    #endif
+                #endif
 
-                half3 metalCol = albedo * (skyRefl * (0.72h + 0.55h * fresnel) * lerp(0.55h, 1.05h, celTerm))
-                               + mainLight.color * albedo * stylizedSpec * 1.35h;
+                // Warm Sun Rim
+                half rim = pow(1.0h - saturate(dot(N, V)), 3.2h) * saturate(ndotl * 0.5h + 0.5h) * _RimStrength;
+                col += mainLight.color * rim * lerp(0.25h, 0.65h, metallic);
 
-                half3 col = lerp(diffuseCol, metalCol, metallic);
-                // Subtle matte dielectric specular sheen on sunlit stone edges
-                col += mainLight.color * (specPeak * 0.14h * smoothness * (1.0h - metallic) * directShadow);
-
-                // Subtle sky-tinted rim on sunlit silhouettes
-                half rim = pow(1.0h - NdotV, _RimPower) * saturate(NdotL * 0.5h + 0.5h) * directShadow;
-                col += _RimColor.rgb * rim * _RimStrength * lerp(1.0h, 0.35h, _BTB_DomainDim);
-
-                // Real Forward+ / Cluster additional lights (braziers, combat VFX)
-                col += BTB_ComputeAdditionalCelLights(IN.positionWS, N, V, screenUV, albedo, smoothness);
-
-                // Unified High-Blue Aerial Perspective & Lower Cloud-Sea Mist
+                // Atmospheric Aerial Perspective & Cloud-Sea Mist
                 col = BTB_ApplyAtmosphericPerspective(col, IN.positionWS, V, _AerialStrength, _HeightFogStrength, _BTB_DomainDim);
-
                 return half4(col, 1.0h);
             }
             ENDHLSL
@@ -222,158 +211,65 @@ Shader "BeyondTheBlue/StylizedArchitecture"
         Pass
         {
             Name "ShadowCaster"
-            Tags { "LightMode" = "ShadowCaster" }
-            ZWrite On
-            ZTest LEqual
-            ColorMask 0
-            Cull Back
-
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On ZTest LEqual ColorMask 0 Cull Back
             HLSLPROGRAM
-            #pragma vertex ShadowPassVertex
-            #pragma fragment ShadowPassFragment
-            #pragma multi_compile_instancing
-            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
-
+            #pragma vertex ShadowVert
+            #pragma fragment ShadowFrag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
-
             float3 _LightDirection;
-            float3 _LightPosition;
-
-            struct Attributes
-            {
-                float4 positionOS : POSITION;
-                float3 normalOS   : NORMAL;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
-            };
-
-            struct Varyings
-            {
-                float4 positionCS : SV_POSITION;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
-            };
-
-            Varyings ShadowPassVertex(Attributes IN)
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            struct Varyings { float4 positionCS : SV_POSITION; };
+            Varyings ShadowVert(Attributes IN)
             {
                 Varyings OUT;
-                UNITY_SETUP_INSTANCE_ID(IN);
-                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
-                float3 nrmWS = TransformObjectToWorldNormal(IN.normalOS);
-                #if _CASTING_PUNCTUAL_LIGHT_SHADOW
-                    float3 lightDirWS = normalize(_LightPosition - posWS);
-                #else
-                    float3 lightDirWS = _LightDirection;
-                #endif
-                float4 posCS = TransformWorldToHClip(ApplyShadowBias(posWS, nrmWS, lightDirWS));
-                OUT.positionCS = ApplyShadowClamping(posCS);
+                float3 normWS = TransformObjectToWorldNormal(IN.normalOS);
+                OUT.positionCS = TransformWorldToHClip(ApplyShadowBias(posWS, normWS, _LightDirection));
                 return OUT;
             }
-
-            half4 ShadowPassFragment(Varyings IN) : SV_TARGET
-            {
-                return 0;
-            }
+            half4 ShadowFrag(Varyings IN) : SV_Target { return 0; }
             ENDHLSL
         }
 
         Pass
         {
             Name "DepthOnly"
-            Tags { "LightMode" = "DepthOnly" }
-            ZWrite On
-            ColorMask R
-            Cull Back
-
+            Tags { "LightMode"="DepthOnly" }
+            ZWrite On ColorMask R Cull Back
             HLSLPROGRAM
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
-            #pragma multi_compile_instancing
-
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-
-            struct Attributes
-            {
-                float4 positionOS : POSITION;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
-            };
-
-            struct Varyings
-            {
-                float4 positionCS : SV_POSITION;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
-            };
-
-            Varyings DepthVert(Attributes IN)
-            {
-                Varyings OUT;
-                UNITY_SETUP_INSTANCE_ID(IN);
-                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
-                OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
-                return OUT;
-            }
-
-            half4 DepthFrag(Varyings IN) : SV_TARGET
-            {
-                return 0;
-            }
+            struct Attributes { float4 positionOS : POSITION; };
+            struct Varyings { float4 positionCS : SV_POSITION; };
+            Varyings DepthVert(Attributes IN) { Varyings OUT; OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz); return OUT; }
+            half DepthFrag(Varyings IN) : SV_Target { return IN.positionCS.z; }
             ENDHLSL
         }
 
         Pass
         {
             Name "DepthNormals"
-            Tags { "LightMode" = "DepthNormals" }
-            ZWrite On
-            Cull Back
-
+            Tags { "LightMode"="DepthNormals" }
+            ZWrite On Cull Back
             HLSLPROGRAM
-            #pragma vertex DepthNormalsVert
-            #pragma fragment DepthNormalsFrag
-            #pragma multi_compile_instancing
-            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
-
+            #pragma vertex DNVert
+            #pragma fragment DNFrag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-
-            struct Attributes
-            {
-                float4 positionOS : POSITION;
-                float3 normalOS   : NORMAL;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
-            };
-
-            struct Varyings
-            {
-                float4 positionCS : SV_POSITION;
-                float3 normalWS   : TEXCOORD0;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
-            };
-
-            Varyings DepthNormalsVert(Attributes IN)
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; };
+            Varyings DNVert(Attributes IN)
             {
                 Varyings OUT;
-                UNITY_SETUP_INSTANCE_ID(IN);
-                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
-                OUT.normalWS = NormalizeNormalPerVertex(TransformObjectToWorldNormal(IN.normalOS));
+                OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
                 return OUT;
             }
-
-            void DepthNormalsFrag(
-                Varyings IN,
-                out half4 outNormalWS : SV_Target0
-            #ifdef _WRITE_RENDERING_LAYERS
-                , out uint outRenderingLayers : SV_Target1
-            #endif
-            )
-            {
-                float3 nWS = NormalizeNormalPerPixel(IN.normalWS);
-                outNormalWS = half4(nWS, 0.0h);
-                #ifdef _WRITE_RENDERING_LAYERS
-                outRenderingLayers = EncodeMeshRenderingLayer();
-                #endif
-            }
+            half4 DNFrag(Varyings IN) : SV_Target { return half4(normalize(IN.normalWS), 0.0h); }
             ENDHLSL
         }
     }
+    FallBack "Universal Render Pipeline/Lit"
 }

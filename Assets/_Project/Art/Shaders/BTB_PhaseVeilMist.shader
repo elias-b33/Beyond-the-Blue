@@ -82,8 +82,9 @@ Shader "BeyondTheBlue/PhaseVeilMist"
                 float swirl2 = sin(angle * 5.0 - IN.positionWS.y * 3.1 + t * 1.6) * 0.5 + 0.5;
                 half mistBand = smoothstep(0.32, 0.82, swirl1 * 0.62 + swirl2 * 0.38);
 
-                half3 rgb = lerp(_MistCoreColor.rgb, _MistRimColor.rgb, saturate(fresnel * 1.25h + mistBand * 0.45h));
-                half alpha = saturate((fresnel * 0.88h + mistBand * 0.24h) * _Opacity);
+                half3 rgb = lerp(_MistCoreColor.rgb, _MistRimColor.rgb, saturate(fresnel * 1.35h + mistBand * 0.35h));
+                // Keep center crystal-clear so Warden Veyr's 4 feathered wings & golden runes shine unmistakably!
+                half alpha = saturate((fresnel * fresnel * 0.85h + fresnel * mistBand * 0.38h) * _Opacity);
                 return half4(rgb, alpha);
             }
             ENDHLSL

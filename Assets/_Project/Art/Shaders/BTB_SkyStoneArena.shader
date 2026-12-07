@@ -2,73 +2,47 @@ Shader "BeyondTheBlue/SkyStoneArena"
 {
     Properties
     {
-        [MainTexture] _BaseMap ("Painterly Stone Trim Map", 2D) = "white" {}
-        [NoScaleOffset] _BumpMap ("Stone Normal Map", 2D) = "bump" {}
-        _BumpScale ("Normal Strength", Range(0, 1.5)) = 0.45
-        [NoScaleOffset] _MaskMap ("Stone Mask Map", 2D) = "white" {}
+        _BaseMap ("PolyHaven Marble Tiles Albedo (2K)", 2D) = "white" {}
+        _BumpMap ("PolyHaven Marble Tiles Normal (2K)", 2D) = "bump" {}
+        _MaskMap ("PolyHaven Marble Tiles ARM (R=AO, G=Rough, B=Metal)", 2D) = "white" {}
+        _BumpScale ("Stone Relief Normal Scale", Range(0, 2.0)) = 0.85
+        _TileScale ("World Stone Tile Scale", Range(0.05, 1.0)) = 0.24
 
-        _StoneBaseColor ("Sunlit Ivory Travertine Base", Color) = (0.76, 0.78, 0.80, 1)
-        _StoneLightColor ("Warm Cream Temple Slab", Color) = (0.91, 0.89, 0.83, 1)
-        _StoneShadowColor ("Cool Sapphire-Slate Shadow", Color) = (0.40, 0.50, 0.72, 1)
-        _CliffRockColor ("Underside Sky-Cliff Slate", Color) = (0.42, 0.52, 0.68, 1)
-        _MossColor ("Sanctuary Rim Moss", Color) = (0.34, 0.64, 0.39, 1)
-        _GoldTrimColor ("Inlaid Gleaming Brass Gold", Color) = (0.96, 0.79, 0.38, 1)
-        [HDR] _RuneGlowColor ("Meridian Conduit Glow", Color) = (0.36, 1.65, 2.45, 1)
-        _ArenaCenter ("Arena Center XZ", Vector) = (0, 0, 0.5, 0)
-        _ArenaRadius ("Arena Deck Radius", Float) = 7.9
-        _RunePulse ("Conduit Pulse Intensity", Range(0, 2)) = 0.78
+        _StoneBaseColor ("Cool Weathered Marble Base", Color) = (0.52, 0.57, 0.66, 1)
+        _StoneLightColor ("Sunlit Warm Travertine Accent", Color) = (0.76, 0.74, 0.70, 1)
+        _StoneShadowColor ("Deep Sapphire Shadow Floor", Color) = (0.20, 0.28, 0.48, 1)
+        _CliffRockColor ("Outer Cliff Slate Color", Color) = (0.28, 0.36, 0.50, 1)
+        _MossColor ("Outer Rim Moss Tint", Color) = (0.22, 0.48, 0.30, 1)
+        _GoldTrimColor ("Antique Brushed Gold Meridian Inlay", Color) = (0.95, 0.74, 0.28, 1)
+        [HDR] _RuneGlowColor ("Meridian Conduit Glow (HDR)", Color) = (0.30, 1.95, 3.00, 1)
+        _ArenaRadius ("Arena Deck Radius", Float) = 8.05
+        _RunePulse ("Meridian Pulse Intensity", Range(0, 2)) = 0.95
+        _EnvReflectStrength ("Polished Marble & Gold IBL", Range(0, 2.5)) = 1.05
     }
 
     SubShader
     {
-        Tags
-        {
-            "RenderPipeline" = "UniversalPipeline"
-            "RenderType" = "Opaque"
-            "Queue" = "Geometry"
-        }
+        Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" "Queue"="Geometry" }
 
         Pass
         {
-            Name "ForwardLit"
-            Tags { "LightMode" = "UniversalForward" }
+            Name "SkyStoneArenaForward"
+            Tags { "LightMode"="UniversalForward" }
             Cull Back
-            ZWrite On
 
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
-            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
-            #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "BTB_Atmosphere.hlsl"
-
-            TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
-            TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
-            TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
-
-            CBUFFER_START(UnityPerMaterial)
-                float4 _BaseMap_ST;
-                half _BumpScale;
-                half4 _StoneBaseColor;
-                half4 _StoneLightColor;
-                half4 _StoneShadowColor;
-                half4 _CliffRockColor;
-                half4 _MossColor;
-                half4 _GoldTrimColor;
-                half4 _RuneGlowColor;
-                float4 _ArenaCenter;
-                float _ArenaRadius;
-                half _RunePulse;
-            CBUFFER_END
 
             struct Attributes
             {
@@ -76,175 +50,175 @@ Shader "BeyondTheBlue/SkyStoneArena"
                 float3 normalOS   : NORMAL;
                 float4 tangentOS  : TANGENT;
                 float2 uv         : TEXCOORD0;
-                half4  color      : COLOR;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
             {
-                float4 positionCS : SV_POSITION;
-                float3 positionWS : TEXCOORD0;
-                float3 normalWS   : TEXCOORD1;
-                float4 tangentWS  : TEXCOORD2;
-                float2 uv         : TEXCOORD3;
-                half4  color      : TEXCOORD4;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
+                float4 positionCS  : SV_POSITION;
+                float3 positionWS  : TEXCOORD0;
+                float3 normalWS    : TEXCOORD1;
+                float4 tangentWS   : TEXCOORD2;
+                float4 shadowCoord : TEXCOORD3;
             };
 
-            float hash21(float2 p)
+            TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+            TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
+            TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
+
+            CBUFFER_START(UnityPerMaterial)
+                float4 _BaseMap_ST;
+                half   _BumpScale;
+                half   _TileScale;
+                half4  _StoneBaseColor;
+                half4  _StoneLightColor;
+                half4  _StoneShadowColor;
+                half4  _CliffRockColor;
+                half4  _MossColor;
+                half4  _GoldTrimColor;
+                half4  _RuneGlowColor;
+                half   _ArenaRadius;
+                half   _RunePulse;
+                half   _EnvReflectStrength;
+            CBUFFER_END
+
+            half hash21(float2 p)
             {
-                p = frac(p * float2(127.1, 311.7));
-                p += dot(p, p + 34.12);
+                p = frac(p * float2(123.34, 456.21));
+                p += dot(p, p + 45.32);
                 return frac(p.x * p.y);
+            }
+
+            half aaLine(float dist, float halfWidth)
+            {
+                float fw = max(fwidth(dist), 0.004);
+                return 1.0h - smoothstep(halfWidth - fw, halfWidth + fw, abs(dist));
             }
 
             Varyings vert(Attributes IN)
             {
                 Varyings OUT;
-                UNITY_SETUP_INSTANCE_ID(IN);
-                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 VertexPositionInputs pos = GetVertexPositionInputs(IN.positionOS.xyz);
                 VertexNormalInputs nrm = GetVertexNormalInputs(IN.normalOS, IN.tangentOS);
                 OUT.positionCS = pos.positionCS;
                 OUT.positionWS = pos.positionWS;
                 OUT.normalWS = nrm.normalWS;
-                OUT.tangentWS = float4(nrm.tangentWS, IN.tangentOS.w * GetOddNegativeScale());
-                OUT.uv = TRANSFORM_TEX(IN.uv, _BaseMap);
-                OUT.color = IN.color;
+                OUT.tangentWS = float4(nrm.tangentWS, IN.tangentOS.w);
+                OUT.shadowCoord = GetShadowCoord(pos);
                 return OUT;
-            }
-
-            // Anti-aliased crisp thin band via fwidth() — zero shimmering or chunky flat bands!
-            half aaRing(float val, float center, float halfWidth)
-            {
-                float d = abs(val - center);
-                float fw = max(fwidth(val) * 1.15, 0.0012);
-                return 1.0h - smoothstep(halfWidth - fw, halfWidth + fw, d);
             }
 
             half4 frag(Varyings IN) : SV_Target
             {
-                UNITY_SETUP_INSTANCE_ID(IN);
+                half3 N = normalize(IN.normalWS);
+                half3 V = normalize(GetWorldSpaceViewDir(IN.positionWS));
+                float2 p = IN.positionWS.xz - float2(0.0, 0.45);
+                float r = length(p);
+                float rNorm = r / max(0.1, _ArenaRadius);
+                float angle = atan2(p.y, p.x);
 
-                float3 nW = normalize(IN.normalWS);
-                float3 tW = normalize(IN.tangentWS.xyz);
-                float3 bW = normalize(cross(nW, tW) * IN.tangentWS.w);
-                half topMask = smoothstep(0.68h, 0.92h, nW.y);
+                // Sample REAL 2K Poly Haven Marble Tiles seamlessly in World XZ!
+                float2 tileUV = p * _TileScale;
+                half3 marbleDiff = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, tileUV).rgb;
+                half3 marbleArm = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, tileUV).rgb;
+                half3 tN = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, tileUV), _BumpScale);
 
-                // Sample painterly stone trim texture on UVs + gentle world-space travertine grain on floor
-                float2 deckUV = (IN.positionWS.xz - _ArenaCenter.xz) * 0.145 + float2(0.5, 0.5);
-                // Restrict deck tile sampling cleanly inside Band 0 (bottom warm travertine stone band of trim sheet)
-                float2 floorBandUV = float2(frac(deckUV.x), 0.02 + frac(deckUV.y) * 0.20);
-                float2 sampleUV = lerp(IN.uv, floorBandUV, topMask);
+                half3 T = normalize(IN.tangentWS.xyz);
+                half3 B = cross(N, T) * IN.tangentWS.w;
+                N = normalize(T * tN.x + B * tN.y + N * tN.z);
 
-                half4 baseTex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, sampleUV);
-                half4 maskTex = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, sampleUV);
-                half3 normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, sampleUV), _BumpScale);
-                half3 N = normalize(half3(tW * normalTS.x + bW * normalTS.y + nW * normalTS.z));
-                float3 V = GetWorldSpaceNormalizeViewDir(IN.positionWS);
+                half texAO = lerp(0.50h, 1.0h, marbleArm.r);
+                half roughness = saturate(marbleArm.g * 0.72h + 0.12h);
 
-                // Polar coordinates for ancient carved sanctuary astrolabe floor
-                float2 rel = IN.positionWS.xz - _ArenaCenter.xz;
-                float r = length(rel);
-                float rn = r / max(0.1, _ArenaRadius);
-                float ang = atan2(rel.y, rel.x);
+                // Subtle radial sanctuary value grading (rich medium slate-marble, slightly warmer toward inner compass!)
+                half radialGrad = smoothstep(0.08h, 0.95h, rNorm);
+                half3 stoneBase = lerp(_StoneLightColor.rgb, _StoneBaseColor.rgb, radialGrad);
+                half3 albedo = stoneBase * lerp(half3(0.70h, 0.72h, 0.78h), marbleDiff * 1.18h, 0.85h) * texAO;
 
-                // Carved concentric temple flagstones (10 radial tiers, variable wedge count per ring!)
-                float radialTier = floor(rn * 9.0);
-                float ringFrac = frac(rn * 9.0);
-                float segs = max(8.0, floor(6.0 + radialTier * 4.0));
-                float angNorm = (ang + PI) / TWO_PI;
-                float segId = floor(angNorm * segs + radialTier * 0.37);
-                float segFrac = frac(angNorm * segs + radialTier * 0.37);
-                float tileRand = hash21(float2(radialTier, segId));
+                // Subtle dark carved recessed concentric stone circles
+                half groove = max(aaLine(rNorm - 0.34, 0.008), max(aaLine(rNorm - 0.62, 0.008), aaLine(rNorm - 0.88, 0.010)));
+                albedo *= (1.0h - groove * 0.35h);
 
-                // Subtle carved flagstone mortar grooves (fwidth anti-aliased!)
-                float fwR = max(fwidth(rn * 9.0) * 1.25, 0.015);
-                float fwA = max(fwidth(angNorm * segs) * 1.25, 0.015);
-                half mortarR = 1.0h - smoothstep(0.018, 0.018 + fwR, min(ringFrac, 1.0 - ringFrac));
-                half mortarA = 1.0h - smoothstep(0.014, 0.014 + fwA, min(segFrac, 1.0 - segFrac));
-                half mortar = saturate(max(mortarR, mortarA)) * topMask * step(0.08, rn);
+                // Crisp Antique Brushed Gold Astrolabe Meridian Rings & 8 Compass Spokes
+                half goldOuter = aaLine(rNorm - 0.915, 0.015);
+                half goldMid   = aaLine(rNorm - 0.625, 0.010);
+                half goldInner = aaLine(rNorm - 0.345, 0.009);
+                half goldHub   = aaLine(rNorm - 0.145, 0.007);
+                half goldMask = max(max(goldOuter, goldMid), max(goldInner, goldHub));
 
-                // Warm sunlit ivory/cream travertine palette (like Relink / TotK / Genshin Celestia!)
-                half3 floorStone = lerp(_StoneBaseColor.rgb, _StoneLightColor.rgb, tileRand * 0.65h + 0.25h);
-                floorStone *= lerp(half3(0.86h, 0.88h, 0.92h), half3(1.06h, 1.04h, 1.00h), baseTex.rgb);
-                // Warm-cool mortar crevices
-                floorStone = lerp(floorStone, _StoneShadowColor.rgb * 0.72h, mortar * 0.42h);
-                // Subtle center medallion brightness boost
-                floorStone *= lerp(1.08h, 0.96h, smoothstep(0.0, 0.85, rn));
+                float spokeAngle = abs(frac(angle / (PI * 0.25) + 0.5) - 0.5) * (PI * 0.25) * r;
+                half spokes = aaLine(spokeAngle, 0.052) * smoothstep(0.14, 0.17, rNorm) * (1.0 - smoothstep(0.89, 0.92, rNorm));
+                goldMask = max(goldMask, spokes * 0.92h);
 
-                // Cliff/underside rock strata tint + mossy outer deck border
-                half3 cliffStone = baseTex.rgb * _CliffRockColor.rgb * 1.18h;
-                half3 stoneCol = lerp(cliffStone, floorStone, topMask);
+                // Glowing Cyan Meridian Energy Conduits inlaid inside the gold!
+                half runeRing = aaLine(rNorm - 0.765, 0.007) + aaLine(rNorm - 0.480, 0.005) * 0.75h;
+                half cardinalRay = (aaLine(p.x, 0.032) + aaLine(p.y, 0.032)) * smoothstep(0.15, 0.20, rNorm) * (1.0 - smoothstep(0.75, 0.78, rNorm));
+                half runeMask = saturate(max(runeRing, cardinalRay * 0.78h));
 
-                // Outer edge mossy cracks (blended via vertex color G + outer radius)
-                half rimMoss = saturate(IN.color.g * 0.85h + smoothstep(0.84, 0.99, rn) * (0.35h + 0.45h * baseTex.g) * topMask);
-                stoneCol = lerp(stoneCol, _MossColor.rgb * (0.82h + 0.32h * baseTex.g), rimMoss * 0.55h * topMask);
+                // Subtle moss near outer stone rim
+                half mossEdge = smoothstep(0.86h, 0.99h, rNorm) * hash21(floor(p * 1.6));
+                albedo = lerp(albedo, _MossColor.rgb, mossEdge * 0.24h);
 
-                // Delicate, refined gleaming brass meridian astrolabe inlays (thin & classy, NOT bulky!)
-                half ring1 = aaRing(rn, 0.33, 0.0065);
-                half ring1b = aaRing(rn, 0.355, 0.0028);
-                half ring2 = aaRing(rn, 0.67, 0.0075);
-                half ring2b = aaRing(rn, 0.698, 0.0030);
-                half ring3 = aaRing(rn, 0.915, 0.0090);
-                // Crisp compass rose ticks along outer ring + 8 slim radial meridians
-                float spokeDist = abs(sin(ang * 4.0)) * rn;
-                float fwSpoke = max(fwidth(spokeDist) * 1.2, 0.0014);
-                half spokes = (1.0h - smoothstep(0.0045 - fwSpoke, 0.0045 + fwSpoke, spokeDist))
-                            * step(0.14, rn) * step(rn, 0.915);
-                half centerStar = aaRing(rn, 0.14, 0.0055);
-                half goldMask = saturate(max(max(ring1, ring1b), max(max(ring2, ring2b), max(ring3, max(spokes, centerStar))))) * topMask;
+                half isGold = saturate(goldMask * (1.0h - runeMask));
+                albedo = lerp(albedo, _GoldTrimColor.rgb, isGold);
+                half metallic = isGold * 0.92h;
+                roughness = lerp(roughness, 0.24h, isGold);
+                half smoothness = 1.0h - roughness;
 
-                // Fine recessed luminous cyan meridian conduit channel
-                half innerRuneRing = aaRing(rn, 0.505, 0.0048);
-                float axisDist = abs(rel.x) / max(0.1, _ArenaRadius);
-                float fwAxis = max(fwidth(axisDist) * 1.2, 0.0012);
-                half northAxis = (1.0h - smoothstep(0.0038 - fwAxis, 0.0038 + fwAxis, axisDist))
-                               * step(0.33, rn) * step(rn, 0.95) * step(0.0, rel.y);
-                half conduit = saturate(max(innerRuneRing, northAxis)) * topMask;
-
-                // Lighting: Real URP Soft Shadows + URP SSAO + Hemisphere GI + Additional Lights!
-                float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
-                Light mainLight = GetMainLight(shadowCoord);
+                // Real URP SSAO + Cast Shadows (grounds every hero boot, boss glaive & gate column!)
                 float2 screenUV = GetNormalizedScreenSpaceUV(IN.positionCS);
-                AmbientOcclusionFactor aoFactor = GetScreenSpaceAmbientOcclusion(screenUV);
+                half ssao = 1.0h;
+                #if defined(_SCREEN_SPACE_OCCLUSION)
+                    AmbientOcclusionFactor aoFactor = GetScreenSpaceAmbientOcclusion(screenUV);
+                    ssao = aoFactor.indirectAmbientOcclusion;
+                #endif
+                half ao = texAO * lerp(0.42h, 1.0h, ssao);
 
-                half vAO = lerp(0.55h, 1.0h, saturate(IN.color.r));
-                half combinedAO = vAO * lerp(0.72h, 1.0h, maskTex.g) * aoFactor.indirectAmbientOcclusion;
+                Light mainLight = GetMainLight(IN.shadowCoord);
+                half3 L = normalize(mainLight.direction);
+                half ndotl = saturate(dot(N, L));
+                half litShadow = smoothstep(0.05h, 0.65h, ndotl) * mainLight.shadowAttenuation;
 
-                half NdotL = dot(N, mainLight.direction);
-                half litBand = smoothstep(0.02h, 0.30h, NdotL);
-                // Crisp cast shadows from characters, pillars, and sanctuary trees!
-                half shadowTerm = lerp(0.42h, 1.0h, mainLight.shadowAttenuation * aoFactor.directAmbientOcclusion);
-                half celLit = saturate(lerp(0.28h, 1.0h, litBand) * shadowTerm);
+                // Deep rich sapphire shadows so cast shadows pop like WuWa / Honkai: Star Rail!
+                half3 shadowCol = lerp(_StoneShadowColor.rgb, _StoneShadowColor.rgb * 0.45h, saturate(_BTB_DomainDim));
+                half3 lightTerm = lerp(shadowCol, mainLight.color * 1.02h, litShadow);
+                half3 col = albedo * (1.0h - metallic * 0.70h) * (lightTerm + SampleSH(N) * 0.18h) * ao;
 
-                half3 shGI = SampleSH(N) * 0.45h;
-                half3 shadowLight = lerp(_StoneShadowColor.rgb * 0.72h, shGI + _StoneShadowColor.rgb * 0.45h, 0.55h);
-                half3 sunLight = mainLight.color * 0.96h + shGI * 0.30h;
+                // Real Skybox IBL Specular Reflections across Polished Marble & Antique Gold (HDR-clamped!)
+                half3 R = reflect(-V, N);
+                half3 envSpec = GlossyEnvironmentReflection(R, roughness, ao);
+                envSpec = min(envSpec / (1.0h + envSpec * 0.65h), half3(1.55h, 1.55h, 1.65h));
+                half fresnel = pow(1.0h - saturate(dot(N, V)), 4.0h);
+                half3 F0 = lerp(half3(0.05h, 0.06h, 0.08h), _GoldTrimColor.rgb, metallic);
+                col += envSpec * lerp(F0, half3(0.95h, 0.98h, 1.0h), fresnel * smoothness) * _EnvReflectStrength * lerp(0.65h, 1.45h, metallic);
 
-                half3 stoneLit = stoneCol * lerp(shadowLight, sunLight, celLit);
-                stoneLit *= lerp(half3(0.58h, 0.68h, 0.88h), half3(1.0h, 1.0h, 1.0h), combinedAO);
+                // Direct Sun Specular Sparkle on Gold Inlays & Polished Marble
+                half3 H = normalize(L + V);
+                half spec = pow(saturate(dot(N, H)), lerp(28.0h, 96.0h, isGold)) * lerp(0.24h, 1.65h, isGold) * litShadow;
+                col += mainLight.color * lerp(half3(1.0h, 0.98h, 0.92h), _GoldTrimColor.rgb, isGold) * spec;
 
-                // Gleaming metallic gold reflections + crisp sun specular for inlaid meridian lines!
-                float3 R = reflect(-V, N);
-                half3 skyRefl = lerp(half3(0.32h, 0.48h, 0.72h), half3(0.95h, 0.97h, 1.00h), smoothstep(-0.1h, 0.55h, R.y));
-                half3 H = SafeNormalize(mainLight.direction + V);
-                half specGold = pow(saturate(dot(N, H)), 72.0h) * shadowTerm;
-                half3 goldLit = _GoldTrimColor.rgb * (skyRefl * lerp(0.62h, 1.18h, celLit)) + mainLight.color * _GoldTrimColor.rgb * specGold * 1.4h;
+                // Forward+ Additional Lights (Crystal Braziers & Combat VFX!)
+                InputData inputData = (InputData)0;
+                inputData.positionWS = IN.positionWS;
+                inputData.normalWS = N;
+                inputData.viewDirectionWS = V;
+                inputData.normalizedScreenSpaceUV = screenUV;
+                #if defined(_ADDITIONAL_LIGHTS)
+                    uint pixelLightCount = GetAdditionalLightsCount();
+                    #if USE_CLUSTER_LIGHT_LOOP
+                    LIGHT_LOOP_BEGIN(pixelLightCount)
+                        Light addLight = GetAdditionalLight(lightIndex, IN.positionWS, half4(1,1,1,1));
+                        half addNdotL = smoothstep(0.02h, 0.35h, dot(N, addLight.direction));
+                        col += albedo * addLight.color * (addLight.distanceAttenuation * addLight.shadowAttenuation * addNdotL * 0.95h);
+                    LIGHT_LOOP_END
+                    #endif
+                #endif
 
-                half3 litCol = lerp(stoneLit, goldLit, goldMask * 0.94h);
+                // Pulsing Meridian Conduit Glow
+                half pulse = (0.78h + 0.22h * sin(_Time.y * 2.4 - r * 0.55)) * _RunePulse * (1.0h + _BTB_DomainDim * 0.75h);
+                col += _RuneGlowColor.rgb * runeMask * pulse;
 
-                // Additional Forward+ point lights (4 Sky Braziers + VFX flashes!)
-                litCol += BTB_ComputeAdditionalCelLights(IN.positionWS, N, V, screenUV, lerp(stoneCol, _GoldTrimColor.rgb, goldMask), lerp(0.18h, 0.75h, goldMask));
-
-                // Gently pulsing glowing cyan Meridian Conduit
-                half pulse = 0.76h + 0.24h * sin(_Time.y * 2.1h + rn * 6.0h);
-                litCol += _RuneGlowColor.rgb * conduit * pulse * _RunePulse;
-
-                // Seamless lower cliff height fog into cloud sea below
-                litCol = BTB_ApplyAtmosphericPerspective(litCol, IN.positionWS, V, 0.65h, 0.95h, _BTB_DomainDim);
-
-                return half4(litCol, 1.0h);
+                col = BTB_ApplyAtmosphericPerspective(col, IN.positionWS, V, 0.45h, 0.40h, _BTB_DomainDim);
+                return half4(col, 1.0h);
             }
             ENDHLSL
         }
@@ -252,128 +226,65 @@ Shader "BeyondTheBlue/SkyStoneArena"
         Pass
         {
             Name "ShadowCaster"
-            Tags { "LightMode" = "ShadowCaster" }
-            ZWrite On
-            ZTest LEqual
-            ColorMask 0
-            Cull Back
-
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On ZTest LEqual ColorMask 0 Cull Back
             HLSLPROGRAM
-            #pragma vertex ShadowPassVertex
-            #pragma fragment ShadowPassFragment
-            #pragma multi_compile_instancing
-            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
-
+            #pragma vertex ShadowVert
+            #pragma fragment ShadowFrag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
-
             float3 _LightDirection;
-            float3 _LightPosition;
-
-            struct Attributes
-            {
-                float4 positionOS : POSITION;
-                float3 normalOS   : NORMAL;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
-            };
-
-            struct Varyings
-            {
-                float4 positionCS : SV_POSITION;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
-            };
-
-            Varyings ShadowPassVertex(Attributes IN)
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            struct Varyings { float4 positionCS : SV_POSITION; };
+            Varyings ShadowVert(Attributes IN)
             {
                 Varyings OUT;
-                UNITY_SETUP_INSTANCE_ID(IN);
-                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
-                float3 nrmWS = TransformObjectToWorldNormal(IN.normalOS);
-                #if _CASTING_PUNCTUAL_LIGHT_SHADOW
-                    float3 lightDirWS = normalize(_LightPosition - posWS);
-                #else
-                    float3 lightDirWS = _LightDirection;
-                #endif
-                float4 posCS = TransformWorldToHClip(ApplyShadowBias(posWS, nrmWS, lightDirWS));
-                OUT.positionCS = ApplyShadowClamping(posCS);
+                float3 normWS = TransformObjectToWorldNormal(IN.normalOS);
+                OUT.positionCS = TransformWorldToHClip(ApplyShadowBias(posWS, normWS, _LightDirection));
                 return OUT;
             }
-
-            half4 ShadowPassFragment(Varyings IN) : SV_TARGET { return 0; }
+            half4 ShadowFrag(Varyings IN) : SV_Target { return 0; }
             ENDHLSL
         }
 
         Pass
         {
             Name "DepthOnly"
-            Tags { "LightMode" = "DepthOnly" }
-            ZWrite On
-            ColorMask R
-            Cull Back
-
+            Tags { "LightMode"="DepthOnly" }
+            ZWrite On ColorMask R Cull Back
             HLSLPROGRAM
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
-            #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-
-            struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
-
-            Varyings DepthVert(Attributes IN)
-            {
-                Varyings OUT;
-                UNITY_SETUP_INSTANCE_ID(IN);
-                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
-                OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
-                return OUT;
-            }
-            half4 DepthFrag(Varyings IN) : SV_TARGET { return 0; }
+            struct Attributes { float4 positionOS : POSITION; };
+            struct Varyings { float4 positionCS : SV_POSITION; };
+            Varyings DepthVert(Attributes IN) { Varyings OUT; OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz); return OUT; }
+            half DepthFrag(Varyings IN) : SV_Target { return IN.positionCS.z; }
             ENDHLSL
         }
 
         Pass
         {
             Name "DepthNormals"
-            Tags { "LightMode" = "DepthNormals" }
-            ZWrite On
-            Cull Back
-
+            Tags { "LightMode"="DepthNormals" }
+            ZWrite On Cull Back
             HLSLPROGRAM
-            #pragma vertex DepthNormalsVert
-            #pragma fragment DepthNormalsFrag
-            #pragma multi_compile_instancing
-            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
+            #pragma vertex DNVert
+            #pragma fragment DNFrag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
-
-            Varyings DepthNormalsVert(Attributes IN)
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; };
+            Varyings DNVert(Attributes IN)
             {
                 Varyings OUT;
-                UNITY_SETUP_INSTANCE_ID(IN);
-                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
-                OUT.normalWS = NormalizeNormalPerVertex(TransformObjectToWorldNormal(IN.normalOS));
+                OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
                 return OUT;
             }
-
-            void DepthNormalsFrag(
-                Varyings IN,
-                out half4 outNormalWS : SV_Target0
-            #ifdef _WRITE_RENDERING_LAYERS
-                , out uint outRenderingLayers : SV_Target1
-            #endif
-            )
-            {
-                outNormalWS = half4(NormalizeNormalPerPixel(IN.normalWS), 0.0h);
-                #ifdef _WRITE_RENDERING_LAYERS
-                outRenderingLayers = EncodeMeshRenderingLayer();
-                #endif
-            }
+            half4 DNFrag(Varyings IN) : SV_Target { return half4(normalize(IN.normalWS), 0.0h); }
             ENDHLSL
         }
     }
+    FallBack "Universal Render Pipeline/Lit"
 }
