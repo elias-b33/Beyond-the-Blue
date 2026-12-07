@@ -36,6 +36,19 @@ namespace BeyondTheBlue.Combat
         public int TemperTier;
     }
 
+    public class BattleEncounterConfig
+    {
+        public string EncounterId;
+        public string EncounterTitle;
+        public List<CharacterDefinitionSO> Enemies;
+        public int EncounterTier;
+        public bool IsBossEncounter = true;
+        public bool PlayerAmbushBonus;
+        public int VictoryGemReward = 240;
+        public int VictoryTokenReward = 2;
+        public bool ReturnToOverworldOnExit;
+    }
+
     /// <summary>
     /// Core Step 0 Combat State Machine built on Unity 6 native Awaitable with cancellation-safe lifecycle.
     /// Supports Action-Value turn order, Squad SP, Temper Phase-Bypass, Guard Break, and Out-of-Turn Burst Interrupts.
@@ -77,6 +90,8 @@ namespace BeyondTheBlue.Combat
         private readonly Queue<QueuedBurstRequest> _burstInterruptQueue = new Queue<QueuedBurstRequest>();
         private readonly HashSet<CombatUnitRuntime> _queuedBurstCasters = new HashSet<CombatUnitRuntime>();
         private readonly List<GameObject> _hubPreviewRigs = new List<GameObject>();
+        private List<CharacterDefinitionSO> _defaultEnemyDefs;
+        private BattleEncounterConfig _activeEncounter;
         private bool _bossHalfHpTriggered;
 
         private CancellationTokenSource _battleCts;
@@ -111,12 +126,35 @@ namespace BeyondTheBlue.Combat
 
         public void SetPartyAndEncounter(List<CharacterDefinitionSO> heroes, List<DriftfruitSO> fruits, int encounterTier)
         {
+            if (_defaultEnemyDefs == null && enemyDefs != null)
+                _defaultEnemyDefs = new List<CharacterDefinitionSO>(enemyDefs);
+            if (_defaultEnemyDefs != null && _defaultEnemyDefs.Count > 0)
+                enemyDefs = new List<CharacterDefinitionSO>(_defaultEnemyDefs);
+            _activeEncounter = null;
             if (heroes != null && heroes.Count > 0)
                 playerPartyDefs = new List<CharacterDefinitionSO>(heroes);
             if (fruits != null)
                 playerStartingFruits = new List<DriftfruitSO>(fruits);
             ActiveEncounterTier = Mathf.Clamp(encounterTier, 0, 1);
         }
+
+        public void ConfigureOverworldEncounter(List<CharacterDefinitionSO> heroes, List<DriftfruitSO> fruits, BattleEncounterConfig config)
+        {
+            if (_defaultEnemyDefs == null && enemyDefs != null)
+                _defaultEnemyDefs = new List<CharacterDefinitionSO>(enemyDefs);
+            if (heroes != null && heroes.Count > 0)
+                playerPartyDefs = new List<CharacterDefinitionSO>(heroes);
+            if (fruits != null)
+                playerStartingFruits = new List<DriftfruitSO>(fruits);
+            _activeEncounter = config;
+            if (config != null && config.Enemies != null && config.Enemies.Count > 0)
+                enemyDefs = new List<CharacterDefinitionSO>(config.Enemies);
+            else if (_defaultEnemyDefs != null && _defaultEnemyDefs.Count > 0)
+                enemyDefs = new List<CharacterDefinitionSO>(_defaultEnemyDefs);
+            ActiveEncounterTier = config != null ? Mathf.Clamp(config.EncounterTier, 0, 1) : 0;
+        }
+
+        public BattleEncounterConfig ActiveEncounter => _activeEncounter;
 
         public void EnterHubMode(List<CharacterDefinitionSO> previewSquad = null, bool showSquadRigs = true)
         {
@@ -196,6 +234,8 @@ namespace BeyondTheBlue.Combat
 
         private void Awake()
         {
+            if (_defaultEnemyDefs == null && enemyDefs != null)
+                _defaultEnemyDefs = new List<CharacterDefinitionSO>(enemyDefs);
             EnsurePresentationServices();
         }
 
@@ -327,6 +367,29 @@ namespace BeyondTheBlue.Combat
             all.AddRange(PlayerUnits);
             all.AddRange(EnemyUnits);
             Queue.Initialize(all);
+
+            // Honkai: Star Rail-style Overworld Ambush Advantage!
+            if (_activeEncounter != null && _activeEncounter.PlayerAmbushBonus)
+            {
+                SquadSP = Mathf.Min(BattleConstants.MaxSquadSP, SquadSP + 1);
+                foreach (CombatUnitRuntime p in PlayerUnits)
+                {
+                    if (p == null) continue;
+                    p.GainEnergy(20);
+                    p.GainMettle(1);
+                    OnFloatingText?.Invoke(p, "AMBUSH! +20 EN", new Color(1f, 0.88f, 0.34f));
+                }
+                foreach (CombatUnitRuntime e in EnemyUnits)
+                {
+                    if (e == null) continue;
+                    int guardShred = Mathf.Max(10, Mathf.RoundToInt(e.MaxGuard * 0.25f));
+                    e.ApplyGuardDamage(guardShred);
+                    e.ApplyStatus(StatusType.DefShred, 1);
+                    if (e.PhaseStacks > 0) e.StripPhaseStacks(1);
+                    OnFloatingText?.Invoke(e, $"-{guardShred} GUARD & DEF DOWN", new Color(0.35f, 0.90f, 1f));
+                }
+                Log("AMBUSH ADVANTAGE! (+1 SP, +20 EN, +1 Mettle, -25% Enemy Guard & DEF Shred 1T)");
+            }
 
             SelectedEnemyTarget = EnemyUnits.FirstOrDefault(e => e.IsAlive);
             UpdateEnemyTelegraphs();

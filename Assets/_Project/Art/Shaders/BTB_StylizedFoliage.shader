@@ -11,6 +11,7 @@ Shader "BeyondTheBlue/StylizedFoliage"
         _WindSpeed ("Wind Speed", Float) = 1.65
         _WindAmplitude ("Wind Sway Amplitude", Float) = 0.14
         _WindFreq ("Wind Spatial Frequency", Float) = 0.55
+        _ColorReplace ("Biome Color Replace (0=Original, 1=Sakura Tint)", Range(0, 1)) = 0.0
     }
 
     SubShader
@@ -53,6 +54,7 @@ Shader "BeyondTheBlue/StylizedFoliage"
                 float _WindSpeed;
                 float _WindAmplitude;
                 float _WindFreq;
+                half _ColorReplace;
             CBUFFER_END
 
             struct Attributes
@@ -123,12 +125,17 @@ Shader "BeyondTheBlue/StylizedFoliage"
                 half blossomMask = smoothstep(0.72h, 0.90h, min(tex.r, min(tex.g, tex.b)) + max(0.0h, tex.r - tex.g) * 0.5h);
                 half3 leafTint = lerp(_BottomColor.rgb * 1.45h, _TopColor.rgb * 1.25h, heightGrad);
                 half3 paintedLeaf = tex.rgb * lerp(leafTint, half3(1.0h, 1.0h, 1.0h), 0.52h);
-                half3 baseCol = lerp(paintedLeaf, tex.rgb * 1.12h, blossomMask);
+                // Optional biome recolor (e.g. vivid Honkai Sakura rose-pink canopy!) preserving painterly brush luminance!
+                half leafLuma = saturate(dot(tex.rgb, half3(0.28h, 0.58h, 0.14h)) * 1.38h + 0.14h);
+                half3 biomeLeaf = lerp(_BottomColor.rgb, _TopColor.rgb, saturate(heightGrad * 0.72h + leafLuma * 0.35h)) * lerp(0.78h, 1.18h, leafLuma);
+                paintedLeaf = lerp(paintedLeaf, biomeLeaf, _ColorReplace);
+                half3 blossomCol = lerp(tex.rgb * 1.12h, _HighlightColor.rgb * 1.08h, _ColorReplace * 0.72h);
+                half3 baseCol = lerp(paintedLeaf, blossomCol, blossomMask);
                 baseCol = lerp(baseCol, _HighlightColor.rgb, saturate(tipBand * 0.26h + IN.color.b * 0.12h) * (1.0h - blossomMask));
 
                 half3 shGI = SampleSH(N) * 0.35h;
-                // Luminous turquoise-cerulean anime shadow (Genshin/Ghibli style, zero muddy gray!)
-                half3 shadowTint = half3(0.32h, 0.52h, 0.72h);
+                // Luminous turquoise-cerulean anime shadow for emerald trees, warm violet-rose anime shadow for sakura trees!
+                half3 shadowTint = lerp(half3(0.32h, 0.52h, 0.72h), half3(0.56h, 0.38h, 0.66h), _ColorReplace);
                 half3 litColor = mainLight.color * 0.98h + shGI * 0.32h;
                 half3 col = baseCol * lerp(shadowTint + shGI * 0.38h, litColor, celBand);
 
@@ -171,6 +178,7 @@ Shader "BeyondTheBlue/StylizedFoliage"
                 float _WindSpeed;
                 float _WindAmplitude;
                 float _WindFreq;
+                half _ColorReplace;
             CBUFFER_END
 
             float3 _LightDirection;
@@ -232,6 +240,7 @@ Shader "BeyondTheBlue/StylizedFoliage"
                 float _WindSpeed;
                 float _WindAmplitude;
                 float _WindFreq;
+                half _ColorReplace;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -280,6 +289,7 @@ Shader "BeyondTheBlue/StylizedFoliage"
                 float _WindSpeed;
                 float _WindAmplitude;
                 float _WindFreq;
+                half _ColorReplace;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };

@@ -58,6 +58,14 @@ namespace BeyondTheBlue.Gacha
         public List<string> OwnedFruitIds = new List<string>();
         public List<string> ActiveSquadIds = new List<string>();
         public List<string> UnlockedDreamIds = new List<string>();
+
+        // Semi-Open-World Overworld Persistence
+        public List<string> OpenedChestIds = new List<string>();
+        public List<string> ActivatedWaypointIds = new List<string>();
+        public List<string> ActivatedPylonIds = new List<string>();
+        public List<string> DefeatedOverworldIds = new List<string>();
+        public bool SkyBridgeUnlocked;
+        public int ActiveOverworldLeaderIndex;
     }
 
     /// <summary>

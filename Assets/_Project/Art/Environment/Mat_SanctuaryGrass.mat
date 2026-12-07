@@ -29,6 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _ColorReplace: 0
     - _Cutoff: 0.36
     - _WindAmplitude: 0.09
     - _WindFreq: 0.55

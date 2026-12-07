@@ -26,7 +26,7 @@ namespace BeyondTheBlue.Editor
     /// One-click & batchmode project generator for Beyond the Blue (Step 0 Prototype).
     /// Creates all starter ScriptableObjects, builds Step0_SkyArena.unity, and runs math/gacha self-tests.
     /// </summary>
-    public static class BeyondTheBlueSetupTool
+    public static partial class BeyondTheBlueSetupTool
     {
         private const string DataRoot = "Assets/_Project/Data";
         private const string ScenePath = "Assets/_Project/Scenes/Step0_SkyArena.unity";
@@ -98,6 +98,8 @@ namespace BeyondTheBlue.Editor
                 Directory.CreateDirectory(outDir);
 
                 cam.nearClipPlane = 0.05f;
+                GameObject owActorsLegacyHide = GameObject.Find("Overworld_CitadelActors");
+                if (owActorsLegacyHide != null) owActorsLegacyHide.SetActive(false);
                 battle.SetupEditorPreviewSnapshot(temperTier: 0, addEchoMark: true);
                 hud.InitializeForPreviewCapture();
 
@@ -523,9 +525,10 @@ namespace BeyondTheBlue.Editor
                         }
                     }
 
-                    // Clean restore!
+                    // Clean restore & capture 7 Semi-Open-World Citadel Verification Vistas + Live HSR Overworld HUD & Map!
                     atmoHub?.SetDecreeDomainDim(0f);
                     atmoHub?.ResetKeystoneColor();
+                    CaptureOverworldVerificationScreenshots(cam, hubCtrl, outDir);
                 }
 
                 Debug.Log("[BeyondTheBlue] HUD PREVIEW SCREENSHOTS CAPTURED SUCCESSFULLY.");
@@ -965,7 +968,7 @@ namespace BeyondTheBlue.Editor
                 cloudMatUpper.SetColor("_CloudShadowColor", new Color(0.24f, 0.50f, 0.86f, 1f));
                 cloudMatUpper.SetFloat("_CloudScale", 0.014f);
                 cloudMatUpper.SetVector("_ScrollSpeed", new Vector4(0.011f, 0.006f, 0f, 0f));
-                cloudMatUpper.SetFloat("_FadeRadius", 165f);
+                cloudMatUpper.SetFloat("_FadeRadius", 230f);
                 cloudMatUpper.SetFloat("_SoftIntersectDepth", 4.5f);
                 cloudMatUpper.SetFloat("_Opacity", 0.92f);
                 EditorUtility.SetDirty(cloudMatUpper);
@@ -981,7 +984,7 @@ namespace BeyondTheBlue.Editor
                 cloudMatLower.SetColor("_CloudShadowColor", new Color(0.34f, 0.56f, 0.86f, 1f));
                 cloudMatLower.SetFloat("_CloudScale", 0.009f);
                 cloudMatLower.SetVector("_ScrollSpeed", new Vector4(-0.007f, 0.004f, 0f, 0f));
-                cloudMatLower.SetFloat("_FadeRadius", 220f);
+                cloudMatLower.SetFloat("_FadeRadius", 310f);
                 cloudMatLower.SetFloat("_SoftIntersectDepth", 5.5f);
                 cloudMatLower.SetFloat("_Opacity", 0.96f);
                 EditorUtility.SetDirty(cloudMatLower);
@@ -1288,9 +1291,9 @@ namespace BeyondTheBlue.Editor
                     fp.pos, new Vector3(fp.sc, fp.sc, fp.sc), envMatMap, Quaternion.Euler(0f, fp.yaw, 0f));
             }
 
-            // 6. Cascading Cel-Shaded Sky Waterfall pouring cleanly from Rear-Left Mossy Spillway into the Cloud Sea!
+            // 6. Cascading Cel-Shaded Sky Waterfall pouring cleanly from Rear-Left Mossy Spillway into the lowered Cloud Sea!
             InstantiateEnvMesh($"{envDir}/SkyWaterfall.fbx", "HighBlue_SkyWaterfall", envRoot.transform,
-                new Vector3(-6.28f, -0.02f, 5.95f), Vector3.one, envMatMap,
+                new Vector3(-6.28f, -0.02f, 5.95f), new Vector3(1.0f, 1.45f, 1.0f), envMatMap,
                 Quaternion.Euler(0f, -42f, 0f));
 
             // 7. Subtle Volumetric Sun-Beam God Ray Shafts streaming diagonally through the Meridian Gate Arch!
@@ -1305,36 +1308,36 @@ namespace BeyondTheBlue.Editor
             // 8. Distant Atmospheric Floating Sky-Mountain Islands (pushed cleanly into deep cerulean horizon haze!)
             (string fbx, Vector3 pos, Vector3 scale, float yaw)[] distantIslets =
             {
-                ("DistantSkyIslet_A.fbx", new Vector3(-62f, -2.5f,  92f), new Vector3(1.65f, 1.45f, 1.65f),  32f),
-                ("DistantSkyIslet_B.fbx", new Vector3( 68f,  1.0f, 104f), new Vector3(1.85f, 1.55f, 1.85f), -42f),
-                ("DistantSkyIslet_A.fbx", new Vector3(-36f,  8.5f, 142f), new Vector3(2.15f, 1.85f, 2.15f), 118f),
-                ("DistantSkyIslet_B.fbx", new Vector3( 42f, 10.0f, 156f), new Vector3(2.35f, 1.95f, 2.35f), -76f),
+                ("DistantSkyIslet_A.fbx", new Vector3(-96f,  -4.5f, 138f), new Vector3(1.55f, 1.35f, 1.55f),  32f),
+                ("DistantSkyIslet_B.fbx", new Vector3(104f,  -1.0f, 152f), new Vector3(1.70f, 1.45f, 1.70f), -42f),
+                ("DistantSkyIslet_A.fbx", new Vector3(-48f,   5.5f, 188f), new Vector3(1.90f, 1.65f, 1.90f), 118f),
+                ("DistantSkyIslet_B.fbx", new Vector3( 56f,   6.5f, 204f), new Vector3(2.05f, 1.75f, 2.05f), -76f),
             };
             for (int k = 0; k < distantIslets.Length; k++)
             {
                 var di = distantIslets[k];
                 GameObject isl = InstantiateEnvMesh($"{envDir}/{di.fbx}", $"DistantSkyMountain_{k}", envRoot.transform,
-                    di.pos, di.scale, distantMatMap, Quaternion.Euler(0f, di.yaw, 0f));
+                    di.pos, di.scale, distantMatMap, Quaternion.Euler(0f, di.yaw, 0f), applyImporterRemap: false);
                 if (isl != null) floaters.Add(isl.transform);
             }
 
             // 9. Real 2K Poly Haven Pure-Sky HDRI provides natural 360° volumetric cumulus clouds (no chunky low-poly cloud blobs!)
 
-            // 10. Dual-Layer Parallax Stylized Cloud Sea Below the Sanctuary (Worley-billow + Soft Depth Fade!)
+            // 10. Dual-Layer Parallax Stylized Cloud Sea Below the 4-Island Citadel (lowered cleanly below Wharf Y=-4.80!)
             GameObject cloudsUpper = GameObject.CreatePrimitive(PrimitiveType.Plane);
             UnityEngine.Object.DestroyImmediate(cloudsUpper.GetComponent<Collider>());
             cloudsUpper.name = "HighBlue_CloudSea_Upper";
             cloudsUpper.transform.SetParent(envRoot.transform);
-            cloudsUpper.transform.position = new Vector3(0f, -6.4f, 14f);
-            cloudsUpper.transform.localScale = new Vector3(36f, 1f, 36f);
+            cloudsUpper.transform.position = new Vector3(0f, -12.8f, -12f);
+            cloudsUpper.transform.localScale = new Vector3(52f, 1f, 52f);
             cloudsUpper.GetComponent<Renderer>().sharedMaterial = cloudMatUpper;
 
             GameObject cloudsLower = GameObject.CreatePrimitive(PrimitiveType.Plane);
             UnityEngine.Object.DestroyImmediate(cloudsLower.GetComponent<Collider>());
             cloudsLower.name = "HighBlue_CloudSea_Lower";
             cloudsLower.transform.SetParent(envRoot.transform);
-            cloudsLower.transform.position = new Vector3(0f, -12.0f, 18f);
-            cloudsLower.transform.localScale = new Vector3(48f, 1f, 48f);
+            cloudsLower.transform.position = new Vector3(0f, -19.5f, -10f);
+            cloudsLower.transform.localScale = new Vector3(68f, 1f, 68f);
             cloudsLower.GetComponent<Renderer>().sharedMaterial = cloudMatLower;
 
             // 11. Ambient Drifting Golden Sun-Motes & Sanctuary Breeze Petals
@@ -1355,7 +1358,9 @@ namespace BeyondTheBlue.Editor
             };
             Transform[] eSpawns =
             {
-                CreateSpawnMarker(spawnsRoot.transform, "EnemySpawn_Boss", new Vector3(0.0f, 0f, 2.55f))
+                CreateSpawnMarker(spawnsRoot.transform, "EnemySpawn_Boss", new Vector3(0.0f, 0f, 2.55f)),
+                CreateSpawnMarker(spawnsRoot.transform, "EnemySpawn_FlankL", new Vector3(-2.7f, 0f, 3.05f)),
+                CreateSpawnMarker(spawnsRoot.transform, "EnemySpawn_FlankR", new Vector3( 2.7f, 0f, 3.05f))
             };
 
             // Battle Manager + Step 0 HUD + Milestone 4 Sky Sanctuary Hub + Milestone 5 Act 0 Story Overlay!
@@ -1400,6 +1405,14 @@ namespace BeyondTheBlue.Editor
 
             // Auto-capture crisp 512x512 URP Toon Bust Portraits when GPU is available (or bind existing committed Sprites)!
             GenerateAndBindCharacterBustPortraits(allStoryChars);
+
+            // 12. Build Full 114m x 94m Honkai: Star Rail Semi-Open-World ("High-Blue Citadel: Meridian Promenade")!
+            BuildHighBlueCitadelOverworld(
+                envRoot.transform, cam, sm, vfxCtrl, hub, uiTheme,
+                envMatMap, distantMatMap, allPlayableHeroes,
+                enemies != null && enemies.Count > 0 ? enemies[0] : null,
+                archShader, foliageShader, unlit, Shader.Find("BeyondTheBlue/LuminousVFX") ?? unlit,
+                gachaMarbleNorm, gachaMarbleArm, gachaBarkDiff, gachaBarkNorm, gachaBarkArm, leafTex);
 
             // Save Scene & Register as Scene 0 while preserving any other scenes
             EnsureFolderPath("Assets/_Project/Scenes");
@@ -3139,7 +3152,7 @@ namespace BeyondTheBlue.Editor
             return go;
         }
 
-        private static GameObject InstantiateEnvMesh(string fbxPath, string name, Transform parent, Vector3 pos, Vector3 scale, Dictionary<string, Material> materialRemaps, Quaternion? worldRot = null)
+        private static GameObject InstantiateEnvMesh(string fbxPath, string name, Transform parent, Vector3 pos, Vector3 scale, Dictionary<string, Material> materialRemaps, Quaternion? worldRot = null, bool applyImporterRemap = true)
         {
             if (!File.Exists(fbxPath)) return null;
             var imp = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
@@ -3164,8 +3177,9 @@ namespace BeyondTheBlue.Editor
                 }
                 if (dirty) imp.SaveAndReimport();
 
-                // Bind ONLY the material slots actually present in this FBX (keeps every .fbx.meta clean & 100% immune to submesh order!)
-                if (materialRemaps != null)
+                // Bind ONLY base material remaps on the FBX importer; per-instance variants (Sakura trees, Luxurious Chest,
+                // Distant Islets) pass applyImporterRemap: false so SaveAndReimport NEVER resets already-placed PrefabInstances!
+                if (applyImporterRemap && materialRemaps != null)
                 {
                     var embeddedMatNames = new HashSet<string>();
                     foreach (UnityEngine.Object sub in AssetDatabase.LoadAllAssetsAtPath(fbxPath))

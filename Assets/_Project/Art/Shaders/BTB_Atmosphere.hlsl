@@ -18,12 +18,12 @@ half3 BTB_ApplyAtmosphericPerspective(
 {
     float dist = length(_WorldSpaceCameraPos - positionWS);
 
-    // 1. Distance Aerial Perspective (keeps foreground sanctuary & gate 100% crisp; kicks in smoothly beyond 36m!)
-    float distFactor = saturate((dist - 36.0) / 135.0);
-    distFactor = distFactor * distFactor * (3.0 - 2.0 * distFactor) * aerialStrength * 0.68;
+    // 1. Distance Aerial Perspective (keeps foreground citadel & gate 100% crisp; kicks in smoothly beyond 44m!)
+    float distFactor = saturate((dist - 44.0) / 145.0);
+    distFactor = distFactor * distFactor * (3.0 - 2.0 * distFactor) * aerialStrength * 0.65;
 
-    // 2. Lower Cloud-Sea Height Mist (softly wraps island under-crags below y = -1.8m)
-    float heightFactor = saturate((-1.8 - positionWS.y) / 10.0);
+    // 2. Lower Cloud-Sea Height Mist (softly wraps floating island under-crags below y = -8.2m so Wharf Y=-4.8 stays crystal clear!)
+    float heightFactor = saturate((-8.2 - positionWS.y) / 12.0);
     heightFactor = pow(heightFactor, 1.35) * heightFogStrength;
 
     half fogAmount = saturate(max(distFactor, heightFactor));

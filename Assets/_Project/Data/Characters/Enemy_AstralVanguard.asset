@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b0d87a46bd0f544885ed7a58327941d, type: 3}
+  m_Name: Enemy_AstralVanguard
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Data.CharacterDefinitionSO
+  CharacterId: enemy_astral_vanguard
+  DisplayName: Astral Meridian Vanguard
+  Title: High-Blue Patrol
+  Rarity: 4
+  NativeElement: 2
+  SignatureAccentColor: {r: 0.28, g: 0.56, b: 0.92, a: 1}
+  CharacterPrefab: {fileID: 0}
+  BaseOverrides: {fileID: 0}
+  PortraitSprite: {fileID: 0}
+  Level: 76
+  MaxHP: 4800
+  BaseAttack: 350
+  BaseDefense: 380
+  BaseSpeed: 112
+  MaxEnergy: 100
+  BaseCritRate: 0.25
+  BaseCritDamage: 1.5
+  MaxGuard: 50
+  Weaknesses: 050000000100000003000000i
+  IsBoss: 0
+  BasicSkill: {fileID: 0}
+  StyleSkill: {fileID: 0}
+  PersonalBurst: {fileID: 0}
+  CanEquipFruit: 0
+  DefaultEquippedFruit: {fileID: 0}
+  UnbittenOathSkill: {fileID: 0}
+  UnbittenMaxMettle: 5
+  UnbittenBreakBonus: 0.2

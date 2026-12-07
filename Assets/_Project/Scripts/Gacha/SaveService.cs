@@ -78,6 +78,11 @@ namespace BeyondTheBlue.Gacha
             if (data.OwnedFruitIds == null) data.OwnedFruitIds = new List<string>();
             if (data.ActiveSquadIds == null) data.ActiveSquadIds = new List<string>();
             if (data.UnlockedDreamIds == null) data.UnlockedDreamIds = new List<string>();
+            if (data.OpenedChestIds == null) data.OpenedChestIds = new List<string>();
+            if (data.ActivatedWaypointIds == null) data.ActivatedWaypointIds = new List<string>();
+            if (data.ActivatedPylonIds == null) data.ActivatedPylonIds = new List<string>();
+            if (data.DefeatedOverworldIds == null) data.DefeatedOverworldIds = new List<string>();
+            data.ActiveOverworldLeaderIndex = Mathf.Clamp(data.ActiveOverworldLeaderIndex, 0, 3);
 
             // Clamp negative currency/pity values cleanly
             data.Gems = Mathf.Max(0, data.Gems);

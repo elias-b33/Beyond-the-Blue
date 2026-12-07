@@ -7,6 +7,7 @@ using BeyondTheBlue.Combat;
 using BeyondTheBlue.Core;
 using BeyondTheBlue.Data;
 using BeyondTheBlue.Gacha;
+using BeyondTheBlue.Overworld;
 using BeyondTheBlue.Story;
 using BeyondTheBlue.VFX;
 using TMPro;
@@ -28,7 +29,8 @@ namespace BeyondTheBlue.UI
         PullRitual = 3,
         PullResults = 4,
         InBattle = 5,
-        ChronicleDreams = 6
+        ChronicleDreams = 6,
+        Overworld = 7
     }
 
     /// <summary>
@@ -50,6 +52,13 @@ namespace BeyondTheBlue.UI
         [SerializeField] private List<CharacterDefinitionSO> heroCatalog = new List<CharacterDefinitionSO>();
         [SerializeField] private List<DriftfruitSO> fruitCatalog = new List<DriftfruitSO>();
         [SerializeField] private List<CharacterDefinitionSO> storyCharacterCatalog = new List<CharacterDefinitionSO>();
+
+        [Header("Semi-Open-World Overworld References")]
+        [SerializeField] private OverworldExplorationController overworldExplorer;
+        [SerializeField] private OverworldCameraController overworldCamera;
+        [SerializeField] private OverworldHudController overworldHud;
+        [SerializeField] private GameObject overworldBossAnchor;
+        [SerializeField] private bool startInOverworldOnPlay = true;
 
         // Track 4 Celestial Frosted-Glass Anime Palette (rich sapphire glass with WCAG-AAA contrast over sunlit stone!)
         private static readonly Color ColBgDark = new Color(0.04f, 0.08f, 0.17f, 0.86f);
@@ -89,6 +98,12 @@ namespace BeyondTheBlue.UI
         private int _selectedEncounterTier;
         private int _selectedSquadSlot = 1; // Default highlight Soraia Kael (center slot)
         private bool _isStartingPull;
+        private bool _isTransitioningBattle;
+        private bool _returnToOverworldAfterBattle;
+        private OverworldEnemyPatrol _activeOverworldEnemy;
+        private BattleEncounterConfig _pendingOverworldConfig;
+        private Vector3 _savedOverworldPos;
+        private Quaternion _savedOverworldRot = Quaternion.identity;
         private CombatStateMachine _subscribedBattle;
 
         // Top Resource Bar (shared across Hub views)
@@ -159,9 +174,25 @@ namespace BeyondTheBlue.UI
 
         public SkyHubView CurrentView => _currentView;
         public bool IsHubBlockingBattleInput => _currentView != SkyHubView.InBattle || (_storyOverlay != null && _storyOverlay.IsPlaying);
+        public bool IsOverworldActive => _currentView == SkyHubView.Overworld && (_storyOverlay == null || !_storyOverlay.IsPlaying);
+        public bool ShouldReturnToOverworld => _returnToOverworldAfterBattle && overworldExplorer != null;
         public Canvas HubCanvas => _hubCanvas;
         public PlayerSaveData SaveData => _save;
         public IEconomyService EconomyService => _economy;
+
+        public void ConfigureOverworld(
+            OverworldExplorationController explorer,
+            OverworldCameraController cam,
+            OverworldHudController hud,
+            GameObject bossAnchor,
+            bool startInOverworld = true)
+        {
+            overworldExplorer = explorer;
+            overworldCamera = cam;
+            overworldHud = hud;
+            overworldBossAnchor = bossAnchor;
+            startInOverworldOnPlay = startInOverworld;
+        }
 
         public void Configure(
             CombatStateMachine stateMachine,
@@ -200,7 +231,12 @@ namespace BeyondTheBlue.UI
             if (battleHud != null)
                 battleHud.SetHubController(this);
 
-            EnterSanctuaryHome(snapCamera: true);
+            InitializeOverworldWorldState();
+
+            if (startInOverworldOnPlay && overworldExplorer != null)
+                EnterOverworldMode(snapCamera: true);
+            else
+                EnterSanctuaryHome(snapCamera: true);
         }
 
         private void OnDestroy()
@@ -230,6 +266,17 @@ namespace BeyondTheBlue.UI
                 if (skipPressed)
                     _ritualDirector.RequestSkip();
             }
+            else if (_currentView == SkyHubView.SanctuaryHome && (_storyOverlay == null || !_storyOverlay.IsPlaying) && overworldExplorer != null)
+            {
+                bool toggleH = false;
+#if ENABLE_INPUT_SYSTEM
+                Keyboard kb = Keyboard.current;
+                if (kb != null) toggleH = kb.hKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame;
+#else
+                toggleH = Input.GetKeyDown(KeyCode.H) || Input.GetKeyDown(KeyCode.Escape);
+#endif
+                if (toggleH) EnterOverworldMode(snapCamera: false);
+            }
         }
 
         private void EnsureCoreServices()
@@ -238,6 +285,9 @@ namespace BeyondTheBlue.UI
             if (battleHud == null) battleHud = FindAnyObjectByType<Step0BattleHUD>();
             if (battleCamera == null) battleCamera = FindAnyObjectByType<BattleCameraController>();
             if (atmosphere == null) atmosphere = FindAnyObjectByType<SkyArenaAtmosphereController>();
+            if (overworldExplorer == null) overworldExplorer = FindAnyObjectByType<OverworldExplorationController>();
+            if (overworldCamera == null) overworldCamera = FindAnyObjectByType<OverworldCameraController>();
+            if (overworldHud == null) overworldHud = FindAnyObjectByType<OverworldHudController>();
 
             if (_vfx == null && battle != null)
             {
@@ -303,6 +353,30 @@ namespace BeyondTheBlue.UI
             if (!won || _save == null) return;
 
             _save.BattlesWon++;
+            BattleEncounterConfig enc = battle != null ? battle.ActiveEncounter : null;
+
+            // Overworld Patrol Encounter Victory (fast skirmish bounty + clears world patrol!)
+            if (enc != null && !enc.IsBossEncounter)
+            {
+                int g = Mathf.Max(80, enc.VictoryGemReward);
+                int t = Mathf.Max(0, enc.VictoryTokenReward);
+                if (_activeOverworldEnemy != null)
+                {
+                    _activeOverworldEnemy.MarkDefeated();
+                    if (!string.IsNullOrEmpty(_activeOverworldEnemy.EnemyId) && !_save.DefeatedOverworldIds.Contains(_activeOverworldEnemy.EnemyId))
+                        _save.DefeatedOverworldIds.Add(_activeOverworldEnemy.EnemyId);
+                }
+                _save.Gems += g;
+                _save.Pity.PermanentResonanceTokens += t;
+                _economy?.Save(_save);
+                if (_audio != null) _audio.PlayVictoryFanfare();
+
+                string rLine = $"SKIRMISH CLEARED!  +{g:N0} GEMS  |  +{t} RESONANCE TOKENS  (Total: {_save.Gems:N0} Gems)";
+                if (battleHud != null) battleHud.SetVictoryRewardSummary(rLine);
+                RefreshAllHubWidgets();
+                return;
+            }
+
             bool isTier2 = battle != null && battle.ActiveEncounterTier >= 1;
             bool isFirstClear = isTier2 ? !_save.Tier2FirstClearClaimed : !_save.Tier1FirstClearClaimed;
 
@@ -338,10 +412,332 @@ namespace BeyondTheBlue.UI
             RefreshAllHubWidgets();
         }
 
+        // ==================== Semi-Open-World Overworld Coordinator API ====================
+        private void InitializeOverworldWorldState()
+        {
+            if (overworldExplorer == null || _save == null) return;
+
+            var allInteractables = FindObjectsByType<OverworldInteractable>();
+            foreach (OverworldInteractable item in allInteractables)
+                item?.InitializeFromSave(_save);
+
+            var allPuzzles = FindObjectsByType<ResonancePuzzleBridgeController>();
+            foreach (ResonancePuzzleBridgeController puz in allPuzzles)
+                puz?.InitializeFromSave(_save);
+
+            var allPatrols = FindObjectsByType<OverworldEnemyPatrol>();
+            foreach (OverworldEnemyPatrol pat in allPatrols)
+                pat?.InitializeFromSave(_save);
+
+            if (overworldHud != null)
+            {
+                overworldHud.RegisterWorldObjects(allInteractables, allPatrols);
+                overworldHud.RefreshHudState();
+            }
+
+            List<CharacterDefinitionSO> exploreParty = BuildOverworldExplorationParty();
+            overworldExplorer.RefreshPartyRoster(exploreParty, _save.ActiveOverworldLeaderIndex);
+            _savedOverworldPos = overworldExplorer.transform.position;
+            _savedOverworldRot = overworldExplorer.transform.rotation;
+        }
+
+        private List<CharacterDefinitionSO> BuildOverworldExplorationParty()
+        {
+            var roster = new List<CharacterDefinitionSO>();
+            foreach (CharacterDefinitionSO def in ResolveActiveSquadDefs())
+                if (def != null && !roster.Contains(def)) roster.Add(def);
+            // Add 4th hero (e.g. Nyx Valen) so all 4 [1-4] HSR overworld leader swap slots are playable!
+            if (heroCatalog != null)
+            {
+                foreach (CharacterDefinitionSO def in heroCatalog)
+                {
+                    if (def != null && !roster.Contains(def))
+                    {
+                        roster.Add(def);
+                        if (roster.Count >= 4) break;
+                    }
+                }
+            }
+            return roster;
+        }
+
+        private void SuspendOverworldForMenuOrBattle(bool hideWorldEntities = true)
+        {
+            if (overworldExplorer != null)
+            {
+                overworldExplorer.SetExplorationEnabled(false);
+                if (hideWorldEntities) overworldExplorer.SetAvatarVisible(false);
+            }
+            if (overworldCamera != null) overworldCamera.SetActive(false);
+            if (overworldHud != null)
+            {
+                overworldHud.ToggleFastTravelMap(false);
+                overworldHud.SetHudVisible(false);
+            }
+            if (hideWorldEntities)
+            {
+                if (overworldBossAnchor != null) overworldBossAnchor.SetActive(false);
+                foreach (OverworldEnemyPatrol p in FindObjectsByType<OverworldEnemyPatrol>())
+                {
+                    if (p == null) continue;
+                    p.SetOverworldPaused(true);
+                    p.SetWorldVisible(false);
+                }
+            }
+        }
+
+        public void EnterOverworldMode(bool snapCamera = false)
+        {
+            EnsureCoreServices();
+            if (overworldExplorer == null)
+            {
+                EnterSanctuaryHome(snapCamera);
+                return;
+            }
+            _currentView = SkyHubView.Overworld;
+            _returnToOverworldAfterBattle = false;
+            _activeOverworldEnemy = null;
+            _pendingOverworldConfig = null;
+
+            if (_vfx != null) _vfx.ClearAllActive();
+            if (atmosphere != null)
+            {
+                atmosphere.SetDecreeDomainDim(0f);
+                atmosphere.ResetKeystoneColor();
+                atmosphere.ResetImpactPostProcess();
+            }
+            if (battleHud != null) battleHud.SetAllGameplayHudVisible(false);
+            if (battle != null) battle.EnterHubMode(null, showSquadRigs: false);
+
+            SetActiveHubPanel(SkyHubView.Overworld);
+
+            overworldExplorer.RefreshPartyRoster(BuildOverworldExplorationParty(), _save != null ? _save.ActiveOverworldLeaderIndex : 0);
+            overworldExplorer.SetAvatarVisible(true);
+            overworldExplorer.SetExplorationEnabled(true);
+
+            if (overworldBossAnchor != null) overworldBossAnchor.SetActive(true);
+            foreach (OverworldEnemyPatrol p in FindObjectsByType<OverworldEnemyPatrol>())
+            {
+                if (p == null || p.IsDefeated) continue;
+                p.SetWorldVisible(true);
+                p.SetOverworldPaused(false);
+            }
+
+            if (overworldCamera != null) overworldCamera.SetActive(true, snapImmediate: snapCamera);
+            if (overworldHud != null)
+            {
+                overworldHud.SetHudVisible(true);
+                overworldHud.RefreshHudState();
+            }
+        }
+
+        public void ToggleOverworldAndHub()
+        {
+            if (_currentView == SkyHubView.Overworld)
+                EnterSanctuaryHome(snapCamera: false);
+            else if (overworldExplorer != null)
+                EnterOverworldMode(snapCamera: false);
+        }
+
+        public void OpenHorizonGateFromOverworld()
+        {
+            OpenHorizonGate(snapCamera: false);
+        }
+
+        public void SaveProgress()
+        {
+            if (_save != null) _economy?.Save(_save);
+        }
+
+        public void AwardOverworldReward(int gems, int tokens, string toastTitle = null, string toastSubtitle = null)
+        {
+            if (_save != null)
+            {
+                if (gems > 0) _save.Gems += gems;
+                if (tokens > 0 && _save.Pity != null) _save.Pity.PermanentResonanceTokens += tokens;
+                _economy?.Save(_save);
+            }
+            RefreshAllHubWidgets();
+            if (overworldHud != null)
+            {
+                overworldHud.RefreshHudState();
+                if (!string.IsNullOrEmpty(toastTitle))
+                    overworldHud.ShowToast(toastTitle, toastSubtitle ?? $"+{gems:N0} Gems", ColGold);
+            }
+        }
+
+        public void PlayOverworldNpcDialogue(string speakerId, string speakerTitle, Color accentColor, string[] lines)
+        {
+            if (_storyOverlay == null || _storyOverlay.IsPlaying || lines == null || lines.Length == 0) return;
+            var scene = new StorySceneDefinition
+            {
+                SceneId = $"npc_{speakerId}",
+                ChapterTag = "HIGH-BLUE CITADEL  //  MERIDIAN PROMENADE",
+                SceneTitle = speakerTitle,
+                Summary = "",
+                SkyDimAmount = 0.04f,
+                Lines = new List<StoryLine>()
+            };
+            foreach (string line in lines)
+            {
+                scene.Lines.Add(new StoryLine
+                {
+                    SpeakerCharId = speakerId,
+                    SpeakerName = speakerTitle,
+                    SpeakerTitle = "Sanctuary Resident",
+                    Side = SpeakerAlignment.RightEnemyOrRival,
+                    AccentColor = accentColor,
+                    Text = line
+                });
+            }
+
+            if (overworldExplorer != null) overworldExplorer.SetExplorationEnabled(false);
+            if (overworldHud != null) overworldHud.SetHudVisible(false);
+            _storyOverlay.PlaySceneFireAndForget(scene, ResolveStoryCharacterById, applySkyDim: false, onComplete: () =>
+            {
+                if (_currentView == SkyHubView.Overworld)
+                {
+                    if (overworldExplorer != null) overworldExplorer.SetExplorationEnabled(true);
+                    if (overworldHud != null) overworldHud.SetHudVisible(true);
+                }
+            });
+        }
+
+        public void TriggerOverworldBattle(OverworldEnemyPatrol source, bool isAmbush)
+        {
+            if (_isTransitioningBattle || source == null || source.IsDefeated) return;
+            var cfg = new BattleEncounterConfig
+            {
+                EncounterId = source.EnemyId,
+                EncounterTitle = source.EncounterDisplayName,
+                Enemies = source.EncounterEnemies != null && source.EncounterEnemies.Count > 0 ? new List<CharacterDefinitionSO>(source.EncounterEnemies) : null,
+                EncounterTier = 0,
+                IsBossEncounter = source.IsBossEncounter,
+                PlayerAmbushBonus = isAmbush,
+                VictoryGemReward = source.VictoryGemReward,
+                VictoryTokenReward = source.VictoryTokenReward,
+                ReturnToOverworldOnExit = true
+            };
+            _ = TransitionFromOverworldToBattleAsync(source, cfg, isAmbush);
+        }
+
+        public void TriggerOverworldBossBattle(CharacterDefinitionSO bossDef, int encounterTier)
+        {
+            if (_isTransitioningBattle) return;
+            var cfg = new BattleEncounterConfig
+            {
+                EncounterId = "boss_warden_veyr",
+                EncounterTitle = bossDef != null ? bossDef.DisplayName : "Warden Veyr",
+                Enemies = bossDef != null ? new List<CharacterDefinitionSO> { bossDef } : null,
+                EncounterTier = Mathf.Clamp(encounterTier, 0, 1),
+                IsBossEncounter = true,
+                PlayerAmbushBonus = false,
+                VictoryGemReward = 1600,
+                VictoryTokenReward = 10,
+                ReturnToOverworldOnExit = true
+            };
+            _ = TransitionFromOverworldToBattleAsync(null, cfg, isAmbush: false);
+        }
+
+        private async Awaitable TransitionFromOverworldToBattleAsync(OverworldEnemyPatrol source, BattleEncounterConfig cfg, bool isAmbush)
+        {
+            _isTransitioningBattle = true;
+            try
+            {
+                EnsureCoreServices();
+                _activeOverworldEnemy = source;
+                _pendingOverworldConfig = cfg;
+                _returnToOverworldAfterBattle = true;
+
+                if (overworldExplorer != null)
+                {
+                    _savedOverworldPos = overworldExplorer.transform.position;
+                    _savedOverworldRot = overworldExplorer.transform.rotation;
+                    overworldExplorer.SetExplorationEnabled(false);
+                }
+                foreach (OverworldEnemyPatrol p in FindObjectsByType<OverworldEnemyPatrol>())
+                    p?.SetOverworldPaused(true);
+
+                if (_audio != null)
+                {
+                    if (isAmbush) _audio.PlayVeilShatter();
+                    else _audio.PlayBurstCutIn();
+                }
+                if (atmosphere != null)
+                    atmosphere.TriggerImpactPulse(0.65f, -0.26f, 0.55f, 0.36f);
+                if (overworldHud != null)
+                    await overworldHud.PlayBattleTransitionFlashAsync(isAmbush, destroyCancellationToken);
+
+                SuspendOverworldForMenuOrBattle(hideWorldEntities: true);
+                if (battleCamera != null) battleCamera.FocusOverview();
+
+                if (cfg.IsBossEncounter && _save != null && !_save.IntroStorySeen && _storyOverlay != null)
+                {
+                    _save.IntroStorySeen = true;
+                    _economy?.Save(_save);
+                    _storyOverlay.PlaySceneFireAndForget(StoryCatalog.Act0Opening, ResolveStoryCharacterById, applySkyDim: false, onComplete: () => StartPendingOverworldEncounter());
+                }
+                else
+                {
+                    StartPendingOverworldEncounter();
+                }
+            }
+            catch (OperationCanceledException) { }
+            finally
+            {
+                _isTransitioningBattle = false;
+            }
+        }
+
+        private void StartPendingOverworldEncounter()
+        {
+            _currentView = SkyHubView.InBattle;
+            if (_vfx != null) _vfx.ClearAllActive();
+            if (atmosphere != null)
+            {
+                atmosphere.SetDecreeDomainDim(0f);
+                atmosphere.ResetKeystoneColor();
+                atmosphere.ResetImpactPostProcess();
+            }
+
+            List<CharacterDefinitionSO> squad = ResolveActiveSquadDefs();
+            List<DriftfruitSO> fruits = ResolveActiveSquadFruits(squad);
+
+            SetActiveHubPanel(SkyHubView.InBattle);
+            if (battleHud != null)
+            {
+                battleHud.SyncExternalSaveData(_save, _economy);
+                battleHud.SetAllGameplayHudVisible(true);
+            }
+            if (battle != null)
+            {
+                battle.ConfigureOverworldEncounter(squad, fruits, _pendingOverworldConfig);
+                battle.RestartBattle();
+            }
+        }
+
+        public void ReturnToOverworldAfterBattle(bool won)
+        {
+            if (overworldExplorer == null)
+            {
+                EnterSanctuaryHome(false);
+                return;
+            }
+            OverworldEnemyPatrol prevEnemy = _activeOverworldEnemy;
+            EnterOverworldMode(snapCamera: true);
+            overworldExplorer.TeleportTo(_savedOverworldPos, _savedOverworldRot);
+            if (overworldCamera != null) overworldCamera.SnapBehindTarget();
+            if (!won && prevEnemy != null && !prevEnemy.IsDefeated)
+                prevEnemy.ApplyPostRetreatGrace(3.5f);
+            if (won && overworldHud != null)
+                overworldHud.ShowToast("VICTORY!", "Returned to High-Blue Citadel", ColGold, 2.6f);
+        }
+
         // ==================== Public Navigation API ====================
         public void EnterSanctuaryHome(bool snapCamera = false)
         {
             EnsureCoreServices();
+            SuspendOverworldForMenuOrBattle(hideWorldEntities: true);
             _currentView = SkyHubView.SanctuaryHome;
             if (_vfx != null) _vfx.ClearAllActive();
             if (atmosphere != null)
@@ -375,6 +771,7 @@ namespace BeyondTheBlue.UI
         public void OpenSquadLoadout(int focusSlot = -1)
         {
             EnsureCoreServices();
+            SuspendOverworldForMenuOrBattle(hideWorldEntities: true);
             if (focusSlot >= 0 && focusSlot < 3) _selectedSquadSlot = focusSlot;
             _currentView = SkyHubView.SquadLoadout;
             if (_audio != null) _audio.PlayUiClick();
@@ -403,6 +800,7 @@ namespace BeyondTheBlue.UI
         public void OpenHorizonGate(bool snapCamera = false)
         {
             EnsureCoreServices();
+            SuspendOverworldForMenuOrBattle(hideWorldEntities: true);
             _currentView = SkyHubView.HorizonGate;
             if (_audio != null) _audio.PlayUiClick();
             if (_vfx != null) _vfx.ClearAllActive();
@@ -439,6 +837,7 @@ namespace BeyondTheBlue.UI
         public void OpenChronicleDreams()
         {
             EnsureCoreServices();
+            SuspendOverworldForMenuOrBattle(hideWorldEntities: true);
             _currentView = SkyHubView.ChronicleDreams;
             if (_audio != null) _audio.PlayUiClick();
             if (_vfx != null) _vfx.ClearAllActive();
@@ -494,6 +893,9 @@ namespace BeyondTheBlue.UI
 
         private void BeginBattleImmediate()
         {
+            SuspendOverworldForMenuOrBattle(hideWorldEntities: true);
+            _returnToOverworldAfterBattle = false;
+            _activeOverworldEnemy = null;
             _currentView = SkyHubView.InBattle;
             if (_vfx != null) _vfx.ClearAllActive();
             if (atmosphere != null)
@@ -871,6 +1273,11 @@ namespace BeyondTheBlue.UI
             TextMeshProUGUI sub = CreateTmp("GameSub", crest, "HIGH-BLUE SKY SANCTUARY  //  ACT 0", 13f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 10.5f);
             SetAnchored(sub.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(22f, 10f), new Vector2(-32f, 22f));
 
+            // Compact Semi-Open-World Explore pill button cleanly tucked below Title Crest!
+            CreateAnchoredButton("BtnExploreCitadel", root, "EXPLORE CITADEL  [H]",
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -98f), new Vector2(224f, 36f),
+                new Color(0.08f, 0.34f, 0.56f, 0.96f), ColGold, 14f, () => EnterOverworldMode(snapCamera: false));
+
             // Right-Side Monumental Navigation Column (4 clean cards + Trial Tier toggle, never hides center Kael!)
             RectTransform navCol = CreateRect("RightNavColumn", root);
             SetAnchored(navCol, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-20f, -16f), new Vector2(360f, 412f));
@@ -1226,7 +1633,7 @@ namespace BeyondTheBlue.UI
         private void SetActiveHubPanel(SkyHubView view)
         {
             if (_hubCanvas == null) return;
-            bool hubOpen = view != SkyHubView.InBattle;
+            bool hubOpen = view != SkyHubView.InBattle && view != SkyHubView.Overworld;
             _hubCanvas.gameObject.SetActive(hubOpen);
             if (!hubOpen) return;
 

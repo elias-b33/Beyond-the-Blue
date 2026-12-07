@@ -31,7 +31,7 @@ Material:
     m_Floats:
     - _CloudScale: 0.009
     - _DomainDim: 0
-    - _FadeRadius: 220
+    - _FadeRadius: 310
     - _Opacity: 0.96
     - _SoftIntersectDepth: 5.5
     m_Colors:

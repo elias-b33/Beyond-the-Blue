@@ -800,7 +800,11 @@ namespace BeyondTheBlue.UI
 
             CreateActionButton("BtnHub", bar, "Hub [H]", new Vector2(-138f, 0f), new Vector2(66f, 30f), new Color(0.14f, 0.34f, 0.56f, 0.98f), () =>
             {
-                if (_hubController != null) _hubController.EnterSanctuaryHome();
+                if (_hubController != null)
+                {
+                    if (_hubController.ShouldReturnToOverworld) _hubController.ReturnToOverworldAfterBattle(false);
+                    else _hubController.EnterSanctuaryHome();
+                }
             }, 13f);
             CreateActionButton("BtnFruits", bar, "Fruits [F]", new Vector2(-66f, 0f), new Vector2(70f, 30f), ColBgCardActive, ToggleFruitModal, 13f);
             CreateActionButton("BtnGacha", bar, "Gate [G]", new Vector2(6f, 0f), new Vector2(68f, 30f), new Color(0.68f, 0.44f, 0.08f, 0.98f), () =>
@@ -1109,11 +1113,17 @@ namespace BeyondTheBlue.UI
                 if (battle != null) battle.RestartBattle();
             }, 15.5f);
 
-            CreateActionButton("BackHub", overlay, "SKY HUB", new Vector2(204f, -84f), new Vector2(170f, 44f), ColBgCardActive, () =>
+            CreateActionButton("BackHub", overlay, "WORLD / HUB", new Vector2(204f, -84f), new Vector2(170f, 44f), ColBgCardActive, () =>
             {
                 _victoryRewardSummary = "";
                 _endOverlayRoot.SetActive(false);
-                if (_hubController != null) _hubController.EnterSanctuaryHome();
+                if (_hubController != null)
+                {
+                    if (_hubController.ShouldReturnToOverworld)
+                        _hubController.ReturnToOverworldAfterBattle(battle != null && battle.CurrentState == BattleState.Victory);
+                    else
+                        _hubController.EnterSanctuaryHome();
+                }
             }, 15.5f);
 
             _endOverlayRoot = blocker;
