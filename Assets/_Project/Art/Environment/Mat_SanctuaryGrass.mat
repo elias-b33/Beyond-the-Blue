@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_SanctuaryGrass
+  m_Shader: {fileID: 4800000, guid: a02ea5bf6f163ac4db8f7d6d961c4971, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: dc0624f0ef70fc946be8e860b6939e00, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Cutoff: 0.38
+    - _WindAmplitude: 0.11
+    - _WindFreq: 0.55
+    - _WindSpeed: 2.1
+    m_Colors:
+    - _BacklitColor: {r: 1, g: 0.94, b: 0.54, a: 1}
+    - _BottomColor: {r: 0.14, g: 0.4, b: 0.3, a: 1}
+    - _HighlightColor: {r: 0.96, g: 0.92, b: 0.52, a: 1}
+    - _TopColor: {r: 0.36, g: 0.76, b: 0.34, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

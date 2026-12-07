@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_Sanctuary_Cliff
+  m_Shader: {fileID: 4800000, guid: 97088d85fec657947b897e44da733c99, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 557ee5520cd6f7349856ffa46f4bfeeb, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: 39648c9ac9621b940bed8acdd1e2c7e5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: c8c51bf500fdc5346acc9c46a4fa7ce0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AerialStrength: 0.95
+    - _BumpScale: 0.78
+    - _EdgeWearStrength: 0.38
+    - _HeightFogStrength: 1.05
+    - _MetallicScale: 0
+    - _MossStrength: 0.85
+    - _RimPower: 4
+    - _RimStrength: 0.22
+    - _ShadowFloor: 0.44
+    - _SmoothnessScale: 0.14
+    - _VertexAOStrength: 0.55
+    m_Colors:
+    - _BaseColor: {r: 0.84, g: 0.88, b: 0.95, a: 1}
+    - _EdgeWearColor: {r: 1, g: 0.96999997, b: 0.88, a: 1}
+    - _MossColor: {r: 0.33999997, g: 0.6399999, b: 0.39999998, a: 1}
+    - _RimColor: {r: 0.85, g: 0.94, b: 1, a: 1}
+    - _ShadowTint: {r: 0.32, g: 0.44, b: 0.68, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

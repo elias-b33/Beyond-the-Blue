@@ -3,9 +3,19 @@ guid: 6734a17b3ac6fda4da25c2ffe72cb5ec
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Sanctuary_Gold
+    second: {fileID: 2100000, guid: 9f89c62115c91a646b2e1760a5dd932d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Sanctuary_Marble
+    second: {fileID: 2100000, guid: cdda7b6d58ff68b4dbbc159321dd87ab, type: 2}
   materials:
-    materialImportMode: 0
+    materialImportMode: 1
     materialName: 0
     materialSearch: 1
     materialLocation: 1

@@ -22,16 +22,22 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _CloudHeightMap:
+        m_Texture: {fileID: 2800000, guid: a6ebda8cba0e81846ae5397fe6de9615, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _CloudScale: 0.055
+    - _CloudScale: 0.014
     - _DomainDim: 0
-    - _FadeRadius: 95
+    - _FadeRadius: 165
+    - _Opacity: 0.92
+    - _SoftIntersectDepth: 4.5
     m_Colors:
     - _CloudLitColor: {r: 0.96999997, g: 0.98999995, b: 1, a: 1}
     - _CloudMidColor: {r: 0.7, g: 0.87, b: 0.98999995, a: 1}
     - _CloudShadowColor: {r: 0.43999997, g: 0.68, b: 0.92, a: 1}
-    - _ScrollSpeed: {r: 0.035, g: 0.018, b: 0, a: 0}
+    - _ScrollSpeed: {r: 0.011, g: 0.006, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
