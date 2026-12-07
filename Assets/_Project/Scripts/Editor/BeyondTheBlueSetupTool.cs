@@ -201,6 +201,37 @@ namespace BeyondTheBlue.Editor
                             CaptureWorldOnly(cam, 720, 720, Path.Combine(outDir, "kael_ult_unity.png"));
                         });
 
+                        // Pose ALL 4 Humanoids cleanly in Idle (Ren, Caelum, Boss Veyr!) so full-squad & Ult renders show zero T-poses!
+                        var allBakedTemp = new List<(SkinnedMeshRenderer smr, GameObject bakedGo, Mesh bakedMesh)>();
+                        void BakeOtherUnitInIdle(CombatUnitRuntime u)
+                        {
+                            if (u == null || u.InstanceRoot == null || u == kael) return;
+                            var an = u.InstanceRoot.GetComponentInChildren<Animator>();
+                            var s = u.InstanceRoot.GetComponentInChildren<SkinnedMeshRenderer>();
+                            if (an != null && an.runtimeAnimatorController != null)
+                            {
+                                an.enabled = true;
+                                an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                                an.Rebind();
+                                an.Play("Idle", 0, 0.22f);
+                                an.Update(0f);
+                                an.Update(0.016f);
+                            }
+                            if (s != null)
+                            {
+                                var bm = new Mesh();
+                                s.BakeMesh(bm, true);
+                                var bg = new GameObject("TempBakedUnit_" + u.DisplayName, typeof(MeshFilter), typeof(MeshRenderer));
+                                bg.transform.SetPositionAndRotation(s.transform.position, s.transform.rotation);
+                                bg.GetComponent<MeshFilter>().sharedMesh = bm;
+                                bg.GetComponent<MeshRenderer>().sharedMaterials = s.sharedMaterials;
+                                s.enabled = false;
+                                allBakedTemp.Add((s, bg, bm));
+                            }
+                        }
+                        foreach (CombatUnitRuntime pu in battle.PlayerUnits) BakeOtherUnitInIdle(pu);
+                        foreach (CombatUnitRuntime eu in battle.EnemyUnits) BakeOtherUnitInIdle(eu);
+
                         // ===== 4-BEAT GACHA ULTIMATE STORYBOARD CAPTURE (Decree: Gatebreaker in Unity 6!) =====
                         var atmoUlt = UnityEngine.Object.FindAnyObjectByType<SkyArenaAtmosphereController>();
                         var vfxUlt = battle.GetComponent<CombatVfxController>() ?? battle.gameObject.AddComponent<CombatVfxController>();
@@ -291,7 +322,16 @@ namespace BeyondTheBlue.Editor
                                 atmo.SetDecreeDomainDim(0f);
                             }
                             hud.HudCanvas.gameObject.SetActive(true);
+                            // Milestone 3B Full-Squad showcase with HUD + All 4 Real Humanoid Rigs!
+                            CaptureCanvasView(cam, hud.HudCanvas, 1280, 720, Path.Combine(outDir, "arena_m3b_full_squad.png"));
                         });
+
+                        foreach (var bt in allBakedTemp)
+                        {
+                            if (bt.smr != null) bt.smr.enabled = true;
+                            if (bt.bakedGo != null) UnityEngine.Object.DestroyImmediate(bt.bakedGo);
+                            if (bt.bakedMesh != null) UnityEngine.Object.DestroyImmediate(bt.bakedMesh);
+                        }
                     }
                 }
 
@@ -534,14 +574,19 @@ namespace BeyondTheBlue.Editor
                 Rarity.FiveStar, DriftfruitClass.PhaseElemental, ElementType.Abyss, ElementType.Solar, 2,
                 skillFruitMist, new Color(0.18f, 0.65f, 1.0f));
 
-            // 3. Build Playable Heroes & Phase Boss (Wire Kael_Clean.fbx with Honkai-style AnimeToon shader if present!)
+            // 3. Build Playable Heroes & Phase Boss (All 4 real Unity Humanoid 3D rigs — ZERO capsules!)
             GameObject kaelPrefab = BuildOrUpdateKaelPrefab();
+            AnimatorOverrideController sharedCombatCtrl = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>("Assets/_Project/Art/Animations/AOC_SoraiaKael.overrideController");
+            GameObject renPrefab = BuildStylizedHumanoidPrefab("RenVance", "Prefab_RenVance", new Color(0.32f, 1.85f, 2.55f, 1f), addPhaseShell: false, addShiftWings: true, sharedCombatCtrl);
+            GameObject caelumPrefab = BuildStylizedHumanoidPrefab("CaelumOrin", "Prefab_CaelumOrin", new Color(0.28f, 2.05f, 1.45f, 1f), addPhaseShell: false, addShiftWings: false, sharedCombatCtrl);
+            GameObject veyrPrefab = BuildStylizedHumanoidPrefab("WardenVeyr", "Prefab_WardenVeyr", new Color(0.24f, 1.90f, 2.75f, 1f), addPhaseShell: true, addShiftWings: false, sharedCombatCtrl);
 
             CharacterDefinitionSO charRen = CreateCharacter("Char_RenVance", "char_ren_vance", "Ren Vance", "Sky-Runner",
                 Rarity.FourStar, ElementType.Gale, new Color(0.22f, 0.78f, 0.96f),
                 maxHp: 2200, atk: 700, def: 380, spd: 132, maxGuard: 0, isBoss: false,
                 canEquipFruit: true, defaultFruit: fruitPrism,
                 basic: skillBasicBlade, style: skillRenStyle, oath: skillSoraiaOath, burst: skillRenBurst);
+            if (renPrefab != null) { charRen.CharacterPrefab = renPrefab; EditorUtility.SetDirty(charRen); }
 
             CharacterDefinitionSO charSoraia = CreateCharacter("Char_SoraiaKael", "char_soraia_kael", "Soraia Kael", "Unbitten Breaker",
                 Rarity.FiveStar, ElementType.Iron, new Color(0.95f, 0.36f, 0.24f),
@@ -559,12 +604,14 @@ namespace BeyondTheBlue.Editor
                 maxHp: 2500, atk: 560, def: 440, spd: 118, maxGuard: 0, isBoss: false,
                 canEquipFruit: false, defaultFruit: null,
                 basic: skillBasicBlade, style: skillCaelumStyle, oath: skillCaelumOath, burst: skillCaelumBurst);
+            if (caelumPrefab != null) { charCaelum.CharacterPrefab = caelumPrefab; EditorUtility.SetDirty(charCaelum); }
 
             CharacterDefinitionSO charNyx = CreateCharacter("Char_NyxValen", "char_nyx_valen", "Nyx Valen", "Gate Cartographer",
                 Rarity.FiveStar, ElementType.Solar, new Color(0.75f, 0.45f, 1.0f),
                 maxHp: 2300, atk: 760, def: 390, spd: 138, maxGuard: 0, isBoss: false,
                 canEquipFruit: true, defaultFruit: fruitRaptor,
                 basic: skillBasicBlade, style: skillRenStyle, oath: skillCaelumOath, burst: skillRenBurst);
+            if (renPrefab != null) { charNyx.CharacterPrefab = renPrefab; EditorUtility.SetDirty(charNyx); }
 
             CharacterDefinitionSO bossVeyr = CreateCharacter("Boss_WardenVeyr", "boss_warden_veyr", "Warden Veyr", "Rift-Mist Tyrant",
                 Rarity.FiveStar, ElementType.Abyss, new Color(0.14f, 0.25f, 0.52f),
@@ -572,6 +619,7 @@ namespace BeyondTheBlue.Editor
                 canEquipFruit: true, defaultFruit: fruitMist,
                 basic: skillBossBasic, style: skillBossHeavy, oath: null, burst: skillBossHeavy);
             bossVeyr.Weaknesses = new[] { ElementType.Iron, ElementType.Solar, ElementType.Gale };
+            if (veyrPrefab != null) bossVeyr.CharacterPrefab = veyrPrefab;
             EditorUtility.SetDirty(bossVeyr);
 
             // 4. Build Model-C Unified Launch Banner
@@ -1073,6 +1121,147 @@ namespace BeyondTheBlue.Editor
             GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(tempRoot, prefabPath);
             UnityEngine.Object.DestroyImmediate(tempRoot);
             Debug.Log("[BeyondTheBlue] Built Humanoid Prefab_SoraiaKael with Null-Brine Halberd, BTB_AnimeToon shader & AC_CombatMaster!");
+            return savedPrefab;
+        }
+
+        private static GameObject BuildStylizedHumanoidPrefab(
+            string assetName,
+            string prefabName,
+            Color hdrGlowColor,
+            bool addPhaseShell,
+            bool addShiftWings,
+            AnimatorOverrideController sharedAnimCtrl)
+        {
+            string charDir = $"Assets/_Project/Art/Characters/{assetName}";
+            string fbxPath = $"{charDir}/{assetName}.fbx";
+            string texPath = $"{charDir}/{assetName}_BaseMap.png";
+            string toonMatPath = $"{charDir}/Mat_{assetName}_Toon.mat";
+            string glowMatPath = $"{charDir}/Mat_{assetName}_Glow.mat";
+            string prefabPath = $"Assets/_Project/Prefabs/{prefabName}.prefab";
+
+            if (!File.Exists(fbxPath)) return null;
+
+            var modelImp = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+            if (modelImp != null && (modelImp.animationType != ModelImporterAnimationType.Human || modelImp.materialImportMode != ModelImporterMaterialImportMode.None))
+            {
+                modelImp.animationType = ModelImporterAnimationType.Human;
+                modelImp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                modelImp.materialImportMode = ModelImporterMaterialImportMode.None;
+                modelImp.SaveAndReimport();
+            }
+
+            Shader toon = Shader.Find("BeyondTheBlue/AnimeToon") ?? Shader.Find("Universal Render Pipeline/Lit");
+            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+
+            Material toonMat = LoadOrCreateMaterial(toonMatPath, toon);
+            Texture2D baseTex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (baseTex != null) toonMat.SetTexture("_BaseMap", baseTex);
+            toonMat.SetFloat("_BumpScale", 0f);
+            toonMat.SetFloat("_AmbientLift", 0.36f);
+            toonMat.SetFloat("_SpecIntensity", 0.62f);
+            toonMat.SetFloat("_OutlineWidth", addPhaseShell ? 0.0038f : 0.0028f);
+            toonMat.SetFloat("_UseBakedSmoothNormals", 1f);
+            toonMat.SetColor("_ShadowColor", new Color(0.76f, 0.74f, 0.84f, 1f));
+            EditorUtility.SetDirty(toonMat);
+
+            Material glowMat = LoadOrCreateMaterial(glowMatPath, unlit);
+            if (glowMat.HasProperty("_BaseColor")) glowMat.SetColor("_BaseColor", hdrGlowColor);
+            EditorUtility.SetDirty(glowMat);
+
+            GameObject fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            if (fbxAsset == null) return null;
+
+            EnsureFolderPath("Assets/_Project/Prefabs");
+            GameObject tempRoot = (GameObject)PrefabUtility.InstantiatePrefab(fbxAsset);
+            tempRoot.name = prefabName;
+
+            Animator anim = tempRoot.GetComponentInChildren<Animator>();
+            if (anim != null && sharedAnimCtrl != null)
+            {
+                anim.runtimeAnimatorController = sharedAnimCtrl;
+                anim.applyRootMotion = false;
+            }
+
+            SkinnedMeshRenderer smr = tempRoot.GetComponentInChildren<SkinnedMeshRenderer>();
+            if (smr != null)
+            {
+                smr.sharedMaterials = new[] { toonMat, glowMat };
+                smr.updateWhenOffscreen = true;
+            }
+
+            // Add Swirling URP Rift-Mist Phase Veil Shell for Boss Warden Veyr!
+            GameObject phaseShell = null;
+            if (addPhaseShell)
+            {
+                phaseShell = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                UnityEngine.Object.DestroyImmediate(phaseShell.GetComponent<Collider>());
+                phaseShell.name = "PhaseVeil_RiftMistShell";
+                phaseShell.transform.SetParent(tempRoot.transform, false);
+                phaseShell.transform.localPosition = new Vector3(0f, 1.28f, 0f);
+                phaseShell.transform.localScale = new Vector3(2.15f, 2.68f, 2.15f);
+
+                Shader veilShader = Shader.Find("BeyondTheBlue/PhaseVeilMist") ?? unlit;
+                Material veilMat = LoadOrCreateMaterial($"{charDir}/Mat_{assetName}_PhaseVeil.mat", veilShader);
+                EditorUtility.SetDirty(veilMat);
+                phaseShell.GetComponent<Renderer>().sharedMaterial = veilMat;
+                phaseShell.SetActive(true);
+            }
+
+            // Add Glowing Obsidian Shift Wings for Shift-Fruit heroes (e.g. Ren Vance)
+            GameObject shiftWings = null;
+            if (addShiftWings)
+            {
+                shiftWings = new GameObject("ShiftWings");
+                Transform chestBoneW = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.UpperChest) : tempRoot.transform;
+                shiftWings.transform.SetParent(chestBoneW != null ? chestBoneW : tempRoot.transform, false);
+                shiftWings.transform.localPosition = new Vector3(0f, 0f, -0.18f);
+                Material wingMat = LoadOrCreateMaterial($"{charDir}/Mat_{assetName}_ShiftWings.mat", unlit);
+                if (wingMat.HasProperty("_BaseColor")) wingMat.SetColor("_BaseColor", new Color(1.65f, 0.55f, 2.50f, 1f));
+                EditorUtility.SetDirty(wingMat);
+
+                for (int w = -1; w <= 1; w += 2)
+                {
+                    GameObject wing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    UnityEngine.Object.DestroyImmediate(wing.GetComponent<Collider>());
+                    wing.transform.SetParent(shiftWings.transform, false);
+                    wing.transform.localPosition = new Vector3(w * 0.52f, 0.14f, -0.10f);
+                    wing.transform.localRotation = Quaternion.Euler(0f, w * -24f, w * 22f);
+                    wing.transform.localScale = new Vector3(0.88f, 0.34f, 0.05f);
+                    wing.GetComponent<Renderer>().sharedMaterial = wingMat;
+                }
+                shiftWings.SetActive(false);
+            }
+
+            // Add TemperAura + TurnRing rings cleanly under root
+            GameObject temperAura = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            UnityEngine.Object.DestroyImmediate(temperAura.GetComponent<Collider>());
+            temperAura.name = "TemperAura";
+            temperAura.transform.SetParent(tempRoot.transform, false);
+            temperAura.transform.localPosition = new Vector3(0f, 0.04f, 0f);
+            temperAura.transform.localScale = new Vector3(addPhaseShell ? 2.1f : 1.45f, 0.03f, addPhaseShell ? 2.1f : 1.45f);
+            ApplySceneMaterial(temperAura, lit, new Color(1.0f, 0.65f, 0.12f), new Color(1.0f, 0.55f, 0.10f) * 2.2f);
+            temperAura.SetActive(false);
+
+            GameObject turnRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            UnityEngine.Object.DestroyImmediate(turnRing.GetComponent<Collider>());
+            turnRing.name = "TurnRing";
+            turnRing.transform.SetParent(tempRoot.transform, false);
+            turnRing.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            turnRing.transform.localScale = new Vector3(addPhaseShell ? 1.85f : 1.30f, 0.02f, addPhaseShell ? 1.85f : 1.30f);
+            ApplySceneMaterial(turnRing, lit, new Color(0.25f, 0.92f, 1.0f), new Color(0.15f, 0.85f, 1.0f) * 1.5f);
+            turnRing.SetActive(false);
+
+            UnitVisualController visuals = tempRoot.AddComponent<UnitVisualController>();
+            bool hasHumanAvatar = anim != null && anim.avatar != null && anim.avatar.isHuman;
+            Transform headBone = hasHumanAvatar ? anim.GetBoneTransform(HumanBodyBones.Head) : tempRoot.transform;
+            Transform chestBone = hasHumanAvatar ? anim.GetBoneTransform(HumanBodyBones.UpperChest) : tempRoot.transform;
+            Transform handBone = hasHumanAvatar ? anim.GetBoneTransform(HumanBodyBones.RightHand) : tempRoot.transform;
+            visuals.ConfigurePrototypeParts(smr, null, phaseShell, shiftWings, temperAura, turnRing, headBone, chestBone, handBone);
+
+            GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(tempRoot, prefabPath);
+            UnityEngine.Object.DestroyImmediate(tempRoot);
+            Debug.Log($"[BeyondTheBlue] Built Humanoid {prefabName} (avatarHuman={hasHumanAvatar}) with BTB_AnimeToon & AC_CombatMaster!");
             return savedPrefab;
         }
 

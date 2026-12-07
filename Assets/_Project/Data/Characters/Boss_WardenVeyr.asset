@@ -18,7 +18,7 @@ MonoBehaviour:
   Rarity: 5
   NativeElement: 2
   SignatureAccentColor: {r: 0.14, g: 0.25, b: 0.52, a: 1}
-  CharacterPrefab: {fileID: 0}
+  CharacterPrefab: {fileID: 5819678270491055122, guid: c945cc79789381b44b67830f3cf21493, type: 3}
   BaseOverrides: {fileID: 0}
   Level: 80
   MaxHP: 11500
