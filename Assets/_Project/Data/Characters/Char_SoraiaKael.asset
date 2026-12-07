@@ -20,6 +20,7 @@ MonoBehaviour:
   SignatureAccentColor: {r: 0.95, g: 0.36, b: 0.24, a: 1}
   CharacterPrefab: {fileID: 7980325984786926630, guid: 61bc77fd5b22ee14a9518ebd71494f14, type: 3}
   BaseOverrides: {fileID: 0}
+  PortraitSprite: {fileID: 21300000, guid: 248941417ddcb6c439e0fd52c1861c72, type: 3}
   Level: 80
   MaxHP: 2800
   BaseAttack: 790

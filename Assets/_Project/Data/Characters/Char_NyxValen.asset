@@ -18,8 +18,9 @@ MonoBehaviour:
   Rarity: 5
   NativeElement: 3
   SignatureAccentColor: {r: 0.75, g: 0.45, b: 1, a: 1}
-  CharacterPrefab: {fileID: 3868733433001284552, guid: 4aa7c56962b94924b987a58720c6c782, type: 3}
+  CharacterPrefab: {fileID: 4169153522267597835, guid: 2afbf09299768174595bca5b1266d4de, type: 3}
   BaseOverrides: {fileID: 0}
+  PortraitSprite: {fileID: 21300000, guid: 0f1b23c9a3e8d124595ecaf582726e7f, type: 3}
   Level: 80
   MaxHP: 2300
   BaseAttack: 760

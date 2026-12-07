@@ -7,6 +7,7 @@ using BeyondTheBlue.Combat;
 using BeyondTheBlue.Core;
 using BeyondTheBlue.Data;
 using BeyondTheBlue.Gacha;
+using BeyondTheBlue.Story;
 using BeyondTheBlue.UI;
 using BeyondTheBlue.VFX;
 using UnityEditor;
@@ -431,6 +432,81 @@ namespace BeyondTheBlue.Editor
                     hubCtrl.ShowPreviewView(SkyHubView.PullResults, sample10Pull);
                     CaptureCanvasView(cam, hubCtrl.HubCanvas, 1280, 720, Path.Combine(outDir, "ritual_m4_results.png"));
 
+                    // ===== MILESTONE 5 GPU VERIFICATION: CHRONICLE & DREAMS + PORTRAIT DIALOGUE + NYX VALEN 3D RIG =====
+                    // 6. Chronicle & Hero Dream Vignettes (showing all 4 URP Bust Portraits!)
+                    atmoHub?.SetDecreeDomainDim(0.32f);
+                    atmoHub?.ResetKeystoneColor();
+                    cam.fieldOfView = 50f;
+                    cam.transform.position = new Vector3(0.0f, 2.45f, -5.8f);
+                    cam.transform.LookAt(gateC - Vector3.up * 0.65f);
+                    hubCtrl.ShowPreviewView(SkyHubView.ChronicleDreams);
+                    CaptureCanvasView(cam, hubCtrl.HubCanvas, 1280, 720, Path.Combine(outDir, "hub_m5_chronicle_dreams.png"));
+
+                    // 7. Act 0 Visual Novel Dialogue Overlays (Kael on Left, Warden Veyr on Right!)
+                    var storyOverlay = UnityEngine.Object.FindAnyObjectByType<StoryDialogueOverlay>();
+                    if (storyOverlay != null)
+                    {
+                        hubCtrl.HubCanvas.gameObject.SetActive(false);
+                        atmoHub?.SetDecreeDomainDim(0.14f);
+                        storyOverlay.ShowPreviewLine(StoryCatalog.Act0Opening, 1, hubCtrl.ResolveStoryCharacterById);
+                        CaptureCanvasView(cam, storyOverlay.StoryCanvas, 1280, 720, Path.Combine(outDir, "story_m5_dialogue_kael.png"));
+
+                        atmoHub?.SetDecreeDomainDim(0.55f);
+                        storyOverlay.ShowPreviewLine(StoryCatalog.Act0Opening, 2, hubCtrl.ResolveStoryCharacterById);
+                        CaptureCanvasView(cam, storyOverlay.StoryCanvas, 1280, 720, Path.Combine(outDir, "story_m5_dialogue_veyr.png"));
+                        storyOverlay.HidePreview();
+                    }
+
+                    // 8. Nyx Valen 5-Star Blender Rig LIVE in 3D High-Blue Sky Sanctuary alongside Kael & Caelum!
+                    var nyxDef = hubCtrl.ResolveStoryCharacterById("char_nyx_valen");
+                    var kaelDef = hubCtrl.ResolveStoryCharacterById("char_soraia_kael");
+                    var caelDef = hubCtrl.ResolveStoryCharacterById("char_caelum_orin");
+                    if (nyxDef != null && kaelDef != null && caelDef != null)
+                    {
+                        battle.EnterHubMode(new List<CharacterDefinitionSO> { nyxDef, kaelDef, caelDef }, showSquadRigs: true);
+                        var nyxBaked = new List<(SkinnedMeshRenderer smr, GameObject bakedGo, Mesh bakedMesh)>();
+                        foreach (GameObject rig in battle.HubPreviewRigs)
+                        {
+                            if (rig == null) continue;
+                            var an = rig.GetComponentInChildren<Animator>();
+                            var s = rig.GetComponentInChildren<SkinnedMeshRenderer>();
+                            if (an != null && an.runtimeAnimatorController != null)
+                            {
+                                an.enabled = true;
+                                an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                                an.Rebind();
+                                an.Play("Idle", 0, 0.22f);
+                                an.Update(0f);
+                                an.Update(0.016f);
+                            }
+                            if (s != null)
+                            {
+                                var bm = new Mesh();
+                                s.BakeMesh(bm, true);
+                                var bg = new GameObject("TempBakedNyx_" + rig.name, typeof(MeshFilter), typeof(MeshRenderer));
+                                bg.transform.SetPositionAndRotation(s.transform.position, s.transform.rotation);
+                                bg.GetComponent<MeshFilter>().sharedMesh = bm;
+                                bg.GetComponent<MeshRenderer>().sharedMaterials = s.sharedMaterials;
+                                s.enabled = false;
+                                nyxBaked.Add((s, bg, bm));
+                            }
+                        }
+
+                        atmoHub?.SetDecreeDomainDim(0f);
+                        atmoHub?.ResetKeystoneColor();
+                        cam.fieldOfView = 46f;
+                        cam.transform.position = new Vector3(-0.35f, 1.80f, -4.60f);
+                        cam.transform.LookAt(new Vector3(-0.55f, 1.35f, 1.15f));
+                        CaptureWorldOnly(cam, 1280, 720, Path.Combine(outDir, "hub_m5_nyx_in_squad.png"));
+
+                        foreach (var nb in nyxBaked)
+                        {
+                            if (nb.smr != null) nb.smr.enabled = true;
+                            if (nb.bakedGo != null) UnityEngine.Object.DestroyImmediate(nb.bakedGo);
+                            if (nb.bakedMesh != null) UnityEngine.Object.DestroyImmediate(nb.bakedMesh);
+                        }
+                    }
+
                     // Clean restore!
                     atmoHub?.SetDecreeDomainDim(0f);
                     atmoHub?.ResetKeystoneColor();
@@ -675,11 +751,12 @@ namespace BeyondTheBlue.Editor
                 Rarity.FiveStar, DriftfruitClass.PhaseElemental, ElementType.Abyss, ElementType.Solar, 2,
                 skillFruitMist, new Color(0.18f, 0.65f, 1.0f));
 
-            // 3. Build Playable Heroes & Phase Boss (All 4 real Unity Humanoid 3D rigs — ZERO capsules!)
+            // 3. Build Playable Heroes & Phase Boss (All 5 unique Unity Humanoid 3D rigs — ZERO capsules!)
             GameObject kaelPrefab = BuildOrUpdateKaelPrefab();
             AnimatorOverrideController sharedCombatCtrl = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>("Assets/_Project/Art/Animations/AOC_SoraiaKael.overrideController");
             GameObject renPrefab = BuildStylizedHumanoidPrefab("RenVance", "Prefab_RenVance", new Color(0.32f, 1.85f, 2.55f, 1f), addPhaseShell: false, addShiftWings: true, sharedCombatCtrl);
             GameObject caelumPrefab = BuildStylizedHumanoidPrefab("CaelumOrin", "Prefab_CaelumOrin", new Color(0.28f, 2.05f, 1.45f, 1f), addPhaseShell: false, addShiftWings: false, sharedCombatCtrl);
+            GameObject nyxPrefab = BuildStylizedHumanoidPrefab("NyxValen", "Prefab_NyxValen", new Color(3.20f, 2.05f, 0.30f, 1f), addPhaseShell: false, addShiftWings: true, sharedCombatCtrl);
             GameObject veyrPrefab = BuildStylizedHumanoidPrefab("WardenVeyr", "Prefab_WardenVeyr", new Color(0.24f, 1.90f, 2.75f, 1f), addPhaseShell: true, addShiftWings: false, sharedCombatCtrl);
 
             CharacterDefinitionSO charRen = CreateCharacter("Char_RenVance", "char_ren_vance", "Ren Vance", "Sky-Runner",
@@ -712,7 +789,8 @@ namespace BeyondTheBlue.Editor
                 maxHp: 2300, atk: 760, def: 390, spd: 138, maxGuard: 0, isBoss: false,
                 canEquipFruit: true, defaultFruit: fruitRaptor,
                 basic: skillBasicBlade, style: skillRenStyle, oath: skillCaelumOath, burst: skillRenBurst);
-            if (renPrefab != null) { charNyx.CharacterPrefab = renPrefab; EditorUtility.SetDirty(charNyx); }
+            if (nyxPrefab != null) { charNyx.CharacterPrefab = nyxPrefab; EditorUtility.SetDirty(charNyx); }
+            else if (renPrefab != null) { charNyx.CharacterPrefab = renPrefab; EditorUtility.SetDirty(charNyx); }
 
             CharacterDefinitionSO bossVeyr = CreateCharacter("Boss_WardenVeyr", "boss_warden_veyr", "Warden Veyr", "Rift-Mist Tyrant",
                 Rarity.FiveStar, ElementType.Abyss, new Color(0.14f, 0.25f, 0.52f),
@@ -739,12 +817,14 @@ namespace BeyondTheBlue.Editor
             AssetDatabase.Refresh();
 
             // 5. Build Playable Step 0 Sky Island Combat & Sky Hub Scene
+            var allStoryChars = new List<CharacterDefinitionSO> { charRen, charSoraia, charCaelum, charNyx, bossVeyr };
             BuildSkyArenaScene(
                 new List<CharacterDefinitionSO> { charRen, charSoraia, charCaelum },
                 new List<DriftfruitSO> { fruitPrism, null, null },
                 new List<CharacterDefinitionSO> { bossVeyr },
                 new List<DriftfruitSO> { fruitPrism, fruitRaptor, fruitMist },
                 new List<CharacterDefinitionSO> { charRen, charSoraia, charCaelum, charNyx },
+                allStoryChars,
                 banner);
         }
 
@@ -754,6 +834,7 @@ namespace BeyondTheBlue.Editor
             List<CharacterDefinitionSO> enemies,
             List<DriftfruitSO> testFruits,
             List<CharacterDefinitionSO> allPlayableHeroes,
+            List<CharacterDefinitionSO> allStoryChars,
             BannerDefinitionSO banner)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -947,7 +1028,7 @@ namespace BeyondTheBlue.Editor
                 CreateSpawnMarker(spawnsRoot.transform, "EnemySpawn_Boss", new Vector3(0.0f, 0f, 3.4f))
             };
 
-            // Battle Manager + Step 0 HUD + Milestone 4 Single-Scene Sky Sanctuary Hub & 3D Pull Ritual!
+            // Battle Manager + Step 0 HUD + Milestone 4 Sky Sanctuary Hub + Milestone 5 Act 0 Story Overlay!
             var battleGo = new GameObject("BattleSystem");
             CombatStateMachine sm = battleGo.AddComponent<CombatStateMachine>();
             sm.ConfigureEncounter(players, startingFruits, enemies, testFruits, pSpawns, eSpawns, camCtrl, autoStartOnPlay: false);
@@ -956,8 +1037,12 @@ namespace BeyondTheBlue.Editor
             hud.Configure(sm, banner);
 
             battleGo.AddComponent<PullRitualDirector>();
+            battleGo.AddComponent<StoryDialogueOverlay>();
             SkyHubController hub = battleGo.AddComponent<SkyHubController>();
-            hub.Configure(sm, hud, camCtrl, atmoCtrl, banner, allPlayableHeroes, testFruits);
+            hub.Configure(sm, hud, camCtrl, atmoCtrl, banner, allPlayableHeroes, testFruits, allStoryChars);
+
+            // Auto-capture crisp 512x512 URP Toon Bust Portraits when GPU is available (or bind existing committed Sprites)!
+            GenerateAndBindCharacterBustPortraits(allStoryChars);
 
             // Save Scene & Register as Scene 0 while preserving any other scenes
             EnsureFolderPath("Assets/_Project/Scenes");
@@ -1767,6 +1852,158 @@ namespace BeyondTheBlue.Editor
             c.PersonalBurst = burst;
             EditorUtility.SetDirty(c);
             return c;
+        }
+
+        private static void GenerateAndBindCharacterBustPortraits(List<CharacterDefinitionSO> fallbackChars)
+        {
+            const string portraitDir = "Assets/_Project/Art/Portraits";
+            EnsureFolderPath(portraitDir);
+
+            // Reload fresh CharacterDefinitionSO assets directly from AssetDatabase (survives NewScene UnloadUnusedAssets!)
+            var allChars = new List<CharacterDefinitionSO>();
+            string[] charGuids = AssetDatabase.FindAssets("t:CharacterDefinitionSO", new[] { $"{DataRoot}/Characters" });
+            foreach (string g in charGuids)
+            {
+                var loaded = AssetDatabase.LoadAssetAtPath<CharacterDefinitionSO>(AssetDatabase.GUIDToAssetPath(g));
+                if (loaded != null) allChars.Add(loaded);
+            }
+            if (allChars.Count == 0 && fallbackChars != null)
+                allChars.AddRange(fallbackChars.Where(x => x != null));
+            if (allChars.Count == 0) return;
+
+            bool hasGpu = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+            string absDir = Path.GetFullPath(portraitDir);
+            Directory.CreateDirectory(absDir);
+
+            if (hasGpu)
+            {
+                var studioCamGo = new GameObject("TempPortraitStudioCam");
+                Camera pCam = studioCamGo.AddComponent<Camera>();
+                pCam.clearFlags = CameraClearFlags.SolidColor;
+                pCam.fieldOfView = 30f;
+                pCam.nearClipPlane = 0.05f;
+                pCam.farClipPlane = 30f;
+                var camData = studioCamGo.AddComponent<UniversalAdditionalCameraData>();
+                camData.renderPostProcessing = true;
+                camData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+
+                var rt = new RenderTexture(512, 512, 24, RenderTextureFormat.ARGB32);
+                rt.Create();
+                RenderTexture prevActive = RenderTexture.active;
+
+                try
+                {
+                    Vector3 stageOrigin = new Vector3(180f, 0f, 0f);
+                    foreach (CharacterDefinitionSO c in allChars)
+                    {
+                        if (c == null || c.CharacterPrefab == null) continue;
+                        string fileName = $"Portrait_{c.CharacterId}.png";
+                        string absPngPath = Path.Combine(absDir, fileName);
+
+                        // Instantiate facing -Z so High-Blue directional Sun illuminates front-3/4 cleanly!
+                        GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(c.CharacterPrefab);
+                        inst.transform.SetPositionAndRotation(stageOrigin, Quaternion.Euler(0f, 180f, 0f));
+
+                        // Disable PhaseVeil translucent sphere during boss portrait capture so Veyr's horned helm & cyan visor shine crisply!
+                        Transform veilTr = inst.transform.Find("PhaseVeil_RiftMistShell");
+                        if (veilTr != null) veilTr.gameObject.SetActive(false);
+
+                        var an = inst.GetComponentInChildren<Animator>();
+                        var smr = inst.GetComponentInChildren<SkinnedMeshRenderer>();
+                        GameObject bakedGo = null;
+                        Mesh bakedMesh = null;
+                        try
+                        {
+                            if (an != null && an.runtimeAnimatorController != null)
+                            {
+                                an.enabled = true;
+                                an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                                an.Rebind();
+                                an.Play("Idle", 0, 0.20f);
+                                an.Update(0f);
+                                an.Update(0.016f);
+                            }
+
+                            Bounds b = new Bounds(stageOrigin + Vector3.up * 1.1f, new Vector3(0.8f, 1.8f, 0.8f));
+                            if (smr != null)
+                            {
+                                bakedMesh = new Mesh();
+                                smr.BakeMesh(bakedMesh, true);
+                                bakedGo = new GameObject("TempPortraitBaked", typeof(MeshFilter), typeof(MeshRenderer));
+                                bakedGo.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
+                                bakedGo.GetComponent<MeshFilter>().sharedMesh = bakedMesh;
+                                var mr = bakedGo.GetComponent<MeshRenderer>();
+                                mr.sharedMaterials = smr.sharedMaterials;
+                                smr.enabled = false;
+                                b = mr.bounds;
+                            }
+
+                            // Frame upper torso + head + crown/horns/halo cleanly in 1:1 square bust portrait!
+                            float bustY = Mathf.Lerp(b.min.y, b.max.y, c.IsBoss ? 0.72f : 0.76f);
+                            float dist = Mathf.Clamp(b.size.y * (c.IsBoss ? 0.96f : 0.78f), 1.05f, 2.75f);
+                            pCam.backgroundColor = Color.Lerp(new Color(0.05f, 0.09f, 0.19f, 1f), c.SignatureAccentColor * 0.34f, 0.48f);
+                            pCam.transform.position = new Vector3(stageOrigin.x + dist * 0.22f, bustY + 0.05f, stageOrigin.z - dist);
+                            pCam.transform.LookAt(new Vector3(stageOrigin.x, bustY, stageOrigin.z));
+
+                            pCam.targetTexture = rt;
+                            pCam.Render();
+                            RenderTexture.active = rt;
+                            var tex = new Texture2D(512, 512, TextureFormat.RGB24, false);
+                            tex.ReadPixels(new Rect(0, 0, 512, 512), 0, 0);
+                            tex.Apply();
+                            byte[] pngBytes = tex.EncodeToPNG();
+                            File.WriteAllBytes(absPngPath, pngBytes);
+                            UnityEngine.Object.DestroyImmediate(tex);
+                            Debug.Log($"[BeyondTheBlue] Captured URP Portrait: {fileName} ({pngBytes.Length} bytes, boundsH={b.size.y:F2})");
+                        }
+                        finally
+                        {
+                            if (bakedGo != null) UnityEngine.Object.DestroyImmediate(bakedGo);
+                            if (bakedMesh != null) UnityEngine.Object.DestroyImmediate(bakedMesh);
+                            UnityEngine.Object.DestroyImmediate(inst);
+                        }
+                    }
+                }
+                finally
+                {
+                    pCam.targetTexture = null;
+                    RenderTexture.active = prevActive;
+                    rt.Release();
+                    UnityEngine.Object.DestroyImmediate(rt);
+                    UnityEngine.Object.DestroyImmediate(studioCamGo);
+                }
+
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            }
+
+            // Configure all generated portrait PNGs as crisp Sprites & bind onto CharacterDefinitionSO!
+            int boundCount = 0;
+            foreach (CharacterDefinitionSO c in allChars)
+            {
+                if (c == null) continue;
+                string pngPath = $"{portraitDir}/Portrait_{c.CharacterId}.png";
+                if (!File.Exists(Path.GetFullPath(pngPath))) continue;
+
+                AssetDatabase.ImportAsset(pngPath, ImportAssetOptions.ForceSynchronousImport);
+                var imp = AssetImporter.GetAtPath(pngPath) as TextureImporter;
+                if (imp != null && (imp.textureType != TextureImporterType.Sprite || imp.mipmapEnabled))
+                {
+                    imp.textureType = TextureImporterType.Sprite;
+                    imp.spriteImportMode = SpriteImportMode.Single;
+                    imp.mipmapEnabled = false;
+                    imp.SaveAndReimport();
+                }
+
+                Sprite sp = AssetDatabase.LoadAssetAtPath<Sprite>(pngPath);
+                if (sp != null)
+                {
+                    c.PortraitSprite = sp;
+                    EditorUtility.SetDirty(c);
+                    boundCount++;
+                }
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[BeyondTheBlue] Generated & bound {boundCount}/{allChars.Count} URP Toon Bust Portraits!");
         }
 
         private static Material LoadOrCreateMaterial(string assetPath, Shader shader)

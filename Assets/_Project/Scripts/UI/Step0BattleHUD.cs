@@ -60,6 +60,7 @@ namespace BeyondTheBlue.UI
         private PlayerSaveData _saveData;
         private BannerPoolSnapshot _bannerSnapshot;
         private SkyHubController _hubController;
+        private StoryDialogueOverlay _storyOverlay;
         private string _victoryRewardSummary;
 
         private int _hoveredSkillSlot;
@@ -261,6 +262,7 @@ namespace BeyondTheBlue.UI
 
             if (battle == null)
                 battle = FindAnyObjectByType<CombatStateMachine>();
+            _storyOverlay = GetComponent<StoryDialogueOverlay>() ?? FindAnyObjectByType<StoryDialogueOverlay>();
 
             BindBattleEvents(battle);
         }
@@ -318,7 +320,8 @@ namespace BeyondTheBlue.UI
         {
             return (_fruitModal != null && _fruitModal.activeSelf)
                 || (_gachaModal != null && _gachaModal.activeSelf)
-                || (_endOverlayRoot != null && _endOverlayRoot.activeSelf);
+                || (_endOverlayRoot != null && _endOverlayRoot.activeSelf)
+                || (_storyOverlay != null && _storyOverlay.IsPlaying);
         }
 
         private void HandleHotkeys()

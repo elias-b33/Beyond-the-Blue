@@ -6,6 +6,7 @@ using BeyondTheBlue.Combat;
 using BeyondTheBlue.Core;
 using BeyondTheBlue.Data;
 using BeyondTheBlue.Gacha;
+using BeyondTheBlue.Story;
 using BeyondTheBlue.VFX;
 using TMPro;
 using UnityEngine;
@@ -25,7 +26,8 @@ namespace BeyondTheBlue.UI
         HorizonGate = 2,
         PullRitual = 3,
         PullResults = 4,
-        InBattle = 5
+        InBattle = 5,
+        ChronicleDreams = 6
     }
 
     /// <summary>
@@ -45,6 +47,7 @@ namespace BeyondTheBlue.UI
         [Header("Catalog")]
         [SerializeField] private List<CharacterDefinitionSO> heroCatalog = new List<CharacterDefinitionSO>();
         [SerializeField] private List<DriftfruitSO> fruitCatalog = new List<DriftfruitSO>();
+        [SerializeField] private List<CharacterDefinitionSO> storyCharacterCatalog = new List<CharacterDefinitionSO>();
 
         // High-Contrast Anime SDF Palette (matches Step0BattleHUD WCAG-AAA standard)
         private static readonly Color ColBgDark = new Color(0.04f, 0.06f, 0.12f, 0.93f);
@@ -68,6 +71,7 @@ namespace BeyondTheBlue.UI
         private RectTransform _canvasRect;
 
         private PullRitualDirector _ritualDirector;
+        private StoryDialogueOverlay _storyOverlay;
         private CombatVfxController _vfx;
         private CombatAudioService _audio;
 
@@ -134,17 +138,23 @@ namespace BeyondTheBlue.UI
         private RectTransform _resultsGridRoot;
         private Button _pullAgain10Btn;
 
+        // View 6: Chronicle & Hero Dream Vignettes
+        private GameObject _chronicleViewRoot;
+        private RectTransform _chronicleScenesContainer;
+        private RectTransform _chronicleDreamsContainer;
+
         private class HomeSquadPill
         {
             public GameObject Root;
             public Image Accent;
+            public Image PortraitImg;
             public TextMeshProUGUI NameText;
             public TextMeshProUGUI PathText;
             public TextMeshProUGUI MetaText;
         }
 
         public SkyHubView CurrentView => _currentView;
-        public bool IsHubBlockingBattleInput => _currentView != SkyHubView.InBattle;
+        public bool IsHubBlockingBattleInput => _currentView != SkyHubView.InBattle || (_storyOverlay != null && _storyOverlay.IsPlaying);
         public Canvas HubCanvas => _hubCanvas;
         public PlayerSaveData SaveData => _save;
         public IEconomyService EconomyService => _economy;
@@ -156,7 +166,8 @@ namespace BeyondTheBlue.UI
             SkyArenaAtmosphereController atmo,
             BannerDefinitionSO banner,
             List<CharacterDefinitionSO> heroes,
-            List<DriftfruitSO> fruits)
+            List<DriftfruitSO> fruits,
+            List<CharacterDefinitionSO> storyChars = null)
         {
             battle = stateMachine;
             battleHud = hud;
@@ -165,6 +176,7 @@ namespace BeyondTheBlue.UI
             activeBanner = banner;
             heroCatalog = heroes ?? new List<CharacterDefinitionSO>();
             fruitCatalog = fruits ?? new List<DriftfruitSO>();
+            storyCharacterCatalog = storyChars ?? new List<CharacterDefinitionSO>(heroCatalog);
         }
 
         private void Awake()
@@ -227,6 +239,8 @@ namespace BeyondTheBlue.UI
                 _audio = battle.GetComponent<CombatAudioService>() ?? battle.gameObject.AddComponent<CombatAudioService>();
             if (_ritualDirector == null)
                 _ritualDirector = GetComponent<PullRitualDirector>() ?? gameObject.AddComponent<PullRitualDirector>();
+            if (_storyOverlay == null)
+                _storyOverlay = GetComponent<StoryDialogueOverlay>() ?? FindAnyObjectByType<StoryDialogueOverlay>() ?? gameObject.AddComponent<StoryDialogueOverlay>();
 
             if (_gachaEngine == null) _gachaEngine = new GachaEngine();
             if (_economy == null) _economy = new JsonLocalEconomyService();
@@ -239,10 +253,29 @@ namespace BeyondTheBlue.UI
         {
             if (_subscribedBattle == target) return;
             if (_subscribedBattle != null)
+            {
                 _subscribedBattle.OnBattleEnded -= HandleBattleEnded;
+                _subscribedBattle.OnBossHalfHpPhaseShift -= HandleBossHalfHpDialogue;
+            }
             _subscribedBattle = target;
             if (_subscribedBattle != null)
+            {
                 _subscribedBattle.OnBattleEnded += HandleBattleEnded;
+                _subscribedBattle.OnBossHalfHpPhaseShift += HandleBossHalfHpDialogue;
+            }
+        }
+
+        private void HandleBossHalfHpDialogue(CombatUnitRuntime boss)
+        {
+            if (_storyOverlay == null || _currentView != SkyHubView.InBattle) return;
+            _storyOverlay.PlaySceneFireAndForget(StoryCatalog.Act0MidBoss, ResolveStoryCharacterById, applySkyDim: false);
+        }
+
+        public CharacterDefinitionSO ResolveStoryCharacterById(string charId)
+        {
+            if (string.IsNullOrEmpty(charId)) return null;
+            CharacterDefinitionSO found = storyCharacterCatalog?.FirstOrDefault(c => c != null && c.CharacterId == charId);
+            return found != null ? found : FindHeroById(charId);
         }
 
         private void HandleBattleEnded(bool won)
@@ -277,6 +310,10 @@ namespace BeyondTheBlue.UI
             string rewardLine = $"{tag}  +{gemsAwarded:N0} GEMS  |  +{tokensAwarded} RESONANCE TOKENS  (Total: {_save.Gems:N0} Gems)";
             if (battleHud != null)
                 battleHud.SetVictoryRewardSummary(rewardLine);
+
+            // Play Act 0 Epilogue automatically on the player's very first victory!
+            if (isFirstClear && !isTier2 && _storyOverlay != null)
+                _storyOverlay.PlaySceneFireAndForget(StoryCatalog.Act0Victory, ResolveStoryCharacterById, applySkyDim: true);
 
             RefreshAllHubWidgets();
         }
@@ -366,10 +403,56 @@ namespace BeyondTheBlue.UI
             RefreshAllHubWidgets();
         }
 
+        public void OpenChronicleDreams()
+        {
+            EnsureCoreServices();
+            _currentView = SkyHubView.ChronicleDreams;
+            _audio?.PlayUiClick();
+            atmosphere?.SetDecreeDomainDim(0.32f);
+            battle?.SetHubSquadVisible(false);
+
+            Vector3 gateCenter = atmosphere != null ? atmosphere.GetMeridianGateCenter() : new Vector3(0f, 5.4f, 7.2f);
+            if (battleCamera != null)
+                battleCamera.SetCinematicPose(new Vector3(0f, 2.4f, -5.8f), gateCenter - Vector3.up * 0.6f, 50f, 0f, 7f);
+
+            SetActiveHubPanel(SkyHubView.ChronicleDreams);
+            RefreshAllHubWidgets();
+        }
+
+        public void WatchStorySceneFromChronicle(StorySceneDefinition scene)
+        {
+            if (scene == null || _storyOverlay == null) return;
+            _audio?.PlayUiClick();
+            if (_hubCanvas != null) _hubCanvas.gameObject.SetActive(false);
+            _storyOverlay.PlaySceneFireAndForget(scene, ResolveStoryCharacterById, applySkyDim: true, onComplete: () =>
+            {
+                if (_currentView == SkyHubView.ChronicleDreams)
+                {
+                    if (_hubCanvas != null) _hubCanvas.gameObject.SetActive(true);
+                    atmosphere?.SetDecreeDomainDim(0.32f);
+                }
+            });
+        }
+
         public void DeployToBattle()
         {
             EnsureCoreServices();
             _audio?.PlayTemperCharge(1);
+
+            if (_save != null && !_save.IntroStorySeen && _storyOverlay != null)
+            {
+                _save.IntroStorySeen = true;
+                _economy?.Save(_save);
+                if (_hubCanvas != null) _hubCanvas.gameObject.SetActive(false);
+                _storyOverlay.PlaySceneFireAndForget(StoryCatalog.Act0Opening, ResolveStoryCharacterById, applySkyDim: false, onComplete: BeginBattleImmediate);
+                return;
+            }
+
+            BeginBattleImmediate();
+        }
+
+        private void BeginBattleImmediate()
+        {
             _currentView = SkyHubView.InBattle;
             _vfx?.ClearAllActive();
             atmosphere?.SetDecreeDomainDim(0f);
@@ -680,6 +763,7 @@ namespace BeyondTheBlue.UI
             BuildHorizonGateView();
             BuildRitualOverlayView();
             BuildPullResultsView();
+            BuildChronicleDreamsView();
         }
 
         private void BuildSharedTopResourceBar()
@@ -732,9 +816,9 @@ namespace BeyondTheBlue.UI
             TextMeshProUGUI sub = CreateTmp("GameSub", crest, "HIGH-BLUE SKY SANCTUARY  //  ACT 0", 13.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f);
             SetAnchored(sub.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(22f, 10f), new Vector2(-32f, 22f));
 
-            // Right-Side Monumental Navigation Column (clean, uncluttered, never hides center Kael!)
+            // Right-Side Monumental Navigation Column (4 clean cards + Trial Tier toggle, never hides center Kael!)
             RectTransform navCol = CreateRect("RightNavColumn", root);
-            SetAnchored(navCol, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-20f, -20f), new Vector2(360f, 348f));
+            SetAnchored(navCol, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-20f, -16f), new Vector2(360f, 412f));
 
             // Trial Difficulty Selector Row
             _tier1Btn = CreatePanelButton("BtnTier1", navCol, ColGold, () =>
@@ -743,7 +827,7 @@ namespace BeyondTheBlue.UI
                 _audio?.PlayUiClick();
                 RefreshAllHubWidgets();
             });
-            SetAnchored(_tier1Btn.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(176f, 36f));
+            SetAnchored(_tier1Btn.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(176f, 34f));
             _tier1Bg = _tier1Btn.GetComponent<Image>();
             _tier1Txt = CreateTmp("T1Txt", _tier1Btn.GetComponent<RectTransform>(), "ACT 0: LV.80", 14f, FontStyles.Bold, Color.black, TextAlignmentOptions.Center, autoSizeMin: 11f);
             StretchFull(_tier1Txt.rectTransform);
@@ -754,28 +838,32 @@ namespace BeyondTheBlue.UI
                 _audio?.PlayUiClick();
                 RefreshAllHubWidgets();
             });
-            SetAnchored(_tier2Btn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, 0f), new Vector2(176f, 36f));
+            SetAnchored(_tier2Btn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, 0f), new Vector2(176f, 34f));
             _tier2Bg = _tier2Btn.GetComponent<Image>();
             _tier2Txt = CreateTmp("T2Txt", _tier2Btn.GetComponent<RectTransform>(), "TRIAL II: LV.85", 14f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, autoSizeMin: 11f);
             StretchFull(_tier2Txt.rectTransform);
 
             // Button 1: DEPLOY TO BATTLE
-            Button deployBtn = CreateHubNavCard("BtnDeployBattle", navCol, new Vector2(0f, -46f), new Vector2(360f, 92f),
+            Button deployBtn = CreateHubNavCard("BtnDeployBattle", navCol, new Vector2(0f, -42f), new Vector2(360f, 86f),
                 new Color(0.76f, 0.44f, 0.08f, 0.97f), ColGold,
                 "DEPLOY TO BATTLE", "Act 0: Warden Veyr  |  +1,600 Gems First Clear", out _deploySubtitleText, DeployToBattle);
 
             // Button 2: HORIZON GATE (3D PULL RITUAL)
-            Button gateBtn = CreateHubNavCard("BtnHorizonGate", navCol, new Vector2(0f, -150f), new Vector2(360f, 84f),
+            Button gateBtn = CreateHubNavCard("BtnHorizonGate", navCol, new Vector2(0f, -138f), new Vector2(360f, 82f),
                 new Color(0.08f, 0.25f, 0.44f, 0.96f), ColSkyCyan,
                 "HORIZON GATE  (PULL)", "Echoes of the Meridian Gate  |  3D Ritual", out _gateSubtitleText, () => OpenHorizonGate());
 
             // Button 3: SQUAD & DRIFTFRUITS
-            Button squadBtn = CreateHubNavCard("BtnSquadLoadout", navCol, new Vector2(0f, -246f), new Vector2(360f, 84f),
+            Button squadBtn = CreateHubNavCard("BtnSquadLoadout", navCol, new Vector2(0f, -230f), new Vector2(360f, 80f),
                 ColBgDark, ColViolet,
                 "SQUAD & DRIFTFRUITS", "Swap Pulled Heroes & Non-Dupe Fruits", out _squadSubtitleText, () => OpenSquadLoadout());
 
-            // Suppress unused local warnings cleanly
-            if (deployBtn == null || gateBtn == null || squadBtn == null) return;
+            // Button 4: CHRONICLE & HERO DREAM VIGNETTES (Milestone 5!)
+            Button chronBtn = CreateHubNavCard("BtnChronicleDreams", navCol, new Vector2(0f, -320f), new Vector2(360f, 80f),
+                new Color(0.06f, 0.14f, 0.22f, 0.96f), ColEmerald,
+                "CHRONICLE & DREAMS", "Act 0 Story Scenes  |  4 Hero Dream Vignettes", out _, OpenChronicleDreams);
+
+            if (deployBtn == null || gateBtn == null || squadBtn == null || chronBtn == null) return;
 
             // Bottom-Left Active Squad Strip (3 compact clickable hero pills)
             RectTransform strip = CreateRect("HomeSquadStrip", root);
@@ -791,21 +879,26 @@ namespace BeyondTheBlue.UI
                 int slotIdx = i;
                 Button pillBtn = CreatePanelButton($"HomeSquadPill_{i}", strip, ColBgDark, () => OpenSquadLoadout(slotIdx));
                 RectTransform prt = pillBtn.GetComponent<RectTransform>();
-                SetAnchored(prt, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(i * 194f, 0f), new Vector2(186f, 70f));
+                SetAnchored(prt, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(i * 212f, 0f), new Vector2(204f, 70f));
 
                 Image acc = CreateImage("Acc", prt, null, ColGold);
                 SetAnchored(acc.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-10f, 4f));
 
-                TextMeshProUGUI hName = CreateTmp("Name", prt, "Soraia Kael", 16f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12.5f);
-                SetAnchored(hName.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(10f, -8f), new Vector2(-18f, 22f));
+                Image pImg = CreateImage("Portrait", prt, null, Color.white);
+                SetAnchored(pImg.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, -1f), new Vector2(54f, 54f));
+                pImg.preserveAspect = true;
+                pImg.gameObject.SetActive(false);
 
-                TextMeshProUGUI hPath = CreateTmp("Path", prt, "UNBITTEN (5 MT)", 13f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 10.5f);
-                SetAnchored(hPath.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(10f, -30f), new Vector2(-18f, 18f));
+                TextMeshProUGUI hName = CreateTmp("Name", prt, "Soraia Kael", 15.5f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12f);
+                SetAnchored(hName.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(68f, -8f), new Vector2(-76f, 22f));
 
-                TextMeshProUGUI hMeta = CreateTmp("Meta", prt, "5* IRON  |  IMP 0", 12f, FontStyles.Normal, ColTextSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 10f);
-                SetAnchored(hMeta.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(10f, 6f), new Vector2(-18f, 16f));
+                TextMeshProUGUI hPath = CreateTmp("Path", prt, "UNBITTEN (5 MT)", 12.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 10f);
+                SetAnchored(hPath.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(68f, -30f), new Vector2(-76f, 18f));
 
-                _homeSquadPills.Add(new HomeSquadPill { Root = prt.gameObject, Accent = acc, NameText = hName, PathText = hPath, MetaText = hMeta });
+                TextMeshProUGUI hMeta = CreateTmp("Meta", prt, "5* IRON  |  IMP 0", 11.5f, FontStyles.Normal, ColTextSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 9.5f);
+                SetAnchored(hMeta.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(68f, 6f), new Vector2(-76f, 16f));
+
+                _homeSquadPills.Add(new HomeSquadPill { Root = prt.gameObject, Accent = acc, PortraitImg = pImg, NameText = hName, PathText = hPath, MetaText = hMeta });
             }
         }
 
@@ -1019,6 +1112,48 @@ namespace BeyondTheBlue.UI
             _resultsViewRoot.SetActive(false);
         }
 
+        private void BuildChronicleDreamsView()
+        {
+            RectTransform root = CreateRect("View_ChronicleDreams", _canvasRect);
+            StretchFull(root);
+            _chronicleViewRoot = root.gameObject;
+
+            RectTransform modal = CreatePanel("ChronicleModal", root, new Color(0.04f, 0.06f, 0.12f, 0.95f), new Vector2(1080f, 560f));
+            SetAnchored(modal, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -18f), new Vector2(1080f, 560f));
+
+            Image topRule = CreateImage("TopRule", modal, null, ColEmerald);
+            SetAnchored(topRule.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-20f, 4f));
+
+            TextMeshProUGUI hdr = CreateTmp("Hdr", modal, "CHRONICLE & HERO DREAM VIGNETTES  //  THE THREE BLUES", 20f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 15f);
+            SetAnchored(hdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(20f, -14f), new Vector2(-220f, 32f));
+
+            CreateAnchoredButton("BtnChronBack", modal, "BACK TO HUB",
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-18f, -12f), new Vector2(146f, 34f),
+                ColBgCardActive, Color.white, 14f, () => EnterSanctuaryHome());
+
+            // Left Column: Act 0 Story Mini-Arc Replay
+            RectTransform leftCol = CreatePanel("Act0Col", modal, ColBgCard, new Vector2(468f, 476f));
+            SetAnchored(leftCol, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(18f, 18f), new Vector2(468f, 476f));
+
+            TextMeshProUGUI aHdr = CreateTmp("ActHdr", leftCol, "ACT 0 STORY: THE SILENT MERIDIAN", 15f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(aHdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(16f, -12f), new Vector2(-32f, 24f));
+
+            _chronicleScenesContainer = CreateRect("ScenesList", leftCol);
+            SetAnchored(_chronicleScenesContainer, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -18f), new Vector2(-24f, -52f));
+
+            // Right Column: 4 Unlockable Hero Dream Vignettes (with REAL URP Toon Bust Portraits!)
+            RectTransform rightCol = CreatePanel("DreamsCol", modal, ColBgCard, new Vector2(558f, 476f));
+            SetAnchored(rightCol, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-18f, 18f), new Vector2(558f, 476f));
+
+            TextMeshProUGUI dHdr = CreateTmp("DreamHdr", rightCol, "FOUND-FAMILY DREAM VIGNETTES  (Pull heroes to unlock)", 15f, FontStyles.Bold, ColEmerald, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(dHdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(16f, -12f), new Vector2(-32f, 24f));
+
+            _chronicleDreamsContainer = CreateRect("DreamsList", rightCol);
+            SetAnchored(_chronicleDreamsContainer, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -18f), new Vector2(-24f, -52f));
+
+            _chronicleViewRoot.SetActive(false);
+        }
+
         private void SetActiveHubPanel(SkyHubView view)
         {
             if (_hubCanvas == null) return;
@@ -1032,6 +1167,7 @@ namespace BeyondTheBlue.UI
             if (_gateViewRoot != null) _gateViewRoot.SetActive(view == SkyHubView.HorizonGate);
             if (_ritualOverlayRoot != null) _ritualOverlayRoot.SetActive(view == SkyHubView.PullRitual);
             if (_resultsViewRoot != null) _resultsViewRoot.SetActive(view == SkyHubView.PullResults);
+            if (_chronicleViewRoot != null) _chronicleViewRoot.SetActive(view == SkyHubView.ChronicleDreams);
         }
 
         // ==================== Widget Refresh ====================
@@ -1048,6 +1184,7 @@ namespace BeyondTheBlue.UI
             if (_currentView == SkyHubView.SquadLoadout) RefreshSquadLoadoutView();
             if (_currentView == SkyHubView.HorizonGate) RefreshHorizonGateView();
             if (_currentView == SkyHubView.PullResults) RefreshPullResultsGrid();
+            if (_currentView == SkyHubView.ChronicleDreams) RefreshChronicleDreamsView();
         }
 
         private void RefreshHomeView()
@@ -1103,6 +1240,12 @@ namespace BeyondTheBlue.UI
                 bool unbitten = !h.CanEquipFruit || f == null;
 
                 pill.Accent.color = h.SignatureAccentColor;
+                if (pill.PortraitImg != null)
+                {
+                    bool hasSp = h.PortraitSprite != null;
+                    pill.PortraitImg.sprite = h.PortraitSprite;
+                    pill.PortraitImg.gameObject.SetActive(hasSp);
+                }
                 pill.NameText.text = h.DisplayName;
                 pill.PathText.text = unbitten ? "UNBITTEN OATH (5 MT)" : f.DisplayName.Replace(" Fruit", "").ToUpperInvariant();
                 pill.PathText.color = unbitten ? ColGold : ColSkyCyan;
@@ -1324,6 +1467,79 @@ namespace BeyondTheBlue.UI
             if (_exchangeFruitTxt != null) _exchangeFruitTxt.text = fruitOwned
                 ? "5* RIFT-MIST FRUIT  (ALREADY OWNED!)"
                 : $"EXCHANGE 5* RIFT-MIST FRUIT  ({p.PermanentResonanceTokens}/{BattleConstants.DispenserFiveStarFruitCost} TKN)";
+        }
+
+        private void RefreshChronicleDreamsView()
+        {
+            if (_chronicleScenesContainer == null || _chronicleDreamsContainer == null) return;
+            ClearChildren(_chronicleScenesContainer);
+            ClearChildren(_chronicleDreamsContainer);
+
+            // 1. Act 0 Story Scene Replay Cards
+            for (int i = 0; i < StoryCatalog.AllAct0Scenes.Count; i++)
+            {
+                StorySceneDefinition sc = StoryCatalog.AllAct0Scenes[i];
+                Button btn = CreatePanelButton($"Act0Scene_{i}", _chronicleScenesContainer, ColBgDark, () => WatchStorySceneFromChronicle(sc));
+                RectTransform rt = btn.GetComponent<RectTransform>();
+                SetAnchored(rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f - i * 136f), new Vector2(442f, 124f));
+
+                Image bar = CreateImage("Bar", rt, null, i == 1 ? ColSkyCyan : ColGold);
+                SetAnchored(bar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(6f, 0f), new Vector2(5f, -18f));
+
+                TextMeshProUGUI tag = CreateTmp("Tag", rt, sc.ChapterTag, 12.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft);
+                SetAnchored(tag.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(20f, -10f), new Vector2(-34f, 18f));
+
+                TextMeshProUGUI title = CreateTmp("Title", rt, sc.SceneTitle, 18f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 14f);
+                SetAnchored(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(20f, -30f), new Vector2(-34f, 24f));
+
+                TextMeshProUGUI sum = CreateTmp("Sum", rt, sc.Summary, 13f, FontStyles.Normal, ColTextIce, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 11f);
+                sum.maxVisibleLines = 2;
+                SetAnchored(sum.rectTransform, new Vector2(0f, 0f), new Vector2(0.74f, 0f), new Vector2(0f, 0f), new Vector2(20f, 12f), new Vector2(-16f, 44f));
+
+                TextMeshProUGUI playLbl = CreateTmp("Play", rt, "WATCH >", 13.5f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineRight);
+                SetAnchored(playLbl.rectTransform, new Vector2(0.72f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-14f, 18f), new Vector2(-8f, 24f));
+            }
+
+            // 2. Hero Dream Vignettes (with REAL URP Toon Bust Portraits!)
+            for (int d = 0; d < StoryCatalog.AllDreamVignettes.Count; d++)
+            {
+                DreamVignetteDefinition dv = StoryCatalog.AllDreamVignettes[d];
+                bool unlocked = dv.UnlockedByDefault || IsHeroOwned(dv.HeroCharId);
+                CharacterDefinitionSO heroDef = ResolveStoryCharacterById(dv.HeroCharId);
+                Color accent = heroDef != null ? heroDef.SignatureAccentColor : ColGold;
+
+                Button btn = CreatePanelButton($"DreamCard_{d}", _chronicleDreamsContainer, unlocked ? ColBgDark : ColBgDisabled, () =>
+                {
+                    if (unlocked) WatchStorySceneFromChronicle(dv.Scene);
+                });
+                btn.interactable = unlocked;
+                RectTransform rt = btn.GetComponent<RectTransform>();
+                SetAnchored(rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f - d * 104f), new Vector2(532f, 96f));
+
+                Image bar = CreateImage("Bar", rt, null, unlocked ? accent : ColCoralWarn);
+                SetAnchored(bar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(5f, 0f), new Vector2(5f, -16f));
+
+                // Portrait Bust Thumbnail (76x76)
+                RectTransform pBox = CreatePanel("PortBox", rt, ColBgCard, new Vector2(76f, 76f));
+                SetAnchored(pBox, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(76f, 76f));
+                if (heroDef != null && heroDef.PortraitSprite != null)
+                {
+                    Image pImg = CreateImage("PortImg", pBox, heroDef.PortraitSprite, unlocked ? Color.white : new Color(0.55f, 0.55f, 0.65f, 0.85f));
+                    pImg.preserveAspect = true;
+                    SetAnchored(pImg.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-6f, -6f));
+                }
+
+                TextMeshProUGUI hName = CreateTmp("HName", rt, $"{dv.HeroName.ToUpperInvariant()}  --  {dv.DreamTitle}", 15.5f, FontStyles.Bold, unlocked ? Color.white : ColTextSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12f);
+                SetAnchored(hName.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(104f, -12f), new Vector2(322f, 24f));
+
+                TextMeshProUGUI desc = CreateTmp("Desc", rt, dv.Scene.Summary, 13f, FontStyles.Normal, ColTextIce, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 11f);
+                desc.maxVisibleLines = 2;
+                SetAnchored(desc.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(104f, 10f), new Vector2(322f, 44f));
+
+                string statusStr = unlocked ? "WATCH\nDREAM >" : "PULL AT\nGATE";
+                TextMeshProUGUI st = CreateTmp("St", rt, statusStr, 13f, FontStyles.Bold, unlocked ? ColEmerald : ColCoralWarn, TextAlignmentOptions.Center, wrap: true, autoSizeMin: 10.5f);
+                SetAnchored(st.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-12f, 0f), new Vector2(88f, 48f));
+            }
         }
 
         private void RefreshPullResultsGrid()

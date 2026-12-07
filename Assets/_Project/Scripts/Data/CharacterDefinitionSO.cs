@@ -21,6 +21,7 @@ namespace BeyondTheBlue.Data
         [Header("3D Visual Contract")]
         public GameObject CharacterPrefab;
         public AnimatorOverrideController BaseOverrides;
+        public Sprite PortraitSprite;
 
         [Header("Base Combat Stats (Lv. 80 Reference)")]
         public int Level = 80;
