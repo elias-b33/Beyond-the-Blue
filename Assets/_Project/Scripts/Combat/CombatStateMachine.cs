@@ -195,6 +195,44 @@ namespace BeyondTheBlue.Combat
             }
         }
 
+#if UNITY_EDITOR
+        /// <summary>
+        /// Populates an active player-turn battle snapshot in Editor for automated HUD screenshot verification.
+        /// </summary>
+        public void SetupEditorPreviewSnapshot(int temperTier = 0, bool addEchoMark = true)
+        {
+            CleanupSpawnedUnits();
+            PlayerUnits.Clear();
+            EnemyUnits.Clear();
+            SquadSP = 3;
+            SpawnTeam(playerPartyDefs, playerStartingFruits, UnitFaction.Player, playerSpawnPoints, PlayerUnits);
+            SpawnTeam(enemyDefs, null, UnitFaction.Enemy, enemySpawnPoints, EnemyUnits);
+
+            var all = new List<CombatUnitRuntime>();
+            all.AddRange(PlayerUnits);
+            all.AddRange(EnemyUnits);
+            Queue.Initialize(all);
+
+            // Pick Soraia Kael (index 1) as ActiveUnit with 2 Mettle & 50% Energy, matching real turn 1!
+            ActiveUnit = PlayerUnits.Count > 1 ? PlayerUnits[1] : (PlayerUnits.Count > 0 ? PlayerUnits[0] : null);
+            if (ActiveUnit != null)
+            {
+                ActiveUnit.GainMettle(2);
+                ActiveUnit.GainEnergy(50);
+                if (ActiveUnit.Visuals != null) ActiveUnit.Visuals.SetActiveTurnHighlight(true);
+            }
+            if (PlayerUnits.Count > 0) PlayerUnits[0].GainEnergy(100); // Show a ready [Q] ULT! button too
+            SelectedEnemyTarget = EnemyUnits.Count > 0 ? EnemyUnits[0] : null;
+            if (SelectedEnemyTarget != null && addEchoMark)
+                SelectedEnemyTarget.ApplyStatus(StatusType.EchoMark, 2);
+
+            UpdateEnemyTelegraphs();
+            PendingTemperTier = Mathf.Clamp(temperTier, 0, 2);
+            CurrentState = BattleState.AwaitPlayerInput;
+            OnBattleStateChanged?.Invoke();
+        }
+#endif
+
         public void CycleTemperTier()
         {
             if (ActiveUnit == null || CurrentState != BattleState.AwaitPlayerInput) return;

@@ -70,6 +70,93 @@ namespace BeyondTheBlue.Editor
             }
         }
 
+        /// <summary>
+        /// Called via Unity -batchmode -quit (WITH graphics) to capture live HUD preview PNGs at exact Game View sizes.
+        /// </summary>
+        public static void RenderHudPreviewScreenshots()
+        {
+            try
+            {
+                BuildStarterDataAndScene();
+                VerifyCoreMathAndGacha();
+
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                var battle = UnityEngine.Object.FindAnyObjectByType<CombatStateMachine>();
+                var hud = UnityEngine.Object.FindAnyObjectByType<Step0BattleHUD>();
+                Camera cam = Camera.main;
+                if (battle == null || hud == null || cam == null)
+                    throw new InvalidOperationException("Missing CombatStateMachine, Step0BattleHUD, or Main Camera.");
+
+                string outDir = Environment.GetEnvironmentVariable("BTB_PREVIEW_OUT_DIR");
+                if (string.IsNullOrEmpty(outDir))
+                    outDir = Path.Combine(Path.GetFullPath("Temp"), "HudPreviews");
+                Directory.CreateDirectory(outDir);
+
+                cam.nearClipPlane = 0.05f;
+                battle.SetupEditorPreviewSnapshot(temperTier: 0, addEchoMark: true);
+                hud.InitializeForPreviewCapture();
+
+                CaptureCanvasView(cam, hud.HudCanvas, 1024, 458, Path.Combine(outDir, "hud_preview_1024x458.png"));
+                CaptureCanvasView(cam, hud.HudCanvas, 1280, 720, Path.Combine(outDir, "hud_preview_1280x720.png"));
+
+                battle.SetupEditorPreviewSnapshot(temperTier: 2, addEchoMark: true);
+                hud.InitializeForPreviewCapture();
+                CaptureCanvasView(cam, hud.HudCanvas, 1024, 458, Path.Combine(outDir, "hud_preview_1024x458_t2.png"));
+
+                Debug.Log("[BeyondTheBlue] HUD PREVIEW SCREENSHOTS CAPTURED SUCCESSFULLY.");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[BeyondTheBlue] HUD PREVIEW CAPTURE FAILED: {ex}");
+                EditorApplication.Exit(1);
+            }
+        }
+
+        private static void CaptureCanvasView(Camera cam, Canvas canvas, int width, int height, string filePath)
+        {
+            var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+            rt.Create();
+            RenderTexture prevActive = RenderTexture.active;
+            RenderTexture prevTarget = cam.targetTexture;
+            RenderMode prevMode = canvas.renderMode;
+            Camera prevCam = canvas.worldCamera;
+            float prevPlane = canvas.planeDistance;
+
+            try
+            {
+                cam.targetTexture = rt;
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = cam;
+                canvas.planeDistance = 0.15f;
+
+                var scaler = canvas.GetComponent<UnityEngine.UI.CanvasScaler>();
+                if (scaler != null)
+                {
+                    scaler.enabled = false;
+                    scaler.enabled = true;
+                }
+                Canvas.ForceUpdateCanvases();
+                cam.Render();
+
+                RenderTexture.active = rt;
+                var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                File.WriteAllBytes(filePath, tex.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(tex);
+            }
+            finally
+            {
+                canvas.renderMode = prevMode;
+                canvas.worldCamera = prevCam;
+                canvas.planeDistance = prevPlane;
+                cam.targetTexture = prevTarget;
+                RenderTexture.active = prevActive;
+                rt.Release();
+                UnityEngine.Object.DestroyImmediate(rt);
+            }
+        }
+
         private static void BuildStarterDataAndScene()
         {
             EnsureFolders();

@@ -4,6 +4,7 @@ using BeyondTheBlue.Combat;
 using BeyondTheBlue.Core;
 using BeyondTheBlue.Data;
 using BeyondTheBlue.Gacha;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -15,33 +16,35 @@ using UnityEngine.InputSystem.UI;
 namespace BeyondTheBlue.UI
 {
     /// <summary>
-    /// Milestone 1A: Self-explanatory Honkai-inspired uGUI Combat HUD (Fresh-Eye audited & hardened).
-    /// - 9-sliced SlantedBarMask + Unity Mask clipping (zero bar bleed at any HP/Guard ratio)
-    /// - Proper circular BurstBtn nested cleanly inside BurstRing
-    /// - InputSystemUIInputModule with AssignDefaultActions() + Frame-1 safe StandaloneInputModule disable
-    /// - Live Guard Break & Phase Veil shatter previews with clean restore on hover exit/turn end
-    /// - Safe ASCII glyphs only (zero missing Unicode tofu boxes in LegacyRuntime.ttf)
+    /// Milestone 1A (v2 — High-Legibility SDF Overhaul):
+    /// - GPU Signed Distance Field TextMeshProUGUI (LiberationSans SDF) — razor sharp at every Game View size
+    /// - 1280x720 height-matched CanvasScaler (matchWidthOrHeight = 1.0) so fonts stay 2.2x larger even in docked Editor panes
+    /// - WCAG-AAA contrast palette (pure white / ice-white / bright coral / radiant gold on deep obsidian-navy)
+    /// - 9-sliced SlantedBarMask + Unity Mask clipping, circular Burst buttons, live Veil & Guard break previews
     /// </summary>
     public class Step0BattleHUD : MonoBehaviour
     {
         [SerializeField] private CombatStateMachine battle;
         [SerializeField] private BannerDefinitionSO testBanner;
 
-        // Palette
-        private static readonly Color ColBgDark = new Color(0.05f, 0.08f, 0.14f, 0.90f);
-        private static readonly Color ColBgCard = new Color(0.08f, 0.13f, 0.22f, 0.93f);
-        private static readonly Color ColBgCardActive = new Color(0.11f, 0.20f, 0.34f, 0.96f);
-        private static readonly Color ColSkyCyan = new Color(0.22f, 0.78f, 0.98f, 1f);
-        private static readonly Color ColGold = new Color(0.98f, 0.70f, 0.16f, 1f);
-        private static readonly Color ColMolten = new Color(1.00f, 0.44f, 0.12f, 1f);
-        private static readonly Color ColCrimson = new Color(0.92f, 0.24f, 0.26f, 1f);
-        private static readonly Color ColEmerald = new Color(0.24f, 0.86f, 0.56f, 1f);
-        private static readonly Color ColViolet = new Color(0.68f, 0.42f, 1.00f, 1f);
-        private static readonly Color ColMuted = new Color(0.58f, 0.68f, 0.80f, 1f);
-        private static readonly Color ColPipOff = new Color(0.16f, 0.22f, 0.32f, 0.90f);
+        // High-Contrast Anime Palette (never dark red or dim gray text on dark navy!)
+        private static readonly Color ColBgDark = new Color(0.04f, 0.06f, 0.12f, 0.94f);
+        private static readonly Color ColBgCard = new Color(0.08f, 0.12f, 0.21f, 0.96f);
+        private static readonly Color ColBgCardActive = new Color(0.12f, 0.22f, 0.38f, 0.98f);
+        private static readonly Color ColBgDisabled = new Color(0.05f, 0.07f, 0.12f, 0.84f);
+        private static readonly Color ColTextIce = new Color(0.88f, 0.94f, 1.00f, 1f);
+        private static readonly Color ColTextSoft = new Color(0.74f, 0.84f, 0.95f, 1f);
+        private static readonly Color ColSkyCyan = new Color(0.30f, 0.88f, 1.00f, 1f);
+        private static readonly Color ColGold = new Color(1.00f, 0.80f, 0.22f, 1f);
+        private static readonly Color ColMolten = new Color(1.00f, 0.54f, 0.16f, 1f);
+        private static readonly Color ColCoralWarn = new Color(1.00f, 0.52f, 0.48f, 1f);
+        private static readonly Color ColCrimsonBar = new Color(0.92f, 0.22f, 0.26f, 1f);
+        private static readonly Color ColEmerald = new Color(0.24f, 0.90f, 0.56f, 1f);
+        private static readonly Color ColVioletBright = new Color(0.78f, 0.58f, 1.00f, 1f);
+        private static readonly Color ColPipOff = new Color(0.20f, 0.28f, 0.40f, 0.92f);
 
         private AnimeUiSprites _sprites;
-        private Font _font;
+        private TMP_FontAsset _font;
         private Canvas _canvas;
         private RectTransform _canvasRect;
         private RectTransform _floatingLayer;
@@ -62,19 +65,19 @@ namespace BeyondTheBlue.UI
         private float _bossTrailHpRatio = 1f;
 
         // Top Boss Panel
-        private Text _bossNameText;
-        private Text _bossHpText;
-        private Text _bossGuardText;
-        private Text _bossIntentText;
-        private Text _bossStatusText;
-        private Text _bossWarningText;
+        private TextMeshProUGUI _bossNameText;
+        private TextMeshProUGUI _bossHpText;
+        private TextMeshProUGUI _bossGuardText;
+        private TextMeshProUGUI _bossIntentText;
+        private TextMeshProUGUI _bossStatusText;
+        private TextMeshProUGUI _bossWarningText;
         private Image _bossWarningBg;
         private Image _bossHpFill;
         private Image _bossHpTrail;
         private Image _bossGuardFill;
         private Image _bossGuardPreview;
         private readonly List<Image> _phaseCrystals = new List<Image>();
-        private Text _phaseLabelText;
+        private TextMeshProUGUI _phaseLabelText;
 
         // Left Turn Strip
         private readonly List<TurnSlotWidget> _turnSlots = new List<TurnSlotWidget>();
@@ -84,39 +87,40 @@ namespace BeyondTheBlue.UI
 
         // Bottom-Right Command Deck
         private GameObject _skillPreviewRoot;
+        private Image _previewAccentBar;
         private GameObject _commandRoot;
         private GameObject _waitingBannerRoot;
-        private Text _waitingBannerText;
-        private Text _activeHeroLabel;
+        private TextMeshProUGUI _waitingBannerText;
+        private TextMeshProUGUI _activeHeroLabel;
         private readonly List<Image> _spPips = new List<Image>();
         private Button _temperButton;
         private Image _temperButtonBg;
-        private Text _temperButtonText;
-        private Text _previewTitleText;
-        private Text _previewDescText;
-        private Text _previewStatsText;
+        private TextMeshProUGUI _temperButtonText;
+        private TextMeshProUGUI _previewTitleText;
+        private TextMeshProUGUI _previewStatsText;
+        private TextMeshProUGUI _previewDescText;
         private readonly SkillCardWidget[] _skillCards = new SkillCardWidget[4];
 
         // Modals & Overlays
         private GameObject _logPanel;
-        private Text _logBodyText;
+        private TextMeshProUGUI _logBodyText;
         private GameObject _fruitModal;
         private RectTransform _fruitModalContent;
         private GameObject _gachaModal;
-        private Text _gachaHeaderInfo;
-        private Text _gachaResultsText;
+        private TextMeshProUGUI _gachaHeaderInfo;
+        private TextMeshProUGUI _gachaResultsText;
         private GameObject _endOverlayRoot;
-        private Text _endTitleText;
-        private Text _endSubtitleText;
+        private TextMeshProUGUI _endTitleText;
+        private TextMeshProUGUI _endSubtitleText;
 
         private class TurnSlotWidget
         {
             public GameObject Root;
             public Image Bg;
             public Image FactionBar;
-            public Text TagText;
-            public Text NameText;
-            public Text AvText;
+            public TextMeshProUGUI TagText;
+            public TextMeshProUGUI NameText;
+            public TextMeshProUGUI AvText;
         }
 
         private class PartyCardWidget
@@ -124,16 +128,16 @@ namespace BeyondTheBlue.UI
             public GameObject Root;
             public Image Bg;
             public Image AccentBar;
-            public Text NameText;
-            public Text PathText;
+            public TextMeshProUGUI NameText;
+            public TextMeshProUGUI PathText;
             public Image HpFill;
-            public Text HpText;
+            public TextMeshProUGUI HpText;
             public List<Image> MettlePips;
             public Image EnergyFill;
             public Button BurstButton;
             public Image BurstButtonBg;
             public Image BurstRing;
-            public Text BurstButtonText;
+            public TextMeshProUGUI BurstButtonText;
         }
 
         private class SkillCardWidget
@@ -141,20 +145,22 @@ namespace BeyondTheBlue.UI
             public Button Button;
             public Image Bg;
             public Image AccentTop;
-            public Text KeyBadgeText;
-            public Text NameText;
-            public Text CostText;
-            public Text SubTagText;
+            public TextMeshProUGUI KeyBadgeText;
+            public TextMeshProUGUI NameText;
+            public TextMeshProUGUI CostText;
+            public TextMeshProUGUI SubTagText;
         }
 
         private class FloatingPopup
         {
             public RectTransform Rect;
-            public Text Label;
+            public TextMeshProUGUI Label;
             public Vector3 WorldPos;
             public float Age;
             public float Duration;
         }
+
+        public Canvas HudCanvas => _canvas;
 
         public void Configure(CombatStateMachine stateMachine, BannerDefinitionSO banner)
         {
@@ -163,6 +169,25 @@ namespace BeyondTheBlue.UI
             _bannerSnapshot = testBanner != null ? BannerSnapshotMapper.FromAsset(testBanner) : null;
             BindBattleEvents(battle);
             if (_canvas != null) RefreshAllWidgets();
+        }
+
+        /// <summary>
+        /// Allows headless/batchmode screenshot verification to initialize & refresh HUD cleanly in Editor.
+        /// </summary>
+        public void InitializeForPreviewCapture()
+        {
+            if (_canvas == null)
+            {
+                if (battle == null) battle = FindAnyObjectByType<CombatStateMachine>();
+                if (_gachaEngine == null) _gachaEngine = new GachaEngine();
+                if (_economyService == null) _economyService = new JsonLocalEconomyService();
+                if (_saveData == null) _saveData = _economyService.Load();
+                if (testBanner != null && _bannerSnapshot == null)
+                    _bannerSnapshot = BannerSnapshotMapper.FromAsset(testBanner);
+                BuildHudHierarchy();
+            }
+            RefreshAllWidgets();
+            Canvas.ForceUpdateCanvases();
         }
 
         private void Awake()
@@ -302,11 +327,11 @@ namespace BeyondTheBlue.UI
         {
             if (_endOverlayRoot == null) return;
             _endOverlayRoot.SetActive(true);
-            _endTitleText.text = won ? "VICTORY -- SKY ARENA CLEARED!" : "DEFEAT -- REGROUP & RETRY";
-            _endTitleText.color = won ? ColGold : ColCrimson;
+            _endTitleText.text = won ? "VICTORY — SKY ARENA CLEARED!" : "DEFEAT — REGROUP & RETRY";
+            _endTitleText.color = won ? ColGold : ColCoralWarn;
             _endSubtitleText.text = won
                 ? "Warden Veyr's Rift-Mist Veil was shattered! Test Model-C pulls [G] or play again."
-                : "Tip: Use [Shift] Temper on Soraia Kael to shatter the Boss's Phase Veil and Guard.";
+                : "Tip: Press [SHIFT] Temper on Soraia Kael to shatter the Boss's Phase Veil and Guard.";
         }
 
         private void HandleLog(string msg)
@@ -324,25 +349,16 @@ namespace BeyondTheBlue.UI
                 ? unit.InstanceRoot.transform.position + Vector3.up * 2.15f + UnityEngine.Random.insideUnitSphere * 0.25f
                 : Vector3.up * 2f;
 
-            var go = new GameObject("Popup", typeof(RectTransform), typeof(Text), typeof(Outline));
+            var go = new GameObject("Popup", typeof(RectTransform), typeof(TextMeshProUGUI));
             go.transform.SetParent(_floatingLayer, false);
             var rt = go.GetComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(360f, 48f);
+            rt.sizeDelta = new Vector2(340f, 44f);
 
-            var lbl = go.GetComponent<Text>();
-            lbl.font = _font;
-            lbl.fontSize = 26;
-            lbl.fontStyle = FontStyle.Bold;
-            lbl.alignment = TextAnchor.MiddleCenter;
-            lbl.color = color;
-            lbl.text = text;
-            lbl.raycastTarget = false;
+            var lbl = go.GetComponent<TextMeshProUGUI>();
+            ApplyTmpStyle(lbl, text, 26f, FontStyles.Bold, color, TextAlignmentOptions.Center, autoSizeMin: 18f);
+            lbl.outlineWidth = 0.22f;
+            lbl.outlineColor = new Color32(8, 12, 22, 240);
 
-            var outline = go.GetComponent<Outline>();
-            outline.effectColor = new Color(0f, 0f, 0f, 0.92f);
-            outline.effectDistance = new Vector2(2f, -2f);
-
-            // Position IMMEDIATELY on spawn frame so popup never flashes at (0,0) screen center!
             PositionPopupOnScreen(rt, worldPos);
             _popups.Add(new FloatingPopup { Rect = rt, Label = lbl, WorldPos = worldPos, Age = 0f, Duration = 1.35f });
         }
@@ -358,7 +374,8 @@ namespace BeyondTheBlue.UI
             Vector3 sp = cam.WorldToScreenPoint(worldPos);
             bool visible = sp.z > 0f;
             rt.gameObject.SetActive(visible);
-            if (visible && RectTransformUtility.ScreenPointToLocalPointInRectangle(_canvasRect, sp, null, out Vector2 local))
+            Camera uiCam = _canvas != null && _canvas.renderMode != RenderMode.ScreenSpaceOverlay ? _canvas.worldCamera : null;
+            if (visible && RectTransformUtility.ScreenPointToLocalPointInRectangle(_canvasRect, sp, uiCam, out Vector2 local))
                 rt.anchoredPosition = local;
         }
 
@@ -377,7 +394,7 @@ namespace BeyondTheBlue.UI
 
                 p.WorldPos += Vector3.up * (Time.unscaledDeltaTime * 0.95f);
                 float norm = p.Age / p.Duration;
-                float scale = norm < 0.14f ? Mathf.Lerp(0.6f, 1.18f, norm / 0.14f) : Mathf.Lerp(1.18f, 0.95f, (norm - 0.14f) / 0.86f);
+                float scale = norm < 0.14f ? Mathf.Lerp(0.65f, 1.18f, norm / 0.14f) : Mathf.Lerp(1.18f, 0.96f, (norm - 0.14f) / 0.86f);
                 p.Rect.localScale = Vector3.one * scale;
 
                 Color c = p.Label.color;
@@ -400,7 +417,6 @@ namespace BeyondTheBlue.UI
             if (battle == null || _canvas == null) return;
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6.5f);
 
-            // Smooth Boss HP + white catch-up trail (with EnemyUnits[0] fallback so bar always reaches 0 on death!)
             CombatUnitRuntime boss = GetFocusedBoss();
             if (boss != null && _bossHpFill != null)
             {
@@ -411,7 +427,6 @@ namespace BeyondTheBlue.UI
                 SetBarWidth(_bossHpTrail, Mathf.Max(_bossDisplayedHpRatio, _bossTrailHpRatio));
             }
 
-            // Always sync Phase Crystal colors (with clean else restore so crystals never stay stuck gold!)
             CombatUnitRuntime active = battle.ActiveUnit;
             bool isPlayerTurn = battle.CurrentState == BattleState.AwaitPlayerInput && active != null && active.Faction == UnitFaction.Player;
             SkillDefinitionSO previewSkill = isPlayerTurn ? ResolvePreviewSkill(active) : null;
@@ -437,15 +452,17 @@ namespace BeyondTheBlue.UI
                 if (_bossGuardPreview != null && _bossGuardPreview.gameObject.activeSelf)
                 {
                     Color gCol = pv.WillBreakGuard ? ColMolten : ColGold;
-                    gCol.a = Mathf.Lerp(0.45f, 0.95f, pulse);
+                    gCol.a = Mathf.Lerp(0.55f, 0.98f, pulse);
                     _bossGuardPreview.color = gCol;
                 }
 
                 if (_temperButtonBg != null && boss.IsPhased && battle.PendingTemperTier == 0 && active.CurrentMettle > 0)
-                    _temperButtonBg.color = Color.Lerp(new Color(0.28f, 0.22f, 0.10f, 0.96f), ColGold, pulse * 0.65f);
+                {
+                    _temperButtonBg.color = Color.Lerp(new Color(0.50f, 0.34f, 0.06f, 0.98f), ColGold, pulse * 0.85f);
+                    _temperButtonText.color = Color.Lerp(Color.white, Color.black, pulse * 0.75f);
+                }
             }
 
-            // Pulse ready Burst Cut-In rings cleanly
             bool battleOver = battle.CurrentState == BattleState.Victory || battle.CurrentState == BattleState.Defeat;
             for (int i = 0; i < _partyCards.Count && i < battle.PlayerUnits.Count; i++)
             {
@@ -454,7 +471,7 @@ namespace BeyondTheBlue.UI
                 if (ally.CanTriggerBurst && !battleOver)
                 {
                     card.BurstRing.color = Color.Lerp(ColGold, Color.white, pulse);
-                    card.BurstRing.transform.localScale = Vector3.one * Mathf.Lerp(0.97f, 1.05f, pulse);
+                    card.BurstRing.transform.localScale = Vector3.one * Mathf.Lerp(0.97f, 1.06f, pulse);
                 }
                 else
                 {
@@ -475,7 +492,7 @@ namespace BeyondTheBlue.UI
             StandaloneInputModule oldMod = es.GetComponent<StandaloneInputModule>();
             if (oldMod != null)
             {
-                oldMod.enabled = false; // Prevent Frame-1 InvalidOperationException!
+                oldMod.enabled = false;
                 Destroy(oldMod);
             }
             InputSystemUIInputModule uiMod = es.GetComponent<InputSystemUIInputModule>();
@@ -492,7 +509,9 @@ namespace BeyondTheBlue.UI
         private void BuildHudHierarchy()
         {
             _sprites = new AnimeUiSprites();
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _font = TMP_Settings.defaultFontAsset != null
+                ? TMP_Settings.defaultFontAsset
+                : Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
 
             var canvasGo = new GameObject("BeyondTheBlue_AnimeHUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             _canvas = canvasGo.GetComponent<Canvas>();
@@ -500,10 +519,11 @@ namespace BeyondTheBlue.UI
             _canvas.sortingOrder = 10;
             _canvasRect = canvasGo.GetComponent<RectTransform>();
 
+            // 1280x720 height-matched scaling keeps SDF typography ~2.2x larger and razor sharp even in docked Editor panes!
             var scaler = canvasGo.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.referenceResolution = new Vector2(1280f, 720f);
+            scaler.matchWidthOrHeight = 1.0f;
 
             _floatingLayer = CreateRect("FloatingPopups", _canvasRect);
             StretchFull(_floatingLayer);
@@ -520,87 +540,87 @@ namespace BeyondTheBlue.UI
 
         private void BuildTopBossPanel()
         {
-            RectTransform panel = CreatePanel("BossHudPanel", _canvasRect, ColBgDark, new Vector2(760f, 162f));
-            AnchorTopCenter(panel, new Vector2(0f, -18f));
+            RectTransform panel = CreatePanel("BossHudPanel", _canvasRect, ColBgDark, new Vector2(540f, 132f));
+            AnchorTopCenter(panel, new Vector2(0f, -10f));
 
-            Image topLine = CreateImage("TopStripe", panel, null, ColCrimson);
-            topLine.rectTransform.anchorMin = new Vector2(0f, 1f);
-            topLine.rectTransform.anchorMax = new Vector2(1f, 1f);
-            topLine.rectTransform.pivot = new Vector2(0.5f, 1f);
-            topLine.rectTransform.sizeDelta = new Vector2(-24f, 4f);
-            topLine.rectTransform.anchoredPosition = Vector2.zero;
+            Image topLine = CreateImage("TopStripe", panel, null, ColCrimsonBar);
+            SetAnchored(topLine.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-18f, 4f));
 
-            _bossNameText = CreateText("BossName", panel, "WARDEN VEYR", 20, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, truncateVertical: true);
-            SetAnchored(_bossNameText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -10f), new Vector2(455f, 28f));
+            // Row 1: Big crisp Boss Name + Phase Veil crystals
+            _bossNameText = CreateTmp("BossName", panel, "WARDEN VEYR", 21f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 16f);
+            SetAnchored(_bossNameText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -8f), new Vector2(290f, 26f));
 
-            _phaseLabelText = CreateText("PhaseLabel", panel, "PHASE VEIL:", 14, FontStyle.Bold, ColSkyCyan, TextAnchor.MiddleRight, truncateVertical: true);
-            SetAnchored(_phaseLabelText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-132f, -12f), new Vector2(145f, 26f));
+            _phaseLabelText = CreateTmp("PhaseLabel", panel, "VEIL (2)", 15f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineRight, autoSizeMin: 12f);
+            SetAnchored(_phaseLabelText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-108f, -9f), new Vector2(124f, 24f));
 
             for (int i = 0; i < 3; i++)
             {
                 Image crystal = CreateImage($"PhaseCrystal_{i}", panel, _sprites.HexCrystal, ColPipOff);
-                SetAnchored(crystal.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-22f - i * 34f, -10f), new Vector2(30f, 30f));
+                SetAnchored(crystal.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f - i * 30f, -8f), new Vector2(26f, 26f));
                 _phaseCrystals.Add(crystal);
             }
             _phaseCrystals.Reverse();
 
-            // Slanted 9-sliced Masked HP Bar (zero bleed at any ratio!)
-            RectTransform hpTrack = CreateSlantedMaskedBar("BossHpTrack", panel, new Vector2(20f, -46f), new Vector2(720f, 24f), new Color(0.14f, 0.08f, 0.12f, 0.96f));
-            _bossHpTrail = CreateSolidBarFill("HpTrail", hpTrack, new Color(1f, 0.92f, 0.85f, 0.72f));
-            _bossHpFill = CreateSolidBarFill("HpFill", hpTrack, ColCrimson);
-            _bossHpText = CreateText("BossHpText", panel, "11,500 / 11,500", 14, FontStyle.Bold, Color.white, TextAnchor.MiddleRight, truncateVertical: true);
-            SetAnchored(_bossHpText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -46f), new Vector2(700f, 24f));
+            // Row 2: Thick Slanted HP Bar with big crisp HP numbers
+            RectTransform hpTrack = CreateSlantedMaskedBar("BossHpTrack", panel, new Vector2(16f, -38f), new Vector2(508f, 24f), new Color(0.16f, 0.08f, 0.13f, 0.98f));
+            _bossHpTrail = CreateSolidBarFill("HpTrail", hpTrack, new Color(1f, 0.93f, 0.85f, 0.78f));
+            _bossHpFill = CreateSolidBarFill("HpFill", hpTrack, ColCrimsonBar);
 
-            // Slanted 9-sliced Masked Guard Bar + Live Flashing Preview Segment
-            RectTransform guardTrack = CreateSlantedMaskedBar("BossGuardTrack", panel, new Vector2(20f, -76f), new Vector2(720f, 16f), new Color(0.10f, 0.14f, 0.20f, 0.96f));
-            _bossGuardFill = CreateSolidBarFill("GuardFill", guardTrack, new Color(0.88f, 0.94f, 1f, 1f));
+            _bossHpText = CreateTmp("BossHpText", panel, "11,500 / 11,500", 16f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineRight, autoSizeMin: 13f);
+            _bossHpText.outlineWidth = 0.24f;
+            _bossHpText.outlineColor = new Color32(10, 12, 20, 245);
+            SetAnchored(_bossHpText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -38f), new Vector2(492f, 24f));
+
+            // Row 3: Slanted Guard Bar + Live Flashing Preview Segment
+            RectTransform guardTrack = CreateSlantedMaskedBar("BossGuardTrack", panel, new Vector2(16f, -66f), new Vector2(508f, 14f), new Color(0.11f, 0.16f, 0.24f, 0.98f));
+            _bossGuardFill = CreateSolidBarFill("GuardFill", guardTrack, new Color(0.92f, 0.96f, 1f, 1f));
             _bossGuardPreview = CreateSolidBarFill("GuardPreview", guardTrack, ColGold);
             _bossGuardPreview.gameObject.SetActive(false);
 
-            // Non-overlapping Guard (x=22..432) and Intent (x=444..738) labels
-            _bossGuardText = CreateText("BossGuardText", panel, "GUARD 80 / 80", 13, FontStyle.Bold, new Color(0.85f, 0.92f, 1f), TextAnchor.MiddleLeft, truncateVertical: true);
-            SetAnchored(_bossGuardText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(22f, -97f), new Vector2(410f, 22f));
+            // Row 4: Guard + Weaknesses on left (x=16..296), clean 20px gap, Next Intent on right (x=316..524)
+            _bossGuardText = CreateTmp("BossGuardText", panel, "GUARD 80/80  |  IRON / SOLAR / GALE", 14f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f);
+            SetAnchored(_bossGuardText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -84f), new Vector2(280f, 22f));
 
-            _bossIntentText = CreateText("BossIntent", panel, "NEXT: Meridian Flood", 13, FontStyle.Bold, ColGold, TextAnchor.MiddleRight, truncateVertical: true);
-            SetAnchored(_bossIntentText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-22f, -97f), new Vector2(294f, 22f));
+            _bossIntentText = CreateTmp("BossIntent", panel, "NEXT: Meridian Flood", 14f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineRight, autoSizeMin: 11f);
+            SetAnchored(_bossIntentText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -84f), new Vector2(208f, 22f));
 
-            _bossStatusText = CreateText("BossStatuses", panel, "Active Effects: None", 13, FontStyle.Normal, ColMuted, TextAnchor.MiddleLeft, truncateVertical: true);
-            SetAnchored(_bossStatusText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(22f, -124f), new Vector2(716f, 24f));
+            // Row 5: Bright High-Contrast Active Status Badges
+            _bossStatusText = CreateTmp("BossStatuses", panel, "STATUS: None", 13.5f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f);
+            SetAnchored(_bossStatusText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -106f), new Vector2(508f, 22f));
 
-            // Self-Explanatory Live Callout Banner right under Boss Panel
-            RectTransform warnRect = CreatePanel("BossWarningPill", _canvasRect, new Color(0.20f, 0.10f, 0.05f, 0.94f), new Vector2(700f, 36f));
-            AnchorTopCenter(warnRect, new Vector2(0f, -186f));
+            // High-Contrast Callout Pill right under Boss Panel
+            RectTransform warnRect = CreatePanel("BossWarningPill", _canvasRect, new Color(0.68f, 0.12f, 0.16f, 0.97f), new Vector2(540f, 34f));
+            AnchorTopCenter(warnRect, new Vector2(0f, -148f));
             _bossWarningBg = warnRect.GetComponent<Image>();
-            _bossWarningText = CreateText("WarningText", warnRect, "", 15, FontStyle.Bold, ColGold, TextAnchor.MiddleCenter, truncateVertical: true);
-            StretchFull(_bossWarningText.rectTransform);
+            _bossWarningText = CreateTmp("WarningText", warnRect, "", 16f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, autoSizeMin: 12f);
+            SetAnchored(_bossWarningText.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-20f, -4f));
             warnRect.gameObject.SetActive(false);
         }
 
         private void BuildLeftTurnOrderPanel()
         {
-            RectTransform panel = CreatePanel("TurnOrderPanel", _canvasRect, ColBgDark, new Vector2(236f, 290f));
-            SetAnchored(panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -18f), new Vector2(236f, 290f));
+            RectTransform panel = CreatePanel("TurnOrderPanel", _canvasRect, ColBgDark, new Vector2(216f, 218f));
+            SetAnchored(panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -10f), new Vector2(216f, 218f));
 
-            Text hdr = CreateText("Hdr", panel, "TURN ORDER", 15, FontStyle.Bold, ColSkyCyan, TextAnchor.MiddleLeft, truncateVertical: true);
-            SetAnchored(hdr.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(208f, 24f));
+            TextMeshProUGUI hdr = CreateTmp("Hdr", panel, "TURN ORDER", 15f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(hdr.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -6f), new Vector2(192f, 24f));
 
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 4; i++)
             {
-                RectTransform row = CreatePanel($"TurnRow_{i}", panel, ColBgCard, new Vector2(212f, 44f));
-                SetAnchored(row, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -42f - i * 48f), new Vector2(212f, 44f));
+                RectTransform row = CreatePanel($"TurnRow_{i}", panel, ColBgCard, new Vector2(196f, 40f));
+                SetAnchored(row, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -34f - i * 44f), new Vector2(196f, 40f));
 
                 Image stripe = CreateImage("Stripe", row, null, ColSkyCyan);
-                SetAnchored(stripe.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(4f, 0f), new Vector2(6f, -8f));
+                SetAnchored(stripe.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(5f, 0f), new Vector2(4f, -14f));
 
-                Text tag = CreateText("Tag", row, i == 0 ? "NOW" : $"#{i + 1}", 12, FontStyle.Bold, ColGold, TextAnchor.MiddleLeft, truncateVertical: true);
-                SetAnchored(tag.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(16f, 0f), new Vector2(40f, 24f));
+                TextMeshProUGUI tag = CreateTmp("Tag", row, i == 0 ? "NOW" : $"#{i + 1}", 13f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f);
+                SetAnchored(tag.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(44f, 24f));
 
-                // Strictly non-overlapping: Name x=[58..154], AV x=[158..202]
-                Text name = CreateText("Name", row, "Unit", 13, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, truncateVertical: true);
-                SetAnchored(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(58f, 0f), new Vector2(96f, 24f));
+                TextMeshProUGUI name = CreateTmp("Name", row, "Unit", 15f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12f);
+                SetAnchored(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(58f, 0f), new Vector2(102f, 24f));
 
-                Text av = CreateText("AV", row, "0", 12, FontStyle.Normal, ColMuted, TextAnchor.MiddleRight, truncateVertical: true);
-                SetAnchored(av.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-10f, 0f), new Vector2(42f, 24f));
+                TextMeshProUGUI av = CreateTmp("AV", row, "0", 13.5f, FontStyles.Bold, ColTextSoft, TextAlignmentOptions.MidlineRight, autoSizeMin: 11f);
+                SetAnchored(av.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-8f, 0f), new Vector2(30f, 24f));
 
                 _turnSlots.Add(new TurnSlotWidget { Root = row.gameObject, Bg = row.GetComponent<Image>(), FactionBar = stripe, TagText = tag, NameText = name, AvText = av });
             }
@@ -608,83 +628,79 @@ namespace BeyondTheBlue.UI
 
         private void BuildTopRightToolbarAndLog()
         {
-            RectTransform bar = CreatePanel("TopRightBar", _canvasRect, ColBgDark, new Vector2(360f, 54f));
-            SetAnchored(bar, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-18f, -18f), new Vector2(360f, 54f));
+            RectTransform bar = CreatePanel("TopRightBar", _canvasRect, ColBgDark, new Vector2(296f, 44f));
+            SetAnchored(bar, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -10f), new Vector2(296f, 44f));
 
-            CreateActionButton("BtnFruits", bar, "Fruits [F]", new Vector2(-130f, 0f), new Vector2(82f, 34f), ColBgCardActive, ToggleFruitModal);
-            CreateActionButton("BtnGacha", bar, "Gacha [G]", new Vector2(-42f, 0f), new Vector2(82f, 34f), ColBgCardActive, ToggleGachaModal);
-            CreateActionButton("BtnLog", bar, "Log [L]", new Vector2(46f, 0f), new Vector2(78f, 34f), ColBgCardActive, () => { if (_logPanel != null) _logPanel.SetActive(!_logPanel.activeSelf); });
-            CreateActionButton("BtnReset", bar, "Reset", new Vector2(130f, 0f), new Vector2(74f, 34f), new Color(0.42f, 0.14f, 0.18f, 0.95f), () => { if (battle != null) battle.RestartBattle(); });
+            CreateActionButton("BtnFruits", bar, "Fruits [F]", new Vector2(-106f, 0f), new Vector2(72f, 30f), ColBgCardActive, ToggleFruitModal, 13f);
+            CreateActionButton("BtnGacha", bar, "Gacha [G]", new Vector2(-30f, 0f), new Vector2(72f, 30f), ColBgCardActive, ToggleGachaModal, 13f);
+            CreateActionButton("BtnLog", bar, "Log [L]", new Vector2(42f, 0f), new Vector2(64f, 30f), ColBgCardActive, () => { if (_logPanel != null) _logPanel.SetActive(!_logPanel.activeSelf); }, 13f);
+            CreateActionButton("BtnReset", bar, "Reset", new Vector2(110f, 0f), new Vector2(62f, 30f), new Color(0.58f, 0.16f, 0.20f, 0.98f), () => { if (battle != null) battle.RestartBattle(); }, 13f);
 
-            // Clipped Collapsible Combat Log (RectMask2D prevents text spilling outside!)
-            RectTransform logRect = CreatePanel("CombatLogPanel", _canvasRect, ColBgDark, new Vector2(420f, 224f));
-            SetAnchored(logRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-18f, -80f), new Vector2(420f, 224f));
+            RectTransform logRect = CreatePanel("CombatLogPanel", _canvasRect, ColBgDark, new Vector2(360f, 210f));
+            SetAnchored(logRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -60f), new Vector2(360f, 210f));
             logRect.gameObject.AddComponent<RectMask2D>();
-            _logBodyText = CreateText("LogText", logRect, "", 13, FontStyle.Normal, new Color(0.86f, 0.92f, 0.98f), TextAnchor.UpperLeft, truncateVertical: true);
-            SetAnchored(_logBodyText.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-24f, -20f));
+            _logBodyText = CreateTmp("LogText", logRect, "", 13.5f, FontStyles.Normal, ColTextIce, TextAlignmentOptions.TopLeft, wrap: true);
+            SetAnchored(_logBodyText.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-20f, -16f));
             _logPanel = logRect.gameObject;
             _logPanel.SetActive(false);
         }
 
         private void BuildBottomLeftPartyPanel()
         {
-            // Sized cleanly for up to 4 cards (4 * 204 + 3 * 8 = 840px) — never collides with 780px CommandDeck even on 16:10!
+            // 3 cards x 176px + 12px gaps = 540px (fits comfortably on 16:10 alongside 566px CommandDeck!)
             RectTransform container = CreateRect("PartyPanel", _canvasRect);
-            SetAnchored(container, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(18f, 18f), new Vector2(844f, 186f));
+            SetAnchored(container, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(12f, 12f), new Vector2(730f, 132f));
 
             string[] hotkeys = { "Q", "E", "R", "T" };
             for (int i = 0; i < 4; i++)
             {
                 int slotIdx = i;
-                RectTransform card = CreatePanel($"PartyCard_{i}", container, ColBgDark, new Vector2(204f, 182f));
-                SetAnchored(card, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(i * 212f, 0f), new Vector2(204f, 182f));
+                RectTransform card = CreatePanel($"PartyCard_{i}", container, ColBgDark, new Vector2(176f, 126f));
+                SetAnchored(card, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(i * 182f, 0f), new Vector2(176f, 126f));
 
                 Image accent = CreateImage("Accent", card, null, ColSkyCyan);
-                SetAnchored(accent.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-14f, 4f));
+                SetAnchored(accent.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-12f, 4f));
 
-                Text name = CreateText("Name", card, "Hero", 16, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, truncateVertical: true);
-                SetAnchored(name.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -10f), new Vector2(180f, 24f));
+                TextMeshProUGUI name = CreateTmp("Name", card, "Hero", 17f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 13f);
+                SetAnchored(name.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f, -8f), new Vector2(156f, 22f));
 
-                Text path = CreateText("Path", card, "UNBITTEN", 11, FontStyle.Bold, ColGold, TextAnchor.MiddleLeft, truncateVertical: true);
-                SetAnchored(path.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -34f), new Vector2(180f, 18f));
+                TextMeshProUGUI path = CreateTmp("Path", card, "UNBITTEN", 12.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 10.5f);
+                SetAnchored(path.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f, -31f), new Vector2(104f, 18f));
 
-                // Masked slanted HP bar (x=[12..126], cleanly clear of circular Burst button at x=[132..194]!)
-                RectTransform hpTrack = CreateSlantedMaskedBar("HpTrack", card, new Vector2(12f, -60f), new Vector2(114f, 14f), new Color(0.08f, 0.12f, 0.16f, 0.96f));
+                RectTransform hpTrack = CreateSlantedMaskedBar("HpTrack", card, new Vector2(10f, -53f), new Vector2(98f, 14f), new Color(0.10f, 0.15f, 0.22f, 0.98f));
                 Image hpFill = CreateSolidBarFill("HpFill", hpTrack, ColEmerald);
-                Text hpText = CreateText("HpText", card, "2800 / 2800", 12, FontStyle.Bold, new Color(0.84f, 0.96f, 0.90f), TextAnchor.MiddleLeft, truncateVertical: true);
-                SetAnchored(hpText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -78f), new Vector2(116f, 18f));
 
-                Text mtLbl = CreateText("MtLbl", card, "METTLE", 10, FontStyle.Bold, ColMuted, TextAnchor.MiddleLeft, truncateVertical: true);
-                SetAnchored(mtLbl.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -104f), new Vector2(60f, 14f));
+                TextMeshProUGUI hpText = CreateTmp("HpText", card, "2,800 / 2,800", 13.5f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f);
+                SetAnchored(hpText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f, -69f), new Vector2(104f, 18f));
 
                 var pips = new List<Image>();
                 for (int p = 0; p < 5; p++)
                 {
                     Image pip = CreateImage($"MtPip_{p}", card, _sprites.DiamondPip, ColPipOff);
-                    SetAnchored(pip.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f + p * 22f, -122f), new Vector2(19f, 19f));
+                    SetAnchored(pip.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f + p * 19f, -91f), new Vector2(17f, 17f));
                     pips.Add(pip);
                 }
 
-                RectTransform enTrack = CreateSlantedMaskedBar("EnergyTrack", card, new Vector2(12f, -152f), new Vector2(114f, 10f), new Color(0.10f, 0.12f, 0.18f, 0.96f));
+                RectTransform enTrack = CreateSlantedMaskedBar("EnergyTrack", card, new Vector2(10f, -112f), new Vector2(98f, 8f), new Color(0.12f, 0.14f, 0.22f, 0.98f));
                 Image enFill = CreateSolidBarFill("EnergyFill", enTrack, ColGold);
 
-                // Clean Circular Burst Button nestled inside BurstRing (no octagonal corners poking out!)
+                // Big crisp circular Burst button nestled cleanly inside BurstRing
                 RectTransform burstWrap = CreateRect("BurstWrap", card);
-                SetAnchored(burstWrap, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-10f, -10f), new Vector2(62f, 62f));
+                SetAnchored(burstWrap, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-8f, 16f), new Vector2(54f, 54f));
 
                 Button bBtn = CreateCircleButton("BurstBtn", burstWrap, ColBgCard, () =>
                 {
                     if (battle != null && slotIdx < battle.PlayerUnits.Count)
                         battle.TryEnqueueBurst(battle.PlayerUnits[slotIdx]);
                 });
-                SetAnchored(bBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(50f, 50f));
+                SetAnchored(bBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(44f, 44f));
 
-                // Ring sits ON TOP of the circle button (raycastTarget=false) cleanly framing the perimeter!
                 Image ring = CreateImage("BurstRing", burstWrap, _sprites.BurstRing, ColPipOff);
                 StretchFull(ring.rectTransform);
 
-                Text bTxt = CreateText("BurstTxt", bBtn.GetComponent<RectTransform>(), $"[{hotkeys[i]}]\n40%", 11, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-                StretchFull(bTxt.rectTransform);
+                TextMeshProUGUI bTxt = CreateTmp("BurstTxt", bBtn.GetComponent<RectTransform>(), $"{hotkeys[i]}\n50%", 14f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, wrap: true, autoSizeMin: 10.5f);
+                bTxt.lineSpacing = -4f;
+                SetAnchored(bTxt.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-8f, -6f));
 
                 card.gameObject.SetActive(false);
                 _partyCards.Add(new PartyCardWidget
@@ -709,71 +725,77 @@ namespace BeyondTheBlue.UI
         private void BuildBottomRightCommandDeck()
         {
             RectTransform deck = CreateRect("CommandDeck", _canvasRect);
-            SetAnchored(deck, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-18f, 18f), new Vector2(780f, 286f));
+            SetAnchored(deck, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-12f, 12f), new Vector2(566f, 208f));
 
-            // 1. Live Skill Preview Card (hidden cleanly when not player's turn!)
-            RectTransform previewPanel = CreatePanel("SkillPreviewPanel", deck, ColBgDark, new Vector2(780f, 100f));
-            SetAnchored(previewPanel, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(780f, 100f));
+            // 1. Sleek High-Contrast Skill Preview Strip (66px tall, crisp 2-row readout)
+            RectTransform previewPanel = CreatePanel("SkillPreviewPanel", deck, ColBgDark, new Vector2(566f, 66f));
+            SetAnchored(previewPanel, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(566f, 66f));
             previewPanel.gameObject.AddComponent<RectMask2D>();
             _skillPreviewRoot = previewPanel.gameObject;
 
-            _previewTitleText = CreateText("PreviewTitle", previewPanel, "Hover a skill to preview exact damage & Veil/Guard break", 15, FontStyle.Bold, ColSkyCyan, TextAnchor.MiddleLeft, truncateVertical: true);
-            SetAnchored(_previewTitleText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(16f, -6f), new Vector2(-32f, 22f));
+            _previewAccentBar = CreateImage("PreviewStripe", previewPanel, null, ColSkyCyan);
+            SetAnchored(_previewAccentBar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(5f, 0f), new Vector2(4f, -18f));
 
-            _previewDescText = CreateText("PreviewDesc", previewPanel, "", 13, FontStyle.Normal, new Color(0.88f, 0.93f, 0.99f), TextAnchor.UpperLeft, truncateVertical: true);
-            SetAnchored(_previewDescText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(16f, -30f), new Vector2(-32f, 36f));
+            _previewTitleText = CreateTmp("PreviewTitle", previewPanel, "MERIDIAN CLEAVER", 17f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 13f);
+            SetAnchored(_previewTitleText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -6f), new Vector2(236f, 24f));
 
-            _previewStatsText = CreateText("PreviewStats", previewPanel, "", 14, FontStyle.Bold, ColGold, TextAnchor.MiddleLeft, truncateVertical: true);
-            SetAnchored(_previewStatsText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(16f, 8f), new Vector2(-32f, 22f));
+            _previewStatsText = CreateTmp("PreviewStats", previewPanel, "", 15f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineRight, autoSizeMin: 11.5f);
+            SetAnchored(_previewStatsText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -6f), new Vector2(300f, 24f));
 
-            // 2. Main Interactive Command Panel
-            RectTransform cmd = CreatePanel("ActiveCommandPanel", deck, ColBgDark, new Vector2(780f, 178f));
-            SetAnchored(cmd, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(780f, 178f));
+            _previewDescText = CreateTmp("PreviewDesc", previewPanel, "", 13.5f, FontStyles.Normal, ColTextIce, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 11.5f);
+            _previewDescText.maxVisibleLines = 2;
+            SetAnchored(_previewDescText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(14f, -31f), new Vector2(-26f, 32f));
+
+            // 2. Main Interactive Command Panel (136px tall)
+            RectTransform cmd = CreatePanel("ActiveCommandPanel", deck, ColBgDark, new Vector2(566f, 136f));
+            SetAnchored(cmd, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(566f, 136f));
             _commandRoot = cmd.gameObject;
 
-            _activeHeroLabel = CreateText("ActiveHero", cmd, "ACTIVE: SORAIA KAEL", 15, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, truncateVertical: true);
-            SetAnchored(_activeHeroLabel.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -12f), new Vector2(226f, 26f));
+            _activeHeroLabel = CreateTmp("ActiveHero", cmd, "SORAIA KAEL", 17f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 13f);
+            SetAnchored(_activeHeroLabel.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -8f), new Vector2(138f, 26f));
 
-            Text spLbl = CreateText("SpLabel", cmd, "SP", 13, FontStyle.Bold, ColSkyCyan, TextAnchor.MiddleRight, truncateVertical: true);
-            SetAnchored(spLbl.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(246f, -13f), new Vector2(30f, 24f));
+            TextMeshProUGUI spLbl = CreateTmp("SpLabel", cmd, "SP", 14f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineRight);
+            SetAnchored(spLbl.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(150f, -9f), new Vector2(26f, 24f));
 
             for (int i = 0; i < BattleConstants.MaxSquadSP; i++)
             {
                 Image spPip = CreateImage($"SpPip_{i}", cmd, _sprites.DiamondPip, ColSkyCyan);
-                SetAnchored(spPip.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(284f + i * 25f, -14f), new Vector2(22f, 22f));
+                SetAnchored(spPip.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(182f + i * 21f, -11f), new Vector2(19f, 19f));
                 _spPips.Add(spPip);
             }
 
             // Prominent [SHIFT] TEMPER Power Toggle
             _temperButton = CreatePanelButton("TemperToggleBtn", cmd, ColBgCardActive, () => { if (battle != null) battle.CycleTemperTier(); });
-            SetAnchored(_temperButton.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-14f, -8f), new Vector2(336f, 38f));
+            SetAnchored(_temperButton.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-10f, -6f), new Vector2(262f, 32f));
             _temperButtonBg = _temperButton.GetComponent<Image>();
-            _temperButtonText = CreateText("TemperText", _temperButton.GetComponent<RectTransform>(), "[SHIFT] TEMPER: OFF", 13, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, truncateVertical: true);
-            StretchFull(_temperButtonText.rectTransform);
+            _temperButtonText = CreateTmp("TemperText", _temperButton.GetComponent<RectTransform>(), "[SHIFT] TEMPER: OFF", 14f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, autoSizeMin: 11f);
+            SetAnchored(_temperButtonText.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-12f, -2f));
 
-            // 4 Skill Cards (4 * 181 + 3 * 8 + 32 = 780px exact fit!)
-            string[] slotTags = { "BASIC", "STYLE", "FRUIT / OATH", "BURST" };
+            // 4 Skill Cards (4 * 132 + 3 * 6 + 20 = 566px exact!)
+            string[] slotTags = { "BASIC", "STYLE", "FRUIT", "BURST" };
             for (int i = 0; i < 4; i++)
             {
                 int slotNum = i + 1;
                 Button btn = CreatePanelButton($"SkillBtn_{slotNum}", cmd, ColBgCard, () => { if (battle != null) battle.SubmitPlayerSkill(slotNum); });
                 RectTransform brt = btn.GetComponent<RectTransform>();
-                SetAnchored(brt, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(16f + i * 189f, 14f), new Vector2(181f, 108f));
+                SetAnchored(brt, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(10f + i * 138f, 10f), new Vector2(132f, 84f));
 
                 Image topAccent = CreateImage("TopAccent", brt, null, i == 3 ? ColGold : ColSkyCyan);
-                SetAnchored(topAccent.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-14f, 4f));
+                SetAnchored(topAccent.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-10f, 4f));
 
-                Text keyBadge = CreateText("KeyBadge", brt, $"[{slotNum}] {slotTags[i]}", 11, FontStyle.Bold, ColMuted, TextAnchor.MiddleLeft, truncateVertical: true);
-                SetAnchored(keyBadge.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(12f, -8f), new Vector2(-24f, 18f));
+                TextMeshProUGUI keyBadge = CreateTmp("KeyBadge", brt, $"[{slotNum}] {slotTags[i]}", 12.5f, FontStyles.Bold, ColTextSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 10.5f);
+                SetAnchored(keyBadge.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(8f, -6f), new Vector2(-16f, 18f));
 
-                Text skillName = CreateText("SkillName", brt, "Skill", 15, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, truncateVertical: true);
-                SetAnchored(skillName.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 2f), new Vector2(-24f, 40f));
+                TextMeshProUGUI skillName = CreateTmp("SkillName", brt, "Skill", 15.5f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, wrap: true, autoSizeMin: 12f);
+                skillName.maxVisibleLines = 2;
+                skillName.lineSpacing = -6f;
+                SetAnchored(skillName.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(-16f, 36f));
 
-                Text costTxt = CreateText("CostText", brt, "+1 SP", 12, FontStyle.Bold, ColSkyCyan, TextAnchor.MiddleLeft, truncateVertical: true);
-                SetAnchored(costTxt.rectTransform, new Vector2(0f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(12f, 8f), new Vector2(-12f, 20f));
+                TextMeshProUGUI costTxt = CreateTmp("CostText", brt, "+1 SP", 13.5f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f);
+                SetAnchored(costTxt.rectTransform, new Vector2(0f, 0f), new Vector2(0.52f, 0f), new Vector2(0f, 0f), new Vector2(8f, 5f), new Vector2(-8f, 18f));
 
-                Text subTag = CreateText("SubTag", brt, "", 11, FontStyle.Bold, ColGold, TextAnchor.MiddleRight, truncateVertical: true);
-                SetAnchored(subTag.rectTransform, new Vector2(0.5f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-12f, 8f), new Vector2(-12f, 20f));
+                TextMeshProUGUI subTag = CreateTmp("SubTag", brt, "", 12.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineRight, autoSizeMin: 10.5f);
+                SetAnchored(subTag.rectTransform, new Vector2(0.48f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-8f, 5f), new Vector2(-8f, 18f));
 
                 var hover = btn.gameObject.AddComponent<UiHoverRelay>();
                 hover.OnHoverEnter += () => { _hoveredSkillSlot = slotNum; RefreshLivePreview(); };
@@ -791,27 +813,26 @@ namespace BeyondTheBlue.UI
                 };
             }
 
-            RectTransform waitRect = CreatePanel("WaitingBanner", deck, ColBgDark, new Vector2(780f, 90f));
-            SetAnchored(waitRect, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(780f, 90f));
-            _waitingBannerText = CreateText("WaitTxt", waitRect, "ENEMY ACTING -- Tap any glowing [Q / E / R] Burst button to cut in!", 16, FontStyle.Bold, ColGold, TextAnchor.MiddleCenter, truncateVertical: true);
-            StretchFull(_waitingBannerText.rectTransform);
+            RectTransform waitRect = CreatePanel("WaitingBanner", deck, ColBgDark, new Vector2(566f, 64f));
+            SetAnchored(waitRect, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(566f, 64f));
+            _waitingBannerText = CreateTmp("WaitTxt", waitRect, "ACTION IN PROGRESS — Press glowing [Q / E / R] to Cut-In!", 16f, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, autoSizeMin: 13f);
+            SetAnchored(_waitingBannerText.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-20f, -8f));
             _waitingBannerRoot = waitRect.gameObject;
             _waitingBannerRoot.SetActive(false);
         }
 
         private void BuildFruitSwapperModal()
         {
-            // Sized cleanly for up to 4 allies & up to 4 fruits without clipping!
-            RectTransform modal = CreatePanel("FruitSwapperModal", _canvasRect, new Color(0.04f, 0.07f, 0.13f, 0.96f), new Vector2(700f, 386f));
-            SetAnchored(modal, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(700f, 386f));
+            RectTransform modal = CreatePanel("FruitSwapperModal", _canvasRect, new Color(0.04f, 0.07f, 0.13f, 0.97f), new Vector2(640f, 360f));
+            SetAnchored(modal, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(640f, 360f));
 
-            Text hdr = CreateText("Hdr", modal, "MODEL-C LIVE DRIFTFRUIT SWAPPER (Player Turn Only)", 17, FontStyle.Bold, ColSkyCyan, TextAnchor.MiddleLeft, truncateVertical: true);
-            SetAnchored(hdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(20f, -14f), new Vector2(-90f, 30f));
+            TextMeshProUGUI hdr = CreateTmp("Hdr", modal, "DRIFTFRUIT SWAPPER (Player Turn Only)", 18f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft, autoSizeMin: 14f);
+            SetAnchored(hdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(18f, -12f), new Vector2(-72f, 28f));
 
-            CreateActionButton("CloseFruit", modal, "X", new Vector2(316f, 165f), new Vector2(36f, 32f), ColCrimson, () => _fruitModal.SetActive(false));
+            CreateActionButton("CloseFruit", modal, "X", new Vector2(292f, 154f), new Vector2(34f, 30f), ColCrimsonBar, () => _fruitModal.SetActive(false), 15f);
 
             _fruitModalContent = CreateRect("Content", modal);
-            SetAnchored(_fruitModalContent, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), new Vector2(0f, -22f), new Vector2(-32f, -68f));
+            SetAnchored(_fruitModalContent, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), new Vector2(0f, -20f), new Vector2(-28f, -62f));
             _fruitModalContent.gameObject.AddComponent<RectMask2D>();
 
             _fruitModal = modal.gameObject;
@@ -820,26 +841,26 @@ namespace BeyondTheBlue.UI
 
         private void BuildGachaModal()
         {
-            RectTransform modal = CreatePanel("GachaModal", _canvasRect, new Color(0.04f, 0.07f, 0.13f, 0.96f), new Vector2(700f, 470f));
-            SetAnchored(modal, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(700f, 470f));
+            RectTransform modal = CreatePanel("GachaModal", _canvasRect, new Color(0.04f, 0.07f, 0.13f, 0.97f), new Vector2(650f, 440f));
+            SetAnchored(modal, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(650f, 440f));
 
-            Text hdr = CreateText("Hdr", modal, "HORIZON GATE -- MODEL-C DUAL-TRACK GACHA TESTER", 17, FontStyle.Bold, ColGold, TextAnchor.MiddleLeft, truncateVertical: true);
-            SetAnchored(hdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(20f, -14f), new Vector2(-90f, 30f));
-            CreateActionButton("CloseGacha", modal, "X", new Vector2(316f, 207f), new Vector2(36f, 32f), ColCrimson, () => _gachaModal.SetActive(false));
+            TextMeshProUGUI hdr = CreateTmp("Hdr", modal, "HORIZON GATE — MODEL-C GACHA TESTER", 18f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 14f);
+            SetAnchored(hdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(18f, -12f), new Vector2(-72f, 28f));
+            CreateActionButton("CloseGacha", modal, "X", new Vector2(297f, 194f), new Vector2(34f, 30f), ColCrimsonBar, () => _gachaModal.SetActive(false), 15f);
 
-            _gachaHeaderInfo = CreateText("GachaInfo", modal, "", 13, FontStyle.Bold, new Color(0.86f, 0.94f, 1f), TextAnchor.UpperLeft, truncateVertical: true);
-            SetAnchored(_gachaHeaderInfo.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(20f, -50f), new Vector2(-40f, 64f));
+            _gachaHeaderInfo = CreateTmp("GachaInfo", modal, "", 14f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 12f);
+            SetAnchored(_gachaHeaderInfo.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(18f, -46f), new Vector2(-36f, 54f));
 
-            CreateActionButton("Pull1", modal, "Pull x1 (160)", new Vector2(-240f, 94f), new Vector2(146f, 38f), ColBgCardActive, () => DoTestPull(1));
-            CreateActionButton("Pull10", modal, "Pull x10 (1600)", new Vector2(-80f, 94f), new Vector2(154f, 38f), new Color(0.76f, 0.48f, 0.08f, 0.98f), () => DoTestPull(10));
-            CreateActionButton("AddGems", modal, "+16,000 Gems", new Vector2(82f, 94f), new Vector2(146f, 38f), ColBgCardActive, () => { if (_saveData != null) { _saveData.Gems += 16000; _economyService.Save(_saveData); RefreshGachaModal(); } });
-            CreateActionButton("ResetSave", modal, "Reset Save", new Vector2(236f, 94f), new Vector2(132f, 38f), new Color(0.42f, 0.14f, 0.18f, 0.95f), () => { _economyService.ResetSave(); _saveData = _economyService.Load(); _lastPullResults.Clear(); RefreshGachaModal(); });
+            CreateActionButton("Pull1", modal, "Pull x1 (160)", new Vector2(-228f, 94f), new Vector2(138f, 36f), ColBgCardActive, () => DoTestPull(1), 14f);
+            CreateActionButton("Pull10", modal, "Pull x10 (1600)", new Vector2(-76f, 94f), new Vector2(146f, 36f), new Color(0.80f, 0.50f, 0.08f, 0.98f), () => DoTestPull(10), 14f);
+            CreateActionButton("AddGems", modal, "+16,000 Gems", new Vector2(78f, 94f), new Vector2(140f, 36f), ColBgCardActive, () => { if (_saveData != null) { _saveData.Gems += 16000; _economyService.Save(_saveData); RefreshGachaModal(); } }, 14f);
+            CreateActionButton("ResetSave", modal, "Reset Save", new Vector2(224f, 94f), new Vector2(126f, 36f), new Color(0.56f, 0.16f, 0.20f, 0.98f), () => { _economyService.ResetSave(); _saveData = _economyService.Load(); _lastPullResults.Clear(); RefreshGachaModal(); }, 14f);
 
-            RectTransform resPanel = CreatePanel("ResultsBg", modal, ColBgCard, new Vector2(660f, 266f));
-            SetAnchored(resPanel, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(660f, 266f));
+            RectTransform resPanel = CreatePanel("ResultsBg", modal, ColBgCard, new Vector2(614f, 250f));
+            SetAnchored(resPanel, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(614f, 250f));
             resPanel.gameObject.AddComponent<RectMask2D>();
-            _gachaResultsText = CreateText("ResultsTxt", resPanel, "Hit Pull x10 to test independent 5* Character (70) & non-dupe 5* Fruit (80) pity!", 14, FontStyle.Normal, Color.white, TextAnchor.UpperLeft, truncateVertical: true);
-            SetAnchored(_gachaResultsText.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-24f, -20f));
+            _gachaResultsText = CreateTmp("ResultsTxt", resPanel, "Hit Pull x10 to test independent 5* Hero (70) & non-dupe 5* Fruit (80) pity!", 14.5f, FontStyles.Normal, Color.white, TextAlignmentOptions.TopLeft, wrap: true);
+            SetAnchored(_gachaResultsText.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-24f, -18f));
 
             _gachaModal = modal.gameObject;
             _gachaModal.SetActive(false);
@@ -847,27 +868,26 @@ namespace BeyondTheBlue.UI
 
         private void BuildBattleEndOverlay()
         {
-            // Full-screen dim raycast blocker so background combat buttons can't be clicked behind end screen!
             var blocker = new GameObject("BattleEndOverlayRoot", typeof(RectTransform), typeof(Image));
             blocker.transform.SetParent(_canvasRect, false);
             var blockerRt = blocker.GetComponent<RectTransform>();
             StretchFull(blockerRt);
-            blocker.GetComponent<Image>().color = new Color(0.02f, 0.03f, 0.06f, 0.62f);
+            blocker.GetComponent<Image>().color = new Color(0.02f, 0.03f, 0.06f, 0.68f);
 
-            RectTransform overlay = CreatePanel("BattleEndCard", blockerRt, new Color(0.04f, 0.06f, 0.12f, 0.96f), new Vector2(580f, 224f));
-            SetAnchored(overlay, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(580f, 224f));
+            RectTransform overlay = CreatePanel("BattleEndCard", blockerRt, new Color(0.04f, 0.06f, 0.12f, 0.98f), new Vector2(540f, 210f));
+            SetAnchored(overlay, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(540f, 210f));
 
-            _endTitleText = CreateText("EndTitle", overlay, "VICTORY!", 26, FontStyle.Bold, ColGold, TextAnchor.MiddleCenter, truncateVertical: true);
-            SetAnchored(_endTitleText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(-32f, 44f));
+            _endTitleText = CreateTmp("EndTitle", overlay, "VICTORY!", 26f, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, autoSizeMin: 20f);
+            SetAnchored(_endTitleText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(-32f, 40f));
 
-            _endSubtitleText = CreateText("EndSub", overlay, "", 15, FontStyle.Normal, Color.white, TextAnchor.MiddleCenter, truncateVertical: true);
-            SetAnchored(_endSubtitleText.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(-40f, 52f));
+            _endSubtitleText = CreateTmp("EndSub", overlay, "", 16f, FontStyles.Normal, Color.white, TextAlignmentOptions.Center, wrap: true, autoSizeMin: 13f);
+            SetAnchored(_endSubtitleText.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(-40f, 54f));
 
-            CreateActionButton("PlayAgain", overlay, "PLAY AGAIN", new Vector2(0f, -64f), new Vector2(210f, 48f), new Color(0.84f, 0.54f, 0.10f, 0.98f), () =>
+            CreateActionButton("PlayAgain", overlay, "PLAY AGAIN", new Vector2(0f, -60f), new Vector2(200f, 44f), new Color(0.86f, 0.56f, 0.10f, 0.98f), () =>
             {
                 _endOverlayRoot.SetActive(false);
                 if (battle != null) battle.RestartBattle();
-            });
+            }, 17f);
 
             _endOverlayRoot = blocker;
             _endOverlayRoot.SetActive(false);
@@ -909,29 +929,29 @@ namespace BeyondTheBlue.UI
                 CombatUnitRuntime ally = battle.PlayerUnits[r];
                 if (ally == null || ally.CharacterDef == null) continue;
 
-                RectTransform row = CreatePanel($"FruitRow_{r}", _fruitModalContent, ColBgCard, new Vector2(656f, 66f));
-                SetAnchored(row, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -8f - r * 74f), new Vector2(656f, 66f));
+                RectTransform row = CreatePanel($"FruitRow_{r}", _fruitModalContent, ColBgCard, new Vector2(604f, 64f));
+                SetAnchored(row, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f - r * 70f), new Vector2(604f, 64f));
 
-                Text name = CreateText("HeroName", row, ally.DisplayName, 14, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, truncateVertical: true);
-                SetAnchored(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(124f, 30f));
+                TextMeshProUGUI name = CreateTmp("HeroName", row, ally.DisplayName, 16f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 13f);
+                SetAnchored(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(126f, 28f));
 
                 if (!ally.CharacterDef.CanEquipFruit)
                 {
-                    Text locked = CreateText("Locked", row, $"PURE UNBITTEN (Refuses Driftfruits - {ally.MaxMettle} Max MT)", 13, FontStyle.Bold, ColGold, TextAnchor.MiddleLeft, truncateVertical: true);
-                    SetAnchored(locked.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 0.5f), new Vector2(146f, 0f), new Vector2(-160f, 30f));
+                    TextMeshProUGUI locked = CreateTmp("Locked", row, $"PURE UNBITTEN (Refuses Fruits • {ally.MaxMettle} Max MT)", 14.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12f);
+                    SetAnchored(locked.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 0.5f), new Vector2(144f, 0f), new Vector2(-156f, 28f));
                 }
                 else
                 {
-                    // Dynamic button width fits Unbitten + up to 4 test fruits cleanly inside remaining 502px!
                     int fruitCount = battle.AvailableTestFruits != null ? Mathf.Min(4, battle.AvailableTestFruits.Count) : 0;
                     int totalButtons = 1 + fruitCount;
-                    float gap = 8f;
+                    float gap = 6f;
                     float startX = 144f;
-                    float availW = 656f - startX - 12f;
-                    float btnW = Mathf.Min(110f, (availW - gap * (totalButtons - 1)) / Mathf.Max(1, totalButtons));
+                    float availW = 604f - startX - 10f;
+                    float btnW = Mathf.Min(108f, (availW - gap * (totalButtons - 1)) / Mathf.Max(1, totalButtons));
 
                     Button unbBtn = CreateLeftAnchoredButton("BtnUnb", row, "Unbitten", startX, btnW, 38f,
-                        ally.IsUnbitten ? ColGold : ColBgCardActive, () => { battle.SwapUnitFruitLive(ally, null); RebuildFruitSwapperRows(); });
+                        ally.IsUnbitten ? ColGold : ColBgCardActive, ally.IsUnbitten ? Color.black : Color.white,
+                        () => { battle.SwapUnitFruitLive(ally, null); RebuildFruitSwapperRows(); });
                     unbBtn.interactable = canSwap && ally.IsAlive;
 
                     int col = 0;
@@ -945,7 +965,8 @@ namespace BeyondTheBlue.UI
                             bool eq = ally.EquippedFruit == fruit;
                             float bx = startX + (col + 1) * (btnW + gap);
                             Button fBtn = CreateLeftAnchoredButton($"BtnF_{col}", row, shortName, bx, btnW, 38f,
-                                eq ? ColSkyCyan : ColBgCardActive, () => { battle.SwapUnitFruitLive(ally, captured); RebuildFruitSwapperRows(); });
+                                eq ? ColSkyCyan : ColBgCardActive, eq ? Color.black : Color.white,
+                                () => { battle.SwapUnitFruitLive(ally, captured); RebuildFruitSwapperRows(); });
                             fBtn.interactable = canSwap && ally.IsAlive;
                             col++;
                         }
@@ -960,23 +981,23 @@ namespace BeyondTheBlue.UI
             GachaPityState p = _saveData.Pity;
             int ownedFruits = _saveData.OwnedFruitIds != null ? _saveData.OwnedFruitIds.Count : 0;
             _gachaHeaderInfo.text =
-                $"Gems: {_saveData.Gems:N0}   |   Resonance Tokens: {p.PermanentResonanceTokens}   |   Non-Dupe Fruits Owned: {ownedFruits}\n" +
-                $"5* Char Pity: {p.FiveStarCharPity}/70 (Guar: {p.FiveStarCharGuaranteedFeatured})   |   5* Fruit Pity: {p.FiveStarFruitPity}/80 (Independent)";
+                $"Gems: {_saveData.Gems:N0}   |   Tokens: {p.PermanentResonanceTokens}   |   Non-Dupe Fruits Owned: {ownedFruits}\n" +
+                $"5* Hero Pity: {p.FiveStarCharPity}/70 (Guar: {p.FiveStarCharGuaranteedFeatured})   |   5* Fruit Pity: {p.FiveStarFruitPity}/80";
 
             if (_lastPullResults.Count > 0)
             {
                 var lines = new List<string>();
                 foreach (PullResult r in _lastPullResults)
                 {
-                    string stars = r.Rarity == Rarity.FiveStar ? "[5*]" : (r.Rarity == Rarity.FourStar ? "[4*]" : "[3*]");
-                    string tag = r.IsDoubleMiracleBonus ? " [DOUBLE MIRACLE!]" : (r.IsNew ? " [NEW!]" : "");
+                    string stars = r.Rarity == Rarity.FiveStar ? "<color=#FFD24C>[5*]</color>" : (r.Rarity == Rarity.FourStar ? "<color=#C794FF>[4*]</color>" : "<color=#A8C0D8>[3*]</color>");
+                    string tag = r.IsDoubleMiracleBonus ? " <color=#FF9848>[DOUBLE MIRACLE!]</color>" : (r.IsNew ? " <color=#4CE4FF>[NEW!]</color>" : "");
                     lines.Add($"{stars}  [{r.Kind}]  {r.DisplayName}{tag}");
                 }
                 _gachaResultsText.text = string.Join("\n", lines);
             }
             else
             {
-                _gachaResultsText.text = "Save clean. Hit Pull x10 to test independent 5* Character (70) & non-dupe 5* Fruit (80) pity!";
+                _gachaResultsText.text = "Save clean. Hit Pull x10 to test independent 5* Hero (70) & non-dupe 5* Fruit (80) pity!";
             }
         }
 
@@ -1030,9 +1051,9 @@ namespace BeyondTheBlue.UI
                 CombatUnitRuntime u = _orderedQueue[i];
                 bool isActive = u == battle.ActiveUnit;
                 w.Bg.color = isActive ? ColBgCardActive : ColBgCard;
-                w.FactionBar.color = u.Faction == UnitFaction.Player ? ColSkyCyan : ColCrimson;
+                w.FactionBar.color = u.Faction == UnitFaction.Player ? ColSkyCyan : ColCrimsonBar;
                 w.TagText.text = isActive ? "NOW" : (i == 1 ? "NEXT" : $"#{i + 1}");
-                w.TagText.color = isActive ? ColGold : ColMuted;
+                w.TagText.color = isActive ? ColGold : ColTextSoft;
                 w.NameText.text = u.DisplayName ?? "Unit";
                 w.AvText.text = $"{Mathf.RoundToInt(u.ActionValue)}";
             }
@@ -1043,10 +1064,17 @@ namespace BeyondTheBlue.UI
             CombatUnitRuntime boss = GetFocusedBoss();
             if (boss == null || boss.CharacterDef == null) return;
 
-            string name = boss.DisplayName ?? "Boss";
-            string title = string.IsNullOrEmpty(boss.CharacterDef.Title) ? "" : $" -- {boss.CharacterDef.Title.ToUpperInvariant()}";
-            _bossNameText.text = $"{name.ToUpperInvariant()}{title}";
+            _bossNameText.text = (boss.DisplayName ?? "BOSS").ToUpperInvariant();
             _bossHpText.text = $"{boss.CurrentHP:N0} / {boss.MaxHP:N0}";
+
+            float hpRatio = (float)boss.CurrentHP / Mathf.Max(1, boss.MaxHP);
+            if (!Application.isPlaying)
+            {
+                _bossDisplayedHpRatio = hpRatio;
+                _bossTrailHpRatio = hpRatio;
+                SetBarWidth(_bossHpFill, hpRatio);
+                SetBarWidth(_bossHpTrail, hpRatio);
+            }
 
             float guardRatio = boss.MaxGuard > 0 ? (float)boss.CurrentGuard / boss.MaxGuard : 0f;
             SetBarWidth(_bossGuardFill, guardRatio);
@@ -1056,11 +1084,13 @@ namespace BeyondTheBlue.UI
                 : "NONE";
             _bossGuardText.text = boss.IsGuardBroken
                 ? "GUARD BROKEN! (+35% DMG)"
-                : $"GUARD {boss.CurrentGuard}/{boss.MaxGuard} | WEAK: {weakList}";
-            _bossGuardText.color = boss.IsGuardBroken ? ColMolten : new Color(0.86f, 0.93f, 1f);
+                : $"GUARD {boss.CurrentGuard}/{boss.MaxGuard}  |  {weakList}";
+            _bossGuardText.color = boss.IsGuardBroken ? ColMolten : ColTextIce;
 
             _bossIntentText.text = boss.TelegraphedIntent ?? "";
-            _bossStatusText.text = $"Active Effects: {FormatStatuses(boss)}";
+            string st = FormatStatuses(boss);
+            _bossStatusText.text = st == "None" ? "EFFECTS: None" : $"EFFECTS: {st}";
+            _bossStatusText.color = st == "None" ? ColTextSoft : ColSkyCyan;
 
             for (int i = 0; i < _phaseCrystals.Count; i++)
             {
@@ -1068,9 +1098,9 @@ namespace BeyondTheBlue.UI
                 _phaseCrystals[i].color = activeCrystal ? ColSkyCyan : ColPipOff;
             }
             _phaseLabelText.text = boss.IsPhased
-                ? $"PHASE VEIL ({boss.PhaseStacks}):"
-                : (boss.HasStatus(StatusType.Solidified) ? "SOLIDIFIED (+20%)!" : "VEIL DOWN:");
-            _phaseLabelText.color = boss.HasStatus(StatusType.Solidified) ? ColGold : (boss.IsPhased ? ColSkyCyan : ColMuted);
+                ? $"VEIL ({boss.PhaseStacks})"
+                : (boss.HasStatus(StatusType.Solidified) ? "SOLIDIFIED!" : "VEIL DOWN");
+            _phaseLabelText.color = boss.HasStatus(StatusType.Solidified) ? ColGold : (boss.IsPhased ? ColSkyCyan : ColTextSoft);
         }
 
         private void RefreshPartyCards()
@@ -1097,14 +1127,14 @@ namespace BeyondTheBlue.UI
                 card.NameText.text = ally.DisplayName ?? "Hero";
 
                 string fruitLabel = !ally.IsUnbitten && ally.EquippedFruit != null && !string.IsNullOrEmpty(ally.EquippedFruit.DisplayName)
-                    ? ally.EquippedFruit.DisplayName.ToUpperInvariant()
-                    : $"UNBITTEN ({ally.MaxMettle} MT)";
+                    ? ally.EquippedFruit.DisplayName.Replace(" Fruit", "").ToUpperInvariant()
+                    : "UNBITTEN";
                 card.PathText.text = fruitLabel;
                 card.PathText.color = ally.IsUnbitten ? ColGold : ColSkyCyan;
 
                 float hpRatio = (float)ally.CurrentHP / Mathf.Max(1, ally.MaxHP);
                 SetBarWidth(card.HpFill, hpRatio);
-                card.HpFill.color = hpRatio > 0.5f ? ColEmerald : (hpRatio > 0.25f ? ColGold : ColCrimson);
+                card.HpFill.color = hpRatio > 0.5f ? ColEmerald : (hpRatio > 0.25f ? ColGold : ColCrimsonBar);
                 card.HpText.text = $"{ally.CurrentHP:N0} / {ally.MaxHP:N0}";
 
                 for (int p = 0; p < card.MettlePips.Count; p++)
@@ -1121,10 +1151,10 @@ namespace BeyondTheBlue.UI
 
                 bool ready = ally.CanTriggerBurst && !battleOver;
                 card.BurstButton.interactable = ready;
-                card.BurstButtonBg.color = ready ? new Color(0.86f, 0.54f, 0.08f, 1f) : ColBgCard;
-                card.BurstRing.color = ready ? ColGold : ColPipOff;
-                card.BurstButtonText.text = ready ? $"[{keys[i]}]\nBURST!" : $"[{keys[i]}]\n{enPct}%";
-                card.BurstButtonText.color = ready ? Color.black : ColMuted;
+                card.BurstButtonBg.color = ready ? ColGold : ColBgCard;
+                card.BurstRing.color = ready ? ColGold : ColSkyCyan * new Color(0.55f, 0.55f, 0.55f, 0.7f);
+                card.BurstButtonText.text = ready ? $"{keys[i]}\nULT!" : $"{keys[i]}\n{enPct}%";
+                card.BurstButtonText.color = ready ? Color.black : Color.white;
             }
         }
 
@@ -1139,12 +1169,12 @@ namespace BeyondTheBlue.UI
             if (!isPlayerTurn)
             {
                 _waitingBannerText.text = battle.CurrentState == BattleState.ExecutingBurstInterrupt
-                    ? ">>> ULTIMATE CUT-IN EXECUTING! <<<"
-                    : "ACTION IN PROGRESS -- Tap any glowing [Q / E / R] Burst button to cut in!";
+                    ? "ULTIMATE CUT-IN EXECUTING!"
+                    : "ACTION IN PROGRESS — Tap glowing [Q / E / R] Burst to Cut-In!";
                 return;
             }
 
-            _activeHeroLabel.text = $"ACTIVE: {(active.DisplayName ?? "HERO").ToUpperInvariant()}";
+            _activeHeroLabel.text = (active.DisplayName ?? "HERO").ToUpperInvariant();
 
             for (int i = 0; i < _spPips.Count; i++)
                 _spPips[i].color = i < battle.SquadSP ? ColSkyCyan : ColPipOff;
@@ -1155,54 +1185,57 @@ namespace BeyondTheBlue.UI
             if (!hasMettle)
             {
                 _temperButtonBg.color = ColPipOff;
-                _temperButtonText.text = "[SHIFT] TEMPER (0 MT -- Use Basic)";
-                _temperButtonText.color = ColMuted;
+                _temperButtonText.text = "[SHIFT] TEMPER (0 MT)";
+                _temperButtonText.color = ColTextSoft;
             }
             else if (tier == 0)
             {
                 _temperButtonBg.color = ColBgCardActive;
-                _temperButtonText.text = $"[SHIFT] TEMPER: OFF ({active.CurrentMettle} MT Ready)";
+                _temperButtonText.text = $"[SHIFT] TEMPER: OFF ({active.CurrentMettle} MT)";
                 _temperButtonText.color = Color.white;
             }
             else
             {
                 _temperButtonBg.color = tier >= 2 ? ColMolten : ColGold;
                 _temperButtonText.text = tier >= 2
-                    ? "[SHIFT] TEMPER T2! (-2 MT | Breaks 2 Veil)"
-                    : "[SHIFT] TEMPER T1! (-1 MT | Breaks 1 Veil)";
+                    ? "[SHIFT] TEMPER T2! (Breaks 2 Veil)"
+                    : "[SHIFT] TEMPER T1! (Breaks 1 Veil)";
                 _temperButtonText.color = Color.black;
             }
 
-            ConfigureSkillCard(0, active.BasicSkill, "+1 SP", active.IsUnbitten ? "+2 MT" : "+1 MT", true, ColSkyCyan);
+            ConfigureSkillCard(0, "[1] BASIC", active.BasicSkill, "+1 SP", active.IsUnbitten ? "+2 MT" : "+1 MT", true, ColSkyCyan);
 
             int styleCost = active.StyleSkill != null ? active.StyleSkill.SpCost : 1;
             bool canStyle = active.StyleSkill != null && battle.SquadSP >= styleCost;
-            ConfigureSkillCard(1, active.StyleSkill, $"-{styleCost} SP", canStyle ? (active.IsUnbitten ? "+1 MT" : "SKILL") : "Need SP", canStyle, ColSkyCyan);
+            ConfigureSkillCard(1, "[2] STYLE", active.StyleSkill, $"-{styleCost} SP", canStyle ? (active.IsUnbitten ? "+1 MT" : "SKILL") : "NO SP", canStyle, ColSkyCyan);
 
             SkillDefinitionSO btn3 = active.Button3Skill;
             int btn3Cost = btn3 != null ? btn3.SpCost : 1;
             bool silenced = !active.IsUnbitten && !active.CanUseFruitSkill;
             bool canBtn3 = btn3 != null && !silenced && battle.SquadSP >= btn3Cost;
-            string btn3Reason = silenced ? "Silenced!" : (battle.SquadSP < btn3Cost ? "Need SP" : (active.IsUnbitten ? "OATH" : "FRUIT"));
-            ConfigureSkillCard(2, btn3, btn3Cost == 0 ? "0 SP" : $"-{btn3Cost} SP", btn3Reason, canBtn3, active.IsUnbitten ? ColGold : ColViolet);
+            string btn3Header = active.IsUnbitten ? "[3] OATH" : "[3] FRUIT";
+            string btn3Reason = silenced ? "SILENCED" : (battle.SquadSP < btn3Cost ? "NO SP" : (active.IsUnbitten ? "OATH" : "FRUIT"));
+            ConfigureSkillCard(2, btn3Header, btn3, btn3Cost == 0 ? "0 SP" : $"-{btn3Cost} SP", btn3Reason, canBtn3, active.IsUnbitten ? ColGold : ColVioletBright);
 
             bool canBurst = active.CanTriggerBurst;
             int burstPct = Mathf.RoundToInt(100f * active.CurrentEnergy / Mathf.Max(1, active.MaxEnergy));
-            ConfigureSkillCard(3, active.BurstSkill, "0 SP", canBurst ? "CUT-IN!" : $"{burstPct}% E", canBurst, ColGold);
+            ConfigureSkillCard(3, "[4] BURST", active.BurstSkill, "0 SP", canBurst ? "READY!" : $"{burstPct}%", canBurst, ColGold, isChargingTag: !canBurst);
         }
 
-        private void ConfigureSkillCard(int index, SkillDefinitionSO skill, string costStr, string subTag, bool canUse, Color accent)
+        private void ConfigureSkillCard(int index, string headerTag, SkillDefinitionSO skill, string costStr, string subTag, bool canUse, Color accent, bool isChargingTag = false)
         {
             SkillCardWidget card = _skillCards[index];
             card.Button.interactable = canUse && skill != null;
-            card.Bg.color = canUse ? ColBgCard : new Color(0.05f, 0.07f, 0.11f, 0.72f);
+            card.Bg.color = canUse ? ColBgCard : ColBgDisabled;
             card.AccentTop.color = canUse ? accent : ColPipOff;
+            card.KeyBadgeText.text = headerTag;
+            card.KeyBadgeText.color = canUse ? accent : ColTextSoft;
             card.NameText.text = skill != null ? (skill.SkillName ?? "Skill") : "--";
-            card.NameText.color = canUse ? Color.white : ColMuted;
+            card.NameText.color = canUse ? Color.white : ColTextSoft;
             card.CostText.text = costStr;
-            card.CostText.color = canUse ? accent : ColMuted;
+            card.CostText.color = canUse ? ColSkyCyan : ColTextSoft;
             card.SubTagText.text = subTag;
-            card.SubTagText.color = canUse ? ColGold : ColCrimson;
+            card.SubTagText.color = canUse ? ColGold : (isChargingTag ? ColTextIce : ColCoralWarn);
         }
 
         private void RefreshLivePreview()
@@ -1221,8 +1254,7 @@ namespace BeyondTheBlue.UI
             SkillDefinitionSO skill = ResolvePreviewSkill(active);
             if (skill == null) return;
 
-            string slotNote = _hoveredSkillSlot == 0 ? "(Ready Preview)" : $"(Slot [{_hoveredSkillSlot}])";
-            _previewTitleText.text = $"{(skill.SkillName ?? "SKILL").ToUpperInvariant()}  {slotNote}";
+            _previewTitleText.text = (skill.SkillName ?? "SKILL").ToUpperInvariant();
             _previewDescText.text = !string.IsNullOrEmpty(skill.Description)
                 ? skill.Description
                 : "Strikes the target and builds Burst Energy.";
@@ -1231,16 +1263,14 @@ namespace BeyondTheBlue.UI
 
             if (!pv.DealsDamage)
             {
-                _previewStatsText.text = skill.TargetType == SkillTargetType.AllAllies || skill.TargetType == SkillTargetType.Self
-                    ? "Support / Stance Move -- Does not trigger Enemy Phase Backlash."
-                    : "Paradox / Debuff Move -- Safely bypasses Phase Backlash!";
+                _previewStatsText.text = "SAFE SUPPORT / DEBUFF (No Backlash)";
                 _previewStatsText.color = ColSkyCyan;
+                _previewAccentBar.color = ColSkyCyan;
                 _bossGuardPreview.gameObject.SetActive(false);
                 _bossWarningBg.gameObject.SetActive(false);
                 return;
             }
 
-            // Update clipped flashing Guard Bar preview overlay (0px bleed!)
             if (boss.MaxGuard > 0 && !boss.IsGuardBroken && pv.EstimatedGuardDamage > 0)
             {
                 float currentRatio = (float)boss.CurrentGuard / boss.MaxGuard;
@@ -1257,37 +1287,63 @@ namespace BeyondTheBlue.UI
                 _bossGuardPreview.gameObject.SetActive(false);
             }
 
-            var badges = new List<string> { $"Est. ~{pv.EstimatedDamage:N0} DMG", $"Guard -{pv.EstimatedGuardDamage}" };
-            if (pv.PhaseStacksStripped > 0) badges.Add($"Strips {pv.PhaseStacksStripped} Veil");
-            if (pv.WillSolidify) badges.Add("-> SOLIDIFIED (+20% DMG!)");
-            if (pv.WillBreakGuard) badges.Add("-> GUARD BREAK (+35% & DELAY)!");
-            _previewStatsText.text = string.Join("   |   ", badges);
-            _previewStatsText.color = pv.IsPhasedWarning ? ColCrimson : (pv.WillSolidify || pv.WillBreakGuard ? ColGold : ColEmerald);
+            // Crisp high-contrast outcome badge (never dark red on dark navy!)
+            if (pv.IsPhasedWarning)
+            {
+                _previewStatsText.text = $"~{pv.EstimatedDamage:N0} DMG  (BLOCKED -80%)";
+                _previewStatsText.color = ColCoralWarn;
+                _previewAccentBar.color = ColCoralWarn;
+            }
+            else if (pv.WillSolidify && pv.WillBreakGuard)
+            {
+                _previewStatsText.text = $"~{pv.EstimatedDamage:N0} DMG  |  SHATTERS VEIL + GUARD!";
+                _previewStatsText.color = ColGold;
+                _previewAccentBar.color = ColGold;
+            }
+            else if (pv.WillSolidify)
+            {
+                _previewStatsText.text = $"~{pv.EstimatedDamage:N0} DMG  |  SHATTERS VEIL!";
+                _previewStatsText.color = ColGold;
+                _previewAccentBar.color = ColGold;
+            }
+            else if (pv.WillBreakGuard)
+            {
+                _previewStatsText.text = $"~{pv.EstimatedDamage:N0} DMG  |  BREAKS GUARD!";
+                _previewStatsText.color = ColMolten;
+                _previewAccentBar.color = ColMolten;
+            }
+            else
+            {
+                string stripNote = pv.PhaseStacksStripped > 0 ? $"  |  -{pv.PhaseStacksStripped} VEIL" : "";
+                _previewStatsText.text = $"~{pv.EstimatedDamage:N0} DMG  |  GUARD -{pv.EstimatedGuardDamage}{stripNote}";
+                _previewStatsText.color = ColEmerald;
+                _previewAccentBar.color = ColEmerald;
+            }
 
             if (pv.IsPhasedWarning)
             {
                 _bossWarningBg.gameObject.SetActive(true);
-                _bossWarningBg.color = new Color(0.42f, 0.10f, 0.14f, 0.95f);
-                _bossWarningText.color = new Color(1f, 0.85f, 0.65f);
+                _bossWarningBg.color = new Color(0.68f, 0.12f, 0.16f, 0.97f);
+                _bossWarningText.color = Color.white;
                 _bossWarningText.text = active.CurrentMettle > 0
-                    ? "[!] BOSS PHASE VEIL BLOCKS 80% DMG & GUARD!  Press [SHIFT] Temper to shatter Veil!"
-                    : "[!] BOSS PHASE VEIL ACTIVE (-80% DMG)!  Use Basic for Mettle or break with Soraia Kael!";
+                    ? "VEIL BLOCKS 80% DMG  —  PRESS [SHIFT] TEMPER!"
+                    : "VEIL BLOCKS 80% DMG  —  USE BASIC FOR METTLE!";
             }
             else if (pv.WillSolidify || pv.WillBreakGuard)
             {
                 _bossWarningBg.gameObject.SetActive(true);
-                _bossWarningBg.color = new Color(0.45f, 0.26f, 0.05f, 0.96f);
-                _bossWarningText.color = Color.white;
+                _bossWarningBg.color = ColGold;
+                _bossWarningText.color = Color.black;
                 _bossWarningText.text = pv.WillSolidify && pv.WillBreakGuard
-                    ? ">> SHATTERS PHASE VEIL & BREAKS GUARD! <<"
-                    : (pv.WillSolidify ? ">> TEMPER PIERCE: SHATTERS PHASE VEIL -> SOLIDIFIED (+20% DMG)! <<" : ">> GUARD BREAK IMMINENT (+35% DMG & TURN DELAY)! <<");
+                    ? "SHATTERS PHASE VEIL & BREAKS GUARD!"
+                    : (pv.WillSolidify ? "TEMPER PIERCE: SHATTERS VEIL (+20% DMG)!" : "GUARD BREAK IMMINENT (+35% DMG & DELAY)!");
             }
             else if (pv.PhaseStacksStripped > 0)
             {
                 _bossWarningBg.gameObject.SetActive(true);
-                _bossWarningBg.color = new Color(0.14f, 0.30f, 0.45f, 0.94f);
-                _bossWarningText.color = ColGold;
-                _bossWarningText.text = $"TEMPER ACTIVE: Ignores 80% Phase DR & strips {pv.PhaseStacksStripped} Phase Veil!";
+                _bossWarningBg.color = new Color(0.10f, 0.36f, 0.56f, 0.97f);
+                _bossWarningText.color = Color.white;
+                _bossWarningText.text = $"TEMPER READY: PIERCES VEIL & STRIPS {pv.PhaseStacksStripped} STACKS!";
             }
             else
             {
@@ -1303,7 +1359,6 @@ namespace BeyondTheBlue.UI
             if (_hoveredSkillSlot == 3 && active.Button3Skill != null && (active.IsUnbitten || active.CanUseFruitSkill) && battle.SquadSP >= active.Button3Skill.SpCost) return active.Button3Skill;
             if (_hoveredSkillSlot == 4 && active.CanTriggerBurst) return active.BurstSkill;
 
-            // Default preview picks an ACTUALLY USABLE skill so players never see break previews for unusable moves!
             if (active.StyleSkill != null && battle.SquadSP >= active.StyleSkill.SpCost)
                 return active.StyleSkill;
             return active.BasicSkill;
@@ -1341,25 +1396,50 @@ namespace BeyondTheBlue.UI
             return img;
         }
 
-        private Text CreateText(string name, Transform parent, string content, int fontSize, FontStyle style, Color color, TextAnchor align, bool truncateVertical = false)
+        private TextMeshProUGUI CreateTmp(
+            string name,
+            Transform parent,
+            string content,
+            float fontSize,
+            FontStyles style,
+            Color color,
+            TextAlignmentOptions align,
+            bool wrap = false,
+            float autoSizeMin = 0f)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Text), typeof(Shadow));
+            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
             go.transform.SetParent(parent, false);
-            var txt = go.GetComponent<Text>();
-            txt.font = _font;
-            txt.text = content;
-            txt.fontSize = fontSize;
-            txt.fontStyle = style;
-            txt.color = color;
-            txt.alignment = align;
-            txt.raycastTarget = false;
-            txt.horizontalOverflow = HorizontalWrapMode.Wrap;
-            txt.verticalOverflow = truncateVertical ? VerticalWrapMode.Truncate : VerticalWrapMode.Overflow;
+            var tmp = go.GetComponent<TextMeshProUGUI>();
+            ApplyTmpStyle(tmp, content, fontSize, style, color, align, wrap, autoSizeMin);
+            return tmp;
+        }
 
-            var shadow = go.GetComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.72f);
-            shadow.effectDistance = new Vector2(1.2f, -1.2f);
-            return txt;
+        private void ApplyTmpStyle(
+            TextMeshProUGUI tmp,
+            string content,
+            float fontSize,
+            FontStyles style,
+            Color color,
+            TextAlignmentOptions align,
+            bool wrap = false,
+            float autoSizeMin = 0f)
+        {
+            if (_font != null) tmp.font = _font;
+            tmp.text = content;
+            tmp.fontSize = fontSize;
+            tmp.fontStyle = style;
+            tmp.color = color;
+            tmp.alignment = align;
+            tmp.raycastTarget = false;
+            tmp.extraPadding = true;
+            tmp.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+            tmp.overflowMode = wrap ? TextOverflowModes.Truncate : TextOverflowModes.Ellipsis;
+            if (autoSizeMin > 0f)
+            {
+                tmp.enableAutoSizing = true;
+                tmp.fontSizeMin = autoSizeMin;
+                tmp.fontSizeMax = fontSize;
+            }
         }
 
         private Button CreatePanelButton(string name, Transform parent, Color bgColor, Action onClick)
@@ -1391,27 +1471,24 @@ namespace BeyondTheBlue.UI
             return btn;
         }
 
-        private Button CreateActionButton(string name, Transform parent, string label, Vector2 anchoredPos, Vector2 size, Color bgColor, Action onClick)
+        private Button CreateActionButton(string name, Transform parent, string label, Vector2 anchoredPos, Vector2 size, Color bgColor, Action onClick, float fontSize = 14f)
         {
             Button btn = CreatePanelButton(name, parent, bgColor, onClick);
             SetAnchored(btn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), anchoredPos, size);
-            Text txt = CreateText("Label", btn.GetComponent<RectTransform>(), label, 13, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, truncateVertical: true);
-            StretchFull(txt.rectTransform);
+            TextMeshProUGUI txt = CreateTmp("Label", btn.GetComponent<RectTransform>(), label, fontSize, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, autoSizeMin: 11f);
+            SetAnchored(txt.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-6f, -2f));
             return btn;
         }
 
-        private Button CreateLeftAnchoredButton(string name, Transform parent, string label, float leftX, float width, float height, Color bgColor, Action onClick)
+        private Button CreateLeftAnchoredButton(string name, Transform parent, string label, float leftX, float width, float height, Color bgColor, Color textColor, Action onClick)
         {
             Button btn = CreatePanelButton(name, parent, bgColor, onClick);
             SetAnchored(btn.GetComponent<RectTransform>(), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(leftX, 0f), new Vector2(width, height));
-            Text txt = CreateText("Label", btn.GetComponent<RectTransform>(), label, 12, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, truncateVertical: true);
-            StretchFull(txt.rectTransform);
+            TextMeshProUGUI txt = CreateTmp("Label", btn.GetComponent<RectTransform>(), label, 13.5f, FontStyles.Bold, textColor, TextAlignmentOptions.Center, autoSizeMin: 10.5f);
+            SetAnchored(txt.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-6f, -2f));
             return btn;
         }
 
-        /// <summary>
-        /// 9-sliced slanted parallelogram track with Unity Mask so rectangular inner fills clip cleanly with 0px bleed!
-        /// </summary>
         private RectTransform CreateSlantedMaskedBar(string name, Transform parent, Vector2 topLeftPos, Vector2 size, Color bgColor)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Mask));
@@ -1432,10 +1509,7 @@ namespace BeyondTheBlue.UI
         private Image CreateSolidBarFill(string name, RectTransform track, Color color)
         {
             Image fill = CreateImage(name, track, null, color);
-            fill.rectTransform.anchorMin = Vector2.zero;
-            fill.rectTransform.anchorMax = Vector2.one;
-            fill.rectTransform.offsetMin = Vector2.zero;
-            fill.rectTransform.offsetMax = Vector2.zero;
+            StretchFull(fill.rectTransform);
             return fill;
         }
 
@@ -1484,15 +1558,15 @@ namespace BeyondTheBlue.UI
                 {
                     StatusType.DefShred => "DEF -30%",
                     StatusType.AtkUp => "ATK +25%",
-                    StatusType.Solidified => "SOLIDIFIED (+20% DMG)",
+                    StatusType.Solidified => "SOLIDIFIED +20%",
                     StatusType.SilencedFruit => "FRUIT SILENCED",
                     StatusType.ShiftStance => "SHIFT STANCE",
                     StatusType.EchoMark => "ECHO MARK",
                     _ => kv.Key.ToString()
                 };
-                list.Add($"{label} ({kv.Value}T)");
+                list.Add($"[{label} {kv.Value}T]");
             }
-            return string.Join(" / ", list);
+            return string.Join("  ", list);
         }
     }
 }
