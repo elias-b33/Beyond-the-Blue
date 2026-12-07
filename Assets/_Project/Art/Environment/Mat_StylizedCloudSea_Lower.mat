@@ -32,7 +32,8 @@ Material:
     - _CloudScale: 0.0055
     - _DomainDim: 0
     - _FadeRadius: 340
-    - _Opacity: 0.98
+    - _MinCoverage: 0.42
+    - _Opacity: 1
     - _SoftIntersectDepth: 5.5
     m_Colors:
     - _CloudLitColor: {r: 0.92, g: 0.95, b: 1, a: 1}

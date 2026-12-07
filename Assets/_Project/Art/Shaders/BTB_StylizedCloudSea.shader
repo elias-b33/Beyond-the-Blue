@@ -11,6 +11,7 @@ Shader "BeyondTheBlue/StylizedCloudSea"
         _FadeRadius ("Horizon Fade Radius", Float) = 135.0
         _SoftIntersectDepth ("Soft Rock Intersection Fade (m)", Float) = 4.2
         _Opacity ("Layer Opacity", Range(0, 1)) = 0.95
+        _MinCoverage ("Minimum Cloud Valley Coverage", Range(0, 0.85)) = 0.0
         _DomainDim ("Ultimate Domain Dim", Range(0, 1)) = 0
     }
 
@@ -53,6 +54,7 @@ Shader "BeyondTheBlue/StylizedCloudSea"
                 float  _FadeRadius;
                 float  _SoftIntersectDepth;
                 half   _Opacity;
+                half   _MinCoverage;
                 half   _DomainDim;
             CBUFFER_END
 
@@ -216,6 +218,13 @@ Shader "BeyondTheBlue/StylizedCloudSea"
                 // Luminous misty collar where island rock pierces the cloud sea
                 col = lerp(warmCrestCol, col, smoothstep(0.0h, 0.72h, softEdge));
 
+                // Compute billow coverage & lush periwinkle valley trough shading when _MinCoverage > 0
+                half billowDensity = smoothstep(0.10h, 0.46h, h);
+                half coveredDensity = lerp(_MinCoverage, 1.0h, billowDensity);
+                half valleyMask = (1.0h - billowDensity) * saturate(_MinCoverage * 1.6h);
+                half3 troughCol = lerp(_CloudShadowColor.rgb, _CloudMidColor.rgb, 0.22h);
+                col = lerp(col, troughCol, valleyMask * 0.38h);
+
                 // Smoothly dim cloud sea into nocturnal indigo thunderhead banks during Decree Domain
                 half3 nightCloud = lerp(half3(0.025h, 0.042h, 0.115h), half3(0.085h, 0.118h, 0.265h), bandLit);
                 col = lerp(col, nightCloud, dim);
@@ -227,8 +236,7 @@ Shader "BeyondTheBlue/StylizedCloudSea"
                 col = lerp(col, horizonCol, horizonBlend);
 
                 half edgeFade = 1.0h - smoothstep(_FadeRadius * 0.72, _FadeRadius, dist);
-                half billowDensity = smoothstep(0.10h, 0.46h, h);
-                half alphaDensity = lerp(billowDensity, max(billowDensity, 0.65h), horizonBlend * 0.70h);
+                half alphaDensity = lerp(coveredDensity, max(coveredDensity, 0.65h), horizonBlend * 0.70h);
                 half cloudAlpha = alphaDensity * edgeFade * _Opacity * smoothstep(0.0h, 0.35h, softEdge);
 
                 return half4(col, saturate(cloudAlpha));

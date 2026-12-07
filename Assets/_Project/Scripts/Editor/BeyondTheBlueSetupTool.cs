@@ -1051,6 +1051,7 @@ namespace BeyondTheBlue.Editor
                 cloudMatUpper.SetFloat("_FadeRadius", 260f);
                 cloudMatUpper.SetFloat("_SoftIntersectDepth", 4.5f);
                 cloudMatUpper.SetFloat("_Opacity", 0.94f);
+                if (cloudMatUpper.HasProperty("_MinCoverage")) cloudMatUpper.SetFloat("_MinCoverage", 0.0f);
                 cloudMatUpper.renderQueue = 2880;
                 EditorUtility.SetDirty(cloudMatUpper);
             }
@@ -1067,7 +1068,8 @@ namespace BeyondTheBlue.Editor
                 cloudMatLower.SetVector("_ScrollSpeed", new Vector4(-0.005f, 0.003f, 0f, 0f));
                 cloudMatLower.SetFloat("_FadeRadius", 340f);
                 cloudMatLower.SetFloat("_SoftIntersectDepth", 5.5f);
-                cloudMatLower.SetFloat("_Opacity", 0.98f);
+                cloudMatLower.SetFloat("_Opacity", 1.00f);
+                if (cloudMatLower.HasProperty("_MinCoverage")) cloudMatLower.SetFloat("_MinCoverage", 0.42f);
                 cloudMatLower.renderQueue = 2860;
                 EditorUtility.SetDirty(cloudMatLower);
             }
@@ -1206,6 +1208,76 @@ namespace BeyondTheBlue.Editor
             godRayMat.SetFloat("_SoftDepth", 2.8f);
             EditorUtility.SetDirty(godRayMat);
 
+            // Phase 2 Hand-Painted Architectural Dressing Materials (Royal Silk Canopies, Ceremonial Carpets & Bougainvillea Vines!)
+            Texture2D silkCanopyDiff = ConfigureEnvTexture($"{gachaTexDir}/Silk_CanopyRoyal_Albedo.png", isNormal: false, srgb: true, clampV: true, maxSize: 1024, alphaTransparency: true);
+            Texture2D carpetDiff     = ConfigureEnvTexture($"{gachaTexDir}/Carpet_RoyalMeridian_Albedo.png", isNormal: false, srgb: true, clampV: false, maxSize: 1024);
+            Texture2D carpetNorm     = ConfigureEnvTexture($"{gachaTexDir}/Carpet_RoyalMeridian_Normal.png", isNormal: true,  srgb: false, clampV: false, maxSize: 1024);
+            Texture2D carpetArm      = ConfigureEnvTexture($"{gachaTexDir}/Carpet_RoyalMeridian_ARM.png",    isNormal: false, srgb: false, clampV: false, maxSize: 1024);
+            Texture2D vineDiff       = ConfigureEnvTexture($"{gachaTexDir}/Foliage_VineBougainvillea.png",   isNormal: false, srgb: true,  clampV: true,  maxSize: 1024, alphaTransparency: true, clampU: true);
+
+            Material silkCanopyMat = LoadOrCreateMaterial($"{envDir}/Mat_Silk_Canopy.mat", clothShader);
+            if (silkCanopyDiff != null && silkCanopyMat.HasProperty("_BaseMap")) silkCanopyMat.SetTexture("_BaseMap", silkCanopyDiff);
+            silkCanopyMat.SetColor("_BaseColor", Color.white);
+            silkCanopyMat.SetColor("_ShadowTint", new Color(0.24f, 0.36f, 0.68f, 1f));
+            silkCanopyMat.SetFloat("_GoldMaskBoost", 1.38f);
+            silkCanopyMat.SetFloat("_WindSpeed", 2.2f);
+            silkCanopyMat.SetFloat("_WindStrength", 0.08f);
+            silkCanopyMat.SetFloat("_Cutoff", 0.38f);
+            EditorUtility.SetDirty(silkCanopyMat);
+
+            Material carpetRoyalMat = LoadOrCreateMaterial($"{envDir}/Mat_Carpet_Royal.mat", archShader);
+            ConfigureArchMaterial(carpetRoyalMat, carpetDiff, carpetNorm, carpetArm,
+                baseColor: Color.white, bumpScale: 0.72f,
+                metallicScale: 0.0f, smoothnessScale: 0.28f,
+                shadowTint: new Color(0.24f, 0.34f, 0.66f, 1f), shadowFloor: 0.30f,
+                mossStrength: 0.0f, edgeWear: 0.04f, rimStrength: 0.20f, aerial: 0.50f, heightFog: 0.44f,
+                useArmPacking: true, envReflect: 0.42f);
+
+            Material vineBougainvilleaMat = LoadOrCreateMaterial($"{envDir}/Mat_Vine_Bougainvillea.mat", foliageShader);
+            if (vineDiff != null && vineBougainvilleaMat.HasProperty("_BaseMap")) vineBougainvilleaMat.SetTexture("_BaseMap", vineDiff);
+            vineBougainvilleaMat.SetColor("_TopColor", new Color(0.98f, 0.96f, 0.98f, 1f));
+            vineBougainvilleaMat.SetColor("_BottomColor", new Color(0.56f, 0.66f, 0.68f, 1f));
+            vineBougainvilleaMat.SetColor("_HighlightColor", new Color(1.00f, 0.92f, 0.96f, 1f));
+            vineBougainvilleaMat.SetColor("_BacklitColor", new Color(1.00f, 0.74f, 0.84f, 1f));
+            vineBougainvilleaMat.SetFloat("_Cutoff", 0.38f);
+            vineBougainvilleaMat.SetFloat("_WindSpeed", 1.85f);
+            vineBougainvilleaMat.SetFloat("_WindAmplitude", 0.06f);
+            if (vineBougainvilleaMat.HasProperty("_ColorReplace")) vineBougainvilleaMat.SetFloat("_ColorReplace", 0.0f);
+            EditorUtility.SetDirty(vineBougainvilleaMat);
+
+            // Phase 2 Distant Horizon Aerial-Haze Parity Materials (cohesive cerulean atmospheric perspective!)
+            Material distantMarbleMat = LoadOrCreateMaterial($"{envDir}/Mat_Distant_Marble.mat", archShader);
+            ConfigureArchMaterial(distantMarbleMat, gachaMarbleDiff, gachaMarbleNorm, gachaMarbleArm,
+                baseColor: new Color(0.86f, 0.90f, 0.96f, 1f), bumpScale: 0.55f,
+                metallicScale: 0.0f, smoothnessScale: 0.24f,
+                shadowTint: new Color(0.42f, 0.58f, 0.88f, 1f), shadowFloor: 0.40f,
+                mossStrength: 0.08f, edgeWear: 0.10f, rimStrength: 0.28f, aerial: 1.45f, heightFog: 1.05f,
+                useArmPacking: true, envReflect: 0.30f);
+
+            Material distantGoldMat = LoadOrCreateMaterial($"{envDir}/Mat_Distant_Gold.mat", archShader);
+            ConfigureArchMaterial(distantGoldMat, null, goldBrushedNorm != null ? goldBrushedNorm : gachaMarbleNorm, goldBrushedArm != null ? goldBrushedArm : gachaMarbleArm,
+                baseColor: new Color(0.95f, 0.78f, 0.36f, 1f), bumpScale: 0.30f,
+                metallicScale: 0.88f, smoothnessScale: 0.76f,
+                shadowTint: new Color(0.46f, 0.42f, 0.58f, 1f), shadowFloor: 0.38f,
+                mossStrength: 0.0f, edgeWear: 0.10f, rimStrength: 0.38f, aerial: 1.35f, heightFog: 0.95f,
+                useArmPacking: true, envReflect: 1.15f);
+
+            Material distantFoliageMat = LoadOrCreateMaterial($"{envDir}/Mat_Distant_Foliage.mat", archShader);
+            ConfigureArchMaterial(distantFoliageMat, null, null, null,
+                baseColor: new Color(0.28f, 0.56f, 0.54f, 1f), bumpScale: 0.0f,
+                metallicScale: 0.0f, smoothnessScale: 0.15f,
+                shadowTint: new Color(0.22f, 0.44f, 0.74f, 1f), shadowFloor: 0.40f,
+                mossStrength: 0.0f, edgeWear: 0.06f, rimStrength: 0.26f, aerial: 1.40f, heightFog: 1.00f,
+                useArmPacking: true, envReflect: 0.18f);
+
+            Material distantSakuraMat = LoadOrCreateMaterial($"{envDir}/Mat_Distant_Sakura.mat", archShader);
+            ConfigureArchMaterial(distantSakuraMat, null, null, null,
+                baseColor: new Color(0.92f, 0.64f, 0.78f, 1f), bumpScale: 0.0f,
+                metallicScale: 0.0f, smoothnessScale: 0.18f,
+                shadowTint: new Color(0.54f, 0.46f, 0.78f, 1f), shadowFloor: 0.42f,
+                mossStrength: 0.0f, edgeWear: 0.06f, rimStrength: 0.30f, aerial: 1.40f, heightFog: 1.00f,
+                useArmPacking: true, envReflect: 0.18f);
+
             // Unified Named-Material Remap Dictionary (100% immune to FBX submesh index reordering!)
             var envMatMap = new Dictionary<string, Material>
             {
@@ -1221,9 +1293,19 @@ namespace BeyondTheBlue.Editor
                 { "Mat_SanctuaryBanner", bannerMat },
                 { "Mat_SkyWaterfall", waterfallMat },
                 { "Mat_GodRayShaft", godRayMat },
+                { "Mat_Silk_Canopy", silkCanopyMat },
+                { "Mat_Carpet_Royal", carpetRoyalMat },
+                { "Mat_Vine_Bougainvillea", vineBougainvilleaMat },
             };
-            var distantMatMap = new Dictionary<string, Material>(envMatMap);
-            distantMatMap["Mat_Sanctuary_Cliff"] = distantIsleMat;
+            var distantMatMap = new Dictionary<string, Material>(envMatMap)
+            {
+                ["Mat_Sanctuary_Cliff"] = distantIsleMat,
+                ["Mat_Distant_Cliff"]   = distantIsleMat,
+                ["Mat_Distant_Marble"]  = distantMarbleMat,
+                ["Mat_Distant_Gold"]    = distantGoldMat,
+                ["Mat_Distant_Foliage"] = distantFoliageMat,
+                ["Mat_Distant_Sakura"]  = distantSakuraMat,
+            };
 
             // Sky Camera + URP Camera Data (Crisp SMAA + Dithering + Post-Processing! Excludes Layer 5 UI for clean Overlay stack!)
             var camGo = new GameObject("Main Camera");
@@ -1365,11 +1447,23 @@ namespace BeyondTheBlue.Editor
             InstantiateEnvMesh($"{envDir}/SanctuaryBanner.fbx", "SanctuaryBanner_Right", envRoot.transform,
                 new Vector3( 7.32f, 3.35f, 7.12f), new Vector3(0.88f, 0.88f, 0.88f), envMatMap);
 
-            // 2c. Blender-Sculpted Marble & Gold Celestial Winged Guardian Statues flanking the Meridian Gate!
+            // 2c. Blender-Sculpted Marble & Gold Celestial Winged Guardian Statues + Floral Amphorae & Balustrade Vines!
             InstantiateEnvMesh($"{envDir}/SanctuaryStatue_Valkyrie.fbx", "SanctuaryGuardian_West", envRoot.transform,
                 new Vector3(-4.55f, 0.0f, 5.85f), new Vector3(1.12f, 1.12f, 1.12f), envMatMap, Quaternion.Euler(0f, 22f, 0f));
             InstantiateEnvMesh($"{envDir}/SanctuaryStatue_Valkyrie.fbx", "SanctuaryGuardian_East", envRoot.transform,
                 new Vector3( 4.55f, 0.0f, 5.85f), new Vector3(1.12f, 1.12f, 1.12f), envMatMap, Quaternion.Euler(0f, -22f, 0f));
+            InstantiateEnvMesh($"{envDir}/Prop_AmphoraAlcoveUrn.fbx", "SanctumAmphora_West", envRoot.transform,
+                new Vector3(-3.55f, 0.0f, 5.75f), Vector3.one, envMatMap, Quaternion.Euler(0f, 18f, 0f));
+            InstantiateEnvMesh($"{envDir}/Prop_AmphoraAlcoveUrn.fbx", "SanctumAmphora_East", envRoot.transform,
+                new Vector3( 3.55f, 0.0f, 5.75f), Vector3.one, envMatMap, Quaternion.Euler(0f, -18f, 0f));
+            InstantiateEnvMesh($"{envDir}/Prop_BalustradeVineDrape_A.fbx", "SanctumVine_WestN", envRoot.transform,
+                new Vector3(-7.75f, 0.0f, 1.20f), Vector3.one, envMatMap, Quaternion.Euler(0f, 92f, 0f));
+            InstantiateEnvMesh($"{envDir}/Prop_BalustradeVineDrape_B.fbx", "SanctumVine_WestS", envRoot.transform,
+                new Vector3(-7.58f, 0.0f, -0.80f), Vector3.one, envMatMap, Quaternion.Euler(0f, 78f, 0f));
+            InstantiateEnvMesh($"{envDir}/Prop_BalustradeVineDrape_A.fbx", "SanctumVine_EastN", envRoot.transform,
+                new Vector3( 7.75f, 0.0f, 1.20f), Vector3.one, envMatMap, Quaternion.Euler(0f, -92f, 0f));
+            InstantiateEnvMesh($"{envDir}/Prop_BalustradeVineDrape_B.fbx", "SanctumVine_EastS", envRoot.transform,
+                new Vector3( 7.58f, 0.0f, -0.80f), Vector3.one, envMatMap, Quaternion.Euler(0f, -78f, 0f));
 
             // 3. Four Sculpted Perimeter Floating Sky-Crystal Braziers (gleaming IBL gold + glowing cyan crystals + Forward+ Point Lights!)
             Vector3[] brazierPositions =
@@ -1464,20 +1558,25 @@ namespace BeyondTheBlue.Editor
             InstantiateEnvMesh($"{envDir}/GodRayCone.fbx", "GodRay_PlazaFountain", raysRoot,
                 new Vector3(0.2f, -2.6f, -33.6f), new Vector3(1.45f, 1.15f, 1.45f), envMatMap, sunRayRot);
 
-            // 8. Distant Atmospheric Floating Sky-Mountain Islands (pushed cleanly into deep cerulean horizon haze!)
-            (string fbx, Vector3 pos, Vector3 scale, float yaw)[] distantIslets =
+            // 8. Phase 2 Sculpted AAA Horizon Sky-Landmarks + 3D Cumulus Cloud Collars (Rule-of-Thirds safe — zero Hub/Battle head photobombing!)
+            (string fbx, Vector3 pos, Vector3 scale, float yaw, string collarFbx, float collarYOffset, Vector3 collarScale)[] distantLandmarks =
             {
-                ("DistantSkyIslet_A.fbx", new Vector3(-96f,  -4.5f, 138f), new Vector3(1.55f, 1.35f, 1.55f),  32f),
-                ("DistantSkyIslet_B.fbx", new Vector3(104f,  -1.0f, 152f), new Vector3(1.70f, 1.45f, 1.70f), -42f),
-                ("DistantSkyIslet_A.fbx", new Vector3(-48f,   5.5f, 188f), new Vector3(1.90f, 1.65f, 1.90f), 118f),
-                ("DistantSkyIslet_B.fbx", new Vector3( 56f,   6.5f, 204f), new Vector3(2.05f, 1.75f, 2.05f), -76f),
+                ("DistantLandmark_TempleAcropolis.fbx",   new Vector3(-112f, -2.0f, 182f), new Vector3(2.2f, 2.0f, 2.2f),   28f, "CloudCollar_BillowRing_A.fbx", -24f, new Vector3(1.9f, 1.0f, 1.9f)),
+                ("DistantLandmark_AstralMonolith.fbx",    new Vector3( 120f,  4.0f, 194f), new Vector3(2.1f, 2.2f, 2.1f),  -38f, "CloudCollar_BillowRing_B.fbx", -24f, new Vector3(1.9f, 1.0f, 1.9f)),
+                ("DistantLandmark_TempleAcropolis.fbx",   new Vector3( -18f, 16.0f, 282f), new Vector3(2.8f, 2.5f, 2.8f),  145f, null, 0f, Vector3.one),
+                ("DistantLandmark_BlossomBelvedere.fbx",  new Vector3(  68f, -9.0f, 252f), new Vector3(2.4f, 2.1f, 2.4f), -108f, "CloudCollar_BillowRing_B.fbx", -22f, new Vector3(1.8f, 0.95f, 1.8f)),
             };
-            for (int k = 0; k < distantIslets.Length; k++)
+            for (int k = 0; k < distantLandmarks.Length; k++)
             {
-                var di = distantIslets[k];
-                GameObject isl = InstantiateEnvMesh($"{envDir}/{di.fbx}", $"DistantSkyMountain_{k}", envRoot.transform,
-                    di.pos, di.scale, distantMatMap, Quaternion.Euler(0f, di.yaw, 0f), applyImporterRemap: false);
+                var dl = distantLandmarks[k];
+                GameObject isl = InstantiateEnvMesh($"{envDir}/{dl.fbx}", $"DistantHorizonLandmark_{k}", envRoot.transform,
+                    dl.pos, dl.scale, distantMatMap, Quaternion.Euler(0f, dl.yaw, 0f), applyImporterRemap: false);
                 if (isl != null) floaters.Add(isl.transform);
+                if (!string.IsNullOrEmpty(dl.collarFbx))
+                {
+                    InstantiateEnvMesh($"{envDir}/{dl.collarFbx}", $"DistantHorizonCloudCollar_{k}", envRoot.transform,
+                        dl.pos + Vector3.up * dl.collarYOffset, dl.collarScale, distantMatMap, Quaternion.Euler(0f, dl.yaw + 25f, 0f), applyImporterRemap: false);
+                }
             }
 
             // 9. Real 2K Poly Haven Pure-Sky HDRI provides natural 360° volumetric cumulus clouds (no chunky low-poly cloud blobs!)

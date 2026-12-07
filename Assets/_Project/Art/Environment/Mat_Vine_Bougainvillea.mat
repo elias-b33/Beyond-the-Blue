@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_Vine_Bougainvillea
+  m_Shader: {fileID: 4800000, guid: a02ea5bf6f163ac4db8f7d6d961c4971, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 61a1e70f13c922d4186acf7783bfc8cc, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _ColorReplace: 0
+    - _Cutoff: 0.38
+    - _WindAmplitude: 0.06
+    - _WindFreq: 0.55
+    - _WindSpeed: 1.85
+    m_Colors:
+    - _BacklitColor: {r: 1, g: 0.74, b: 0.84, a: 1}
+    - _BottomColor: {r: 0.56, g: 0.66, b: 0.68, a: 1}
+    - _HighlightColor: {r: 1, g: 0.92, b: 0.96, a: 1}
+    - _TopColor: {r: 0.98, g: 0.96, b: 0.98, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

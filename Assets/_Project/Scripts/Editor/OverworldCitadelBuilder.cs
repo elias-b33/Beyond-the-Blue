@@ -46,10 +46,10 @@ namespace BeyondTheBlue.Editor
             const string envDir = "Assets/_Project/Art/Environment";
             const string gachaTexDir = envDir + "/GachaTextures";
 
-            // 1. Configure 3 New Hand-Painted Stylized Citadel Texture Sets & 7 New Materials
-            Texture2D plazaDiff = ConfigureEnvTexture($"{gachaTexDir}/Plaza_Tile_Albedo.png",    isNormal: false, srgb: true,  clampV: false, maxSize: 1024);
-            Texture2D plazaNorm = ConfigureEnvTexture($"{gachaTexDir}/Plaza_Tile_Normal.png",    isNormal: true,  srgb: false, clampV: false, maxSize: 1024);
-            Texture2D plazaArm  = ConfigureEnvTexture($"{gachaTexDir}/Plaza_Tile_ARM.png",       isNormal: false, srgb: false, clampV: false, maxSize: 1024);
+            // 1. Configure Hand-Painted Stylized Citadel Texture Sets (2K 4x4 Travertine Plaza!) & Materials
+            Texture2D plazaDiff = ConfigureEnvTexture($"{gachaTexDir}/Plaza_Tile_Albedo.png",    isNormal: false, srgb: true,  clampV: false, maxSize: 2048);
+            Texture2D plazaNorm = ConfigureEnvTexture($"{gachaTexDir}/Plaza_Tile_Normal.png",    isNormal: true,  srgb: false, clampV: false, maxSize: 2048);
+            Texture2D plazaArm  = ConfigureEnvTexture($"{gachaTexDir}/Plaza_Tile_ARM.png",       isNormal: false, srgb: false, clampV: false, maxSize: 2048);
 
             Texture2D waterDiff = ConfigureEnvTexture($"{gachaTexDir}/Water_Fountain_Albedo.png", isNormal: false, srgb: true,  clampV: false, maxSize: 512);
 
@@ -158,24 +158,52 @@ namespace BeyondTheBlue.Editor
 
             Material skiffWoodMat = LoadOrCreateMaterial($"{envDir}/Mat_Skiff_Wood.mat", archShader);
             ConfigureArchMaterial(skiffWoodMat, gachaBarkDiff, gachaBarkNorm, gachaBarkArm,
-                baseColor: new Color(0.84f, 0.56f, 0.38f, 1f), bumpScale: 0.55f,
+                baseColor: new Color(1.00f, 0.72f, 0.48f, 1f), bumpScale: 0.55f,
                 metallicScale: 0.0f, smoothnessScale: 0.52f,
-                shadowTint: new Color(0.32f, 0.26f, 0.38f, 1f), shadowFloor: 0.32f,
+                shadowTint: new Color(0.38f, 0.30f, 0.44f, 1f), shadowFloor: 0.38f,
                 mossStrength: 0.0f, edgeWear: 0.14f, rimStrength: 0.30f, aerial: 0.52f, heightFog: 0.45f,
                 useArmPacking: true, envReflect: 0.65f);
 
-            Material energyBridgeMat = LoadOrCreateMaterial($"{envDir}/Mat_EnergyBridge_Gold.mat", unlitShader);
-            if (energyBridgeMat.HasProperty("_BaseColor")) energyBridgeMat.SetColor("_BaseColor", new Color(1.68f, 1.34f, 0.48f, 1f));
-            if (energyBridgeMat.HasProperty("_Cull")) energyBridgeMat.SetFloat("_Cull", 0f);
+            // Translucent Crystalline Hard-Light Meridian Shortcut Bridge Shader (replaces flat yellow unlit plank!)
+            Shader bridgeShader = Shader.Find("BeyondTheBlue/MeridianLightBridge") ?? unlitShader;
+            Material energyBridgeMat = LoadOrCreateMaterial($"{envDir}/Mat_EnergyBridge_Gold.mat", bridgeShader);
+            if (bridgeShader != null && bridgeShader.name == "BeyondTheBlue/MeridianLightBridge")
+            {
+                energyBridgeMat.SetColor("_CoreColor", new Color(1.55f, 1.25f, 0.58f, 1f));
+                energyBridgeMat.SetColor("_RimColor",  new Color(0.55f, 1.45f, 1.85f, 1f));
+                if (energyBridgeMat.HasProperty("_BridgeLengthUV")) energyBridgeMat.SetFloat("_BridgeLengthUV", 8.0f);
+                if (energyBridgeMat.HasProperty("_EndFade")) energyBridgeMat.SetFloat("_EndFade", 0.72f);
+                if (energyBridgeMat.HasProperty("_Opacity")) energyBridgeMat.SetFloat("_Opacity", 0.88f);
+            }
+            else
+            {
+                if (energyBridgeMat.HasProperty("_BaseColor")) energyBridgeMat.SetColor("_BaseColor", new Color(1.68f, 1.34f, 0.48f, 1f));
+                if (energyBridgeMat.HasProperty("_Cull")) energyBridgeMat.SetFloat("_Cull", 0f);
+            }
             EditorUtility.SetDirty(energyBridgeMat);
+
+            // Soaring Stylized Sky-Dove GPU Wing-Flap Material
+            Shader skyBirdShader = Shader.Find("BeyondTheBlue/SkyBirdFlap") ?? unlitShader;
+            Material skyDoveMat = LoadOrCreateMaterial($"{envDir}/Mat_SkyDove.mat", skyBirdShader);
+            if (skyBirdShader != null && skyBirdShader.name == "BeyondTheBlue/SkyBirdFlap")
+            {
+                skyDoveMat.SetColor("_BaseColor",   new Color(0.98f, 0.96f, 0.92f, 1f));
+                skyDoveMat.SetColor("_TipColor",    new Color(1.00f, 0.82f, 0.42f, 1f));
+                skyDoveMat.SetColor("_ShadowColor", new Color(0.46f, 0.64f, 0.90f, 1f));
+                skyDoveMat.SetFloat("_FlapSpeed", 6.2f);
+                skyDoveMat.SetFloat("_FlapAmplitude", 0.24f);
+            }
+            EditorUtility.SetDirty(skyDoveMat);
 
             // Register all new materials into envMatMap & create sakura-blossom variant map
             envMatMap["Mat_Plaza_Tile"] = plazaTileMat;
             envMatMap["Mat_Garden_Lawn"] = gardenLawnMat;
+            envMatMap["Mat_BlossomFoliage"] = blossomLeafMat;
             envMatMap["Mat_Fountain_Water"] = fountainWaterMat;
             envMatMap["Mat_Chest_GoldBlue"] = chestMat;
             envMatMap["Mat_Skiff_Wood"] = skiffWoodMat;
             envMatMap["Mat_EnergyBridge_Gold"] = energyBridgeMat;
+            envMatMap["Mat_SkyDove"] = skyDoveMat;
 
             var blossomMatMap = new Dictionary<string, Material>(envMatMap)
             {
@@ -209,11 +237,25 @@ namespace BeyondTheBlue.Editor
             InstantiateEnvMesh($"{envDir}/SkyBridge_MarbleArch.fbx",    "SkyBridge_East",          archRoot, new Vector3( 23.0f, -2.40f, -34.0f), Vector3.one, envMatMap);
             InstantiateEnvMesh($"{envDir}/Arch_PromenadeTriumph.fbx",   "Arch_PromenadeTriumph",   archRoot, new Vector3(0f, -2.40f, -20.6f), Vector3.one, envMatMap);
 
-            // 4 Curved Celestia Colonnade Arcades framing Starlight Plaza's 4 diagonals concentrically (N/S/E/W sightlines 100% open!)
-            InstantiateEnvMesh($"{envDir}/Arch_ColonnadeArc.fbx", "Colonnade_NW", archRoot, new Vector3(-11.4f, -2.40f, -25.4f), Vector3.one, envMatMap, Quaternion.Euler(0f,  -48f, 0f));
-            InstantiateEnvMesh($"{envDir}/Arch_ColonnadeArc.fbx", "Colonnade_NE", archRoot, new Vector3( 11.4f, -2.40f, -25.4f), Vector3.one, envMatMap, Quaternion.Euler(0f,   48f, 0f));
-            InstantiateEnvMesh($"{envDir}/Arch_ColonnadeArc.fbx", "Colonnade_SW", archRoot, new Vector3(-11.4f, -2.40f, -42.6f), Vector3.one, envMatMap, Quaternion.Euler(0f, -132f, 0f));
-            InstantiateEnvMesh($"{envDir}/Arch_ColonnadeArc.fbx", "Colonnade_SE", archRoot, new Vector3( 11.4f, -2.40f, -42.6f), Vector3.one, envMatMap, Quaternion.Euler(0f,  132f, 0f));
+            // 4 Curved Celestia Colonnade Arcades + Phase 2 Exact-Fit Royal Silk Canopies & Cascading Bougainvillea Vines!
+            (string name, Vector3 pos, float yaw)[] colonnades =
+            {
+                ("Colonnade_NW", new Vector3(-11.4f, -2.40f, -25.4f),  -48f),
+                ("Colonnade_NE", new Vector3( 11.4f, -2.40f, -25.4f),   48f),
+                ("Colonnade_SW", new Vector3(-11.4f, -2.40f, -42.6f), -132f),
+                ("Colonnade_SE", new Vector3( 11.4f, -2.40f, -42.6f),  132f),
+            };
+            foreach (var col in colonnades)
+            {
+                Quaternion rot = Quaternion.Euler(0f, col.yaw, 0f);
+                InstantiateEnvMesh($"{envDir}/Arch_ColonnadeArc.fbx", col.name, archRoot, col.pos, Vector3.one, envMatMap, rot);
+                InstantiateEnvMesh($"{envDir}/Overlay_ColonnadeCanopyVines.fbx", $"{col.name}_CanopyVines", archRoot, col.pos, Vector3.one, envMatMap, rot);
+            }
+
+            // Ceremonial Royal-Sapphire & Gold Carpet Runners + Triumphal Arch Drapes (creating an unbroken leading line Wharf -> Meridian Gate!)
+            InstantiateEnvMesh($"{envDir}/Prop_CarpetRunner_StairA.fbx",   "CarpetRunner_StairA",   archRoot, new Vector3(0f, -4.80f, -57.0f), Vector3.one, envMatMap);
+            InstantiateEnvMesh($"{envDir}/Prop_CarpetRunner_StairB.fbx",   "CarpetRunner_StairB",   archRoot, new Vector3(0f, -2.40f, -19.8f), Vector3.one, envMatMap);
+            InstantiateEnvMesh($"{envDir}/Overlay_TriumphArchDrapes.fbx",  "TriumphArch_Drapes",    archRoot, new Vector3(0f, -2.40f, -20.6f), Vector3.one, envMatMap);
 
             // Unlockable Golden Meridian Shortcut Sky-Bridge (Blossom Garden NE Pier -> Stairway B Mid-Landing West!)
             GameObject goldenBridge = InstantiateEnvMesh($"{envDir}/SkyBridge_MeridianLight.fbx", "SkyBridge_MeridianLight", archRoot,
@@ -261,28 +303,42 @@ namespace BeyondTheBlue.Editor
                 AddStaticCylinderCollider(collidersRoot, "Col_AstrolabeFountain", new Vector3(0f, -1.20f, -34.0f), 4.25f, 2.4f);
             }
 
-            // Zone 3A (West): Classical Marble Gazebo + West Sky-Waterfall + 5 Sakura Blossom & Emerald Sanctuary Trees!
+            // Zone 3A (West): Classical Marble Gazebo + Cascading Wisteria Canopy + Spring Spillway + Dual Sky-Waterfalls!
             InstantiateEnvMesh($"{envDir}/Hero_MarbleGazebo.fbx", "Hero_MarbleGazebo", propsRoot,
                 new Vector3(-48.5f, -2.00f, -34.0f), Vector3.one, envMatMap);
+            InstantiateEnvMesh($"{envDir}/Overlay_GazeboWisteriaCanopy.fbx", "Gazebo_WisteriaCanopy", propsRoot,
+                new Vector3(-48.5f, -2.00f, -34.0f), Vector3.one, envMatMap);
+            InstantiateEnvMesh($"{envDir}/Prop_GardenSpringSpillway.fbx", "Garden_SpringSpillway", propsRoot,
+                new Vector3(-53.2f, -2.40f, -25.4f), Vector3.one, envMatMap, Quaternion.Euler(0f, 128f, 0f));
             InstantiateEnvMesh($"{envDir}/SkyWaterfall.fbx", "HighBlue_GardenWaterfall", propsRoot,
                 new Vector3(-53.8f, -2.42f, -24.8f), new Vector3(1.15f, 1.35f, 1.15f), envMatMap, Quaternion.Euler(0f, 128f, 0f));
+            InstantiateEnvMesh($"{envDir}/SkyWaterfall.fbx", "HighBlue_GardenSouthCascade", propsRoot,
+                new Vector3(-45.5f, -2.42f, -47.9f), new Vector3(0.78f, 1.25f, 0.78f), envMatMap, Quaternion.Euler(0f, 180f, 0f));
 
-            (Vector3 pos, float yaw, float sc, bool blossom)[] citadelTrees =
+            // Fix Bug #1 (Floating Wharf Trees): Anchor both Wharf flank trees onto sculpted cantilevered cliff-and-marble balconies!
+            InstantiateEnvMesh($"{envDir}/Prop_CantileverTreeBalcony.fbx", "WharfTreeBalcony_West", propsRoot,
+                new Vector3(-13.2f, -4.85f, -60.5f), Vector3.one, envMatMap, Quaternion.Euler(0f, 25f, 0f));
+            InstantiateEnvMesh($"{envDir}/Prop_CantileverTreeBalcony.fbx", "WharfTreeBalcony_East", propsRoot,
+                new Vector3( 13.2f, -4.85f, -63.0f), Vector3.one, envMatMap, Quaternion.Euler(0f, -140f, 0f));
+
+            // Fix Bug #2 (Buried Garden Tree Roots) + Upgrade 3 Blossom Garden Trees to Distinct Weeping Sakura Silhouettes!
+            (string fbx, Vector3 pos, float yaw, float sc, bool blossom)[] citadelTrees =
             {
-                (new Vector3(-13.2f, -4.85f, -60.5f),  25f, 1.05f, false), // Wharf West
-                (new Vector3( 13.2f, -4.85f, -63.0f), -140f, 1.02f, false), // Wharf East
-                (new Vector3(-35.5f, -2.42f, -25.5f),  40f, 1.20f, true),  // Blossom Garden NE
-                (new Vector3(-52.5f, -2.42f, -28.0f), -65f, 1.15f, true),  // Blossom Garden NW
-                (new Vector3(-52.0f, -2.42f, -42.5f), 115f, 1.25f, true),  // Blossom Garden SW
-                (new Vector3(-36.5f, -2.42f, -44.0f), -20f, 1.10f, false), // Blossom Garden SE Emerald
-                (new Vector3(-43.5f, -2.42f, -21.5f), 170f, 1.04f, true),  // Blossom Garden North
+                ("SanctuaryTree_Anime.fbx",     new Vector3(-13.2f, -4.85f, -60.5f),   25f, 1.05f, false), // Wharf West (on Cantilever Balcony)
+                ("SanctuaryTree_Anime.fbx",     new Vector3( 13.2f, -4.85f, -63.0f), -140f, 1.02f, false), // Wharf East (on Cantilever Balcony)
+                ("Flora_SakuraWeepingTree.fbx", new Vector3(-35.5f, -2.14f, -25.5f),   40f, 1.08f, true),  // Blossom Garden NE Weeping Sakura
+                ("Flora_SakuraWeepingTree.fbx", new Vector3(-52.5f, -2.14f, -28.0f),  -65f, 1.04f, true),  // Blossom Garden NW Weeping Sakura
+                ("Flora_SakuraWeepingTree.fbx", new Vector3(-52.0f, -2.14f, -42.5f),  115f, 1.12f, true),  // Blossom Garden SW Weeping Sakura
+                ("SanctuaryTree_Anime.fbx",     new Vector3(-36.5f, -2.14f, -44.0f),  -20f, 1.10f, false), // Blossom Garden SE Emerald Contrast
+                ("SanctuaryTree_Anime.fbx",     new Vector3(-43.5f, -2.14f, -21.5f),  170f, 1.04f, true),  // Blossom Garden North Classic Sakura
             };
             for (int t = 0; t < citadelTrees.Length; t++)
             {
                 var tr = citadelTrees[t];
-                InstantiateEnvMesh($"{envDir}/SanctuaryTree_Anime.fbx", $"CitadelTree_{t}", propsRoot,
-                    tr.pos, new Vector3(tr.sc, tr.sc, tr.sc), tr.blossom ? blossomMatMap : envMatMap,
-                    Quaternion.Euler(0f, tr.yaw, 0f), applyImporterRemap: !tr.blossom);
+                bool useBlossomRemap = tr.blossom && tr.fbx == "SanctuaryTree_Anime.fbx";
+                InstantiateEnvMesh($"{envDir}/{tr.fbx}", $"CitadelTree_{t}", propsRoot,
+                    tr.pos, new Vector3(tr.sc, tr.sc, tr.sc), useBlossomRemap ? blossomMatMap : envMatMap,
+                    Quaternion.Euler(0f, tr.yaw, 0f), applyImporterRemap: !useBlossomRemap);
                 AddStaticCylinderCollider(collidersRoot, $"Col_TreeTrunk_{t}", tr.pos + Vector3.up * 1.4f, 0.48f, 2.8f);
             }
 
@@ -305,18 +361,24 @@ namespace BeyondTheBlue.Editor
             InstantiateEnvMesh($"{envDir}/Prop_ThresholdBollard.fbx", "ThresholdBollard_West", propsRoot, new Vector3(-4.35f, 0.0f, -8.35f), Vector3.one, envMatMap);
             InstantiateEnvMesh($"{envDir}/Prop_ThresholdBollard.fbx", "ThresholdBollard_East", propsRoot, new Vector3( 4.35f, 0.0f, -8.35f), Vector3.one, envMatMap);
 
-            (string fbx, Vector3 pos, Vector3 sc, float yaw)[] extraIslets =
+            // Phase 2 Sculpted 360-Degree Horizon Landmarks + Distant Cloud Collars (strictly below horizon spire tips!)
+            (string fbx, Vector3 pos, Vector3 sc, float yaw, string collarFbx, float collarY, Vector3 collarSc)[] extraLandmarks =
             {
-                ("DistantSkyIslet_A.fbx", new Vector3( 138f,  0.5f, -14f), new Vector3(1.8f, 1.5f, 1.8f),  35f),
-                ("DistantSkyIslet_A.fbx", new Vector3(-136f, -1.5f, -22f), new Vector3(1.7f, 1.5f, 1.7f), -55f),
-                ("DistantSkyIslet_B.fbx", new Vector3( 128f, -6.0f, -82f), new Vector3(1.6f, 1.4f, 1.6f),  90f),
-                ("DistantSkyIslet_B.fbx", new Vector3(-124f, -6.5f, -92f), new Vector3(1.5f, 1.3f, 1.5f), -125f),
+                ("DistantLandmark_AqueductSanctuary.fbx", new Vector3( 205f,  1.0f,  -24f), new Vector3(2.4f, 2.1f, 2.4f),  -78f, "CloudCollar_BillowRing_A.fbx", -24f, new Vector3(2.0f, 1.0f, 2.0f)),
+                ("DistantLandmark_BlossomBelvedere.fbx",  new Vector3(-196f, -1.0f,  -18f), new Vector3(2.3f, 2.0f, 2.3f),   64f, "CloudCollar_BillowRing_B.fbx", -23f, new Vector3(1.9f, 1.0f, 1.9f)),
+                ("DistantLandmark_AstralMonolith.fbx",    new Vector3( 168f, -4.0f, -138f), new Vector3(2.0f, 1.9f, 2.0f),  112f, "CloudCollar_BillowRing_A.fbx", -22f, new Vector3(1.8f, 0.95f, 1.8f)),
+                ("DistantLandmark_AqueductSanctuary.fbx", new Vector3(-170f, -6.0f, -142f), new Vector3(2.1f, 1.8f, 2.1f), -130f, "CloudCollar_BillowRing_B.fbx", -22f, new Vector3(1.8f, 0.95f, 1.8f)),
             };
-            for (int k = 0; k < extraIslets.Length; k++)
+            for (int k = 0; k < extraLandmarks.Length; k++)
             {
-                var ei = extraIslets[k];
-                InstantiateEnvMesh($"{envDir}/{ei.fbx}", $"DistantCitadelIslet_{k}", propsRoot, ei.pos, ei.sc, distantMatMap,
-                    Quaternion.Euler(0f, ei.yaw, 0f), applyImporterRemap: false);
+                var el = extraLandmarks[k];
+                InstantiateEnvMesh($"{envDir}/{el.fbx}", $"DistantCitadelLandmark_{k}", propsRoot, el.pos, el.sc, distantMatMap,
+                    Quaternion.Euler(0f, el.yaw, 0f), applyImporterRemap: false);
+                if (!string.IsNullOrEmpty(el.collarFbx))
+                {
+                    InstantiateEnvMesh($"{envDir}/{el.collarFbx}", $"DistantCitadelCloudCollar_{k}", propsRoot, el.pos + Vector3.up * el.collarY,
+                        el.collarSc, distantMatMap, Quaternion.Euler(0f, el.yaw + 30f, 0f), applyImporterRemap: false);
+                }
             }
 
             // Sky-Lantern Planters (warm amber glass + Forward+ practical golden point lights!) & Banners
@@ -376,19 +438,188 @@ namespace BeyondTheBlue.Editor
             InstantiateEnvMesh($"{envDir}/SanctuaryBanner.fbx", "WharfBanner_West", propsRoot, new Vector3(-10.5f, -1.6f, -61.0f), new Vector3(0.9f, 0.9f, 0.9f), envMatMap);
             InstantiateEnvMesh($"{envDir}/SanctuaryBanner.fbx", "WharfBanner_East", propsRoot, new Vector3( 10.5f, -1.6f, -61.0f), new Vector3(0.9f, 0.9f, 0.9f), envMatMap);
 
-            // Lush Wildflower Grass Tufts across all 4 Blossom Garden lawns & Sanctuary borders
+            // Fix Bug #2 (Buried Blossom Garden Grass): Lift all grass tufts cleanly onto raised beds (Y=-2.14) + dense wildflower shrubs breaking straight curbs!
             Vector3[] gardenGrass =
             {
-                new Vector3(-34.2f, -2.40f, -27.2f), new Vector3(-37.4f, -2.40f, -24.5f), new Vector3(-33.4f, -2.40f, -24.8f),
-                new Vector3(-49.8f, -2.40f, -26.8f), new Vector3(-53.4f, -2.40f, -25.4f), new Vector3(-47.2f, -2.40f, -24.2f),
-                new Vector3(-51.6f, -2.40f, -39.5f), new Vector3(-54.2f, -2.40f, -43.0f), new Vector3(-48.6f, -2.40f, -44.2f),
-                new Vector3(-36.2f, -2.40f, -42.5f), new Vector3(-41.5f, -2.40f, -44.2f), new Vector3(-33.2f, -2.40f, -42.0f),
-                new Vector3(-44.8f, -2.40f, -22.8f), new Vector3(-32.8f, -2.40f, -39.5f), new Vector3(-38.8f, -2.40f, -40.8f),
-                new Vector3(-36.5f, -2.40f, -27.5f), new Vector3(-53.2f, -2.40f, -29.8f), new Vector3(-50.2f, -2.40f, -41.6f),
+                new Vector3(-34.2f, -2.14f, -27.2f), new Vector3(-37.4f, -2.14f, -24.5f), new Vector3(-33.4f, -2.14f, -24.8f),
+                new Vector3(-49.8f, -2.14f, -26.8f), new Vector3(-53.4f, -2.14f, -25.4f), new Vector3(-47.2f, -2.14f, -24.2f),
+                new Vector3(-51.6f, -2.14f, -39.5f), new Vector3(-54.2f, -2.14f, -43.0f), new Vector3(-48.6f, -2.14f, -44.2f),
+                new Vector3(-36.2f, -2.14f, -42.5f), new Vector3(-41.5f, -2.14f, -44.2f), new Vector3(-33.2f, -2.14f, -42.0f),
+                new Vector3(-44.8f, -2.14f, -22.8f), new Vector3(-32.8f, -2.14f, -39.5f), new Vector3(-38.8f, -2.14f, -40.8f),
+                new Vector3(-36.5f, -2.14f, -27.5f), new Vector3(-53.2f, -2.14f, -29.8f), new Vector3(-50.2f, -2.14f, -41.6f),
+                // Expanded meadow lushness around trees, curbs & gazebo edge
+                new Vector3(-35.2f, -2.12f, -26.2f), new Vector3(-38.5f, -2.12f, -26.8f), new Vector3(-39.6f, -2.14f, -23.6f),
+                new Vector3(-48.0f, -2.12f, -27.6f), new Vector3(-51.4f, -2.12f, -28.6f), new Vector3(-46.0f, -2.14f, -26.0f),
+                new Vector3(-53.0f, -2.12f, -40.8f), new Vector3(-50.4f, -2.12f, -43.4f), new Vector3(-47.2f, -2.14f, -41.4f),
+                new Vector3(-34.6f, -2.12f, -44.2f), new Vector3(-38.0f, -2.12f, -43.8f), new Vector3(-40.4f, -2.14f, -41.2f),
+                new Vector3(-35.0f, -2.14f, -39.8f), new Vector3(-37.2f, -2.14f, -23.0f), new Vector3(-51.8f, -2.14f, -24.2f),
+                new Vector3(-53.8f, -2.14f, -38.8f), new Vector3(-46.5f, -2.14f, -44.6f), new Vector3(-34.0f, -2.14f, -28.4f),
             };
             for (int g = 0; g < gardenGrass.Length; g++)
                 InstantiateEnvMesh($"{envDir}/SanctuaryGrassTuft_Anime.fbx", $"GardenGrass_{g}", propsRoot,
-                    gardenGrass[g], new Vector3(1.35f, 1.35f, 1.35f), envMatMap, Quaternion.Euler(0f, g * 47f, 0f));
+                    gardenGrass[g], new Vector3(1.38f, 1.38f, 1.38f), envMatMap, Quaternion.Euler(0f, g * 47f, 0f));
+
+            // 20 Lush Flowering Shrubs breaking Blossom Garden's straight marble curbs & colonnade bases!
+            (Vector3 pos, float yaw, float sc, bool pink)[] gardenShrubs =
+            {
+                (new Vector3(-33.5f, -2.18f, -28.6f),  15f, 1.05f, false),
+                (new Vector3(-36.2f, -2.18f, -28.6f),  80f, 0.96f, true),
+                (new Vector3(-39.2f, -2.18f, -27.2f), 140f, 1.08f, false),
+                (new Vector3(-35.8f, -2.16f, -24.0f),  45f, 1.15f, true),
+                (new Vector3(-47.0f, -2.18f, -28.2f),  25f, 1.02f, true),
+                (new Vector3(-51.8f, -2.16f, -27.2f), 110f, 1.14f, false),
+                (new Vector3(-54.0f, -2.18f, -28.8f), 195f, 1.00f, true),
+                (new Vector3(-48.4f, -2.18f, -23.6f), 260f, 1.06f, false),
+                (new Vector3(-47.4f, -2.18f, -39.6f),  35f, 1.04f, true),
+                (new Vector3(-52.4f, -2.16f, -41.8f), 130f, 1.18f, true),
+                (new Vector3(-54.0f, -2.18f, -40.2f), 215f, 0.98f, false),
+                (new Vector3(-49.2f, -2.18f, -45.2f), 305f, 1.08f, false),
+                (new Vector3(-33.6f, -2.18f, -39.2f),  65f, 1.05f, true),
+                (new Vector3(-36.8f, -2.18f, -39.2f), 155f, 0.95f, false),
+                (new Vector3(-39.6f, -2.18f, -40.6f), 225f, 1.12f, true),
+                (new Vector3(-36.4f, -2.16f, -44.6f), 310f, 1.16f, false),
+                (new Vector3(-42.0f, -2.18f, -45.2f),  90f, 1.02f, true),
+                (new Vector3(-42.8f, -2.18f, -22.2f), 185f, 1.04f, true),
+                // Colonnade outer base floral clusters
+                (new Vector3(-13.8f, -2.40f, -23.6f),  40f, 0.92f, false),
+                (new Vector3( 13.8f, -2.40f, -23.6f), -40f, 0.92f, false),
+            };
+            for (int sh = 0; sh < gardenShrubs.Length; sh++)
+            {
+                var s = gardenShrubs[sh];
+                string shrubFbx = s.pink ? "Flora_BlossomShrub_B.fbx" : "Flora_BlossomShrub_A.fbx";
+                InstantiateEnvMesh($"{envDir}/{shrubFbx}", $"GardenShrub_{sh}", propsRoot,
+                    s.pos, new Vector3(s.sc, s.sc, s.sc), envMatMap, Quaternion.Euler(0f, s.yaw, 0f));
+            }
+
+            // Phase 2 Environmental Storytelling Vignettes, Harbor Props, Benches, Cypresses, Amphorae & Balustrade Vines!
+            // Zone 1 — Skiff Wharf Harbor Life (all clear of Stairway A, Waypoint & spawn!)
+            InstantiateEnvMesh($"{envDir}/Prop_WharfGangplankAndMooring.fbx", "Wharf_GangplankMooring", propsRoot,
+                new Vector3(-7.9f, -4.80f, -78.2f), Vector3.one, envMatMap, Quaternion.Euler(0f, 18f, 0f));
+            InstantiateEnvMesh($"{envDir}/Prop_WharfCargoCluster.fbx", "Wharf_CargoWestA", propsRoot,
+                new Vector3(-9.2f, -4.80f, -72.2f), Vector3.one, envMatMap, Quaternion.Euler(0f, 22f, 0f));
+            InstantiateEnvMesh($"{envDir}/Prop_WharfCargoCluster.fbx", "Wharf_CargoWestB", propsRoot,
+                new Vector3(-10.1f, -4.80f, -65.5f), new Vector3(0.92f, 0.92f, 0.92f), envMatMap, Quaternion.Euler(0f, -15f, 0f));
+            InstantiateEnvMesh($"{envDir}/Prop_WharfKioskAwning.fbx", "Wharf_HarborKiosk", propsRoot,
+                new Vector3(9.4f, -4.80f, -72.4f), Vector3.one, envMatMap, Quaternion.Euler(0f, -145f, 0f));
+            InstantiateEnvMesh($"{envDir}/Prop_MarbleBench_Straight.fbx", "Wharf_BenchWest", propsRoot,
+                new Vector3(-8.4f, -4.80f, -59.5f), Vector3.one, envMatMap, Quaternion.Euler(0f, 90f, 0f));
+            InstantiateEnvMesh($"{envDir}/Prop_MarbleBench_Straight.fbx", "Wharf_BenchEast", propsRoot,
+                new Vector3( 8.4f, -4.80f, -59.5f), Vector3.one, envMatMap, Quaternion.Euler(0f, -90f, 0f));
+
+            // Zone 2 — Starlight Plaza NPC Workstations (Archivist Lyra & Skiffwright Taro), Benches & Bridgehead Amphorae!
+            InstantiateEnvMesh($"{envDir}/Prop_ArchivistStation.fbx", "Plaza_LyraArchivistStation", propsRoot,
+                new Vector3(-8.5f, -2.40f, -26.2f), Vector3.one, envMatMap, Quaternion.Euler(0f, 138f, 0f));
+            InstantiateEnvMesh($"{envDir}/Prop_SkiffwrightBench.fbx", "Plaza_TaroSkiffwrightBench", propsRoot,
+                new Vector3( 9.3f, -2.40f, -41.5f), Vector3.one, envMatMap, Quaternion.Euler(0f, -42f, 0f));
+
+            (Vector3 pos, float yaw)[] curvedBenches =
+            {
+                // Starlight Plaza Fountain Ring (4 clear slots)
+                (new Vector3( 6.0f, -2.40f, -28.0f), -135f),
+                (new Vector3(-6.0f, -2.40f, -39.8f),   45f),
+                (new Vector3( 6.2f, -2.40f, -40.2f),  -45f),
+                (new Vector3(-8.8f, -2.40f, -31.2f),  108f),
+                // Blossom Garden scenic seats
+                (new Vector3(-43.0f, -2.40f, -46.2f),    0f),
+                (new Vector3(-38.0f, -2.40f, -30.6f), -135f),
+                (new Vector3(-48.5f, -2.40f, -21.2f),  180f),
+                // Observatory Deck perimeter seats (outside patrol ring!)
+                (new Vector3(51.8f, -2.40f, -25.2f), -135f),
+                (new Vector3(51.8f, -2.40f, -42.8f),  -45f),
+                (new Vector3(35.2f, -2.40f, -42.6f),   45f),
+            };
+            for (int cb = 0; cb < curvedBenches.Length; cb++)
+                InstantiateEnvMesh($"{envDir}/Prop_MarbleBench_Curved.fbx", $"CitadelBench_{cb}", propsRoot,
+                    curvedBenches[cb].pos, Vector3.one, envMatMap, Quaternion.Euler(0f, curvedBenches[cb].yaw, 0f));
+
+            // Zone 3B — Astral Observatory Star-Chart Podiums (4 perimeter slots!)
+            (Vector3 pos, float yaw)[] starPodiums =
+            {
+                (new Vector3(32.2f, -2.40f, -30.4f),  65f),
+                (new Vector3(32.2f, -2.40f, -37.6f), 115f),
+                (new Vector3(43.0f, -2.40f, -22.2f), 180f),
+                (new Vector3(43.0f, -2.40f, -45.8f),   0f),
+            };
+            for (int sp = 0; sp < starPodiums.Length; sp++)
+                InstantiateEnvMesh($"{envDir}/Prop_ObservatoryStarPodium.fbx", $"ObservatoryStarPodium_{sp}", propsRoot,
+                    starPodiums[sp].pos, Vector3.one, envMatMap, Quaternion.Euler(0f, starPodiums[sp].yaw, 0f));
+
+            // Classical Floral Amphora Alcove Urns (Bridge Mouths + Orrery Dais Diagonals!)
+            Vector3[] alcoveUrnPositions =
+            {
+                new Vector3(-16.2f, -2.40f, -30.2f), new Vector3(-16.2f, -2.40f, -37.8f),
+                new Vector3( 16.2f, -2.40f, -30.2f), new Vector3( 16.2f, -2.40f, -37.8f),
+                new Vector3( 37.5f, -2.40f, -28.5f), new Vector3( 48.5f, -2.40f, -28.5f),
+                new Vector3( 37.5f, -2.40f, -39.5f), new Vector3( 48.5f, -2.40f, -39.5f),
+            };
+            for (int au = 0; au < alcoveUrnPositions.Length; au++)
+                InstantiateEnvMesh($"{envDir}/Prop_AmphoraAlcoveUrn.fbx", $"CitadelAmphora_{au}", propsRoot,
+                    alcoveUrnPositions[au], Vector3.one, envMatMap, Quaternion.Euler(0f, au * 45f, 0f));
+
+            // Tall Sculpted Mediterranean Columnar Cypresses in Marble Urns (instant vertical Okhema punctuation!)
+            Vector3[] cypressPositions =
+            {
+                new Vector3(-10.6f, -4.80f, -58.2f), new Vector3( 10.6f, -4.80f, -58.2f),
+                new Vector3( 10.8f, -4.80f, -73.4f), new Vector3(-10.6f, -4.80f, -73.4f),
+                new Vector3( -6.3f, -2.40f, -21.2f), new Vector3(  6.3f, -2.40f, -21.2f),
+                new Vector3( -5.8f, -2.40f, -46.8f), new Vector3(  5.8f, -2.40f, -46.8f),
+                new Vector3( 29.8f, -2.40f, -27.2f), new Vector3( 29.8f, -2.40f, -40.8f),
+            };
+            for (int cy = 0; cy < cypressPositions.Length; cy++)
+                InstantiateEnvMesh($"{envDir}/Flora_CypressColumnar.fbx", $"CitadelCypress_{cy}", propsRoot,
+                    cypressPositions[cy], Vector3.one, envMatMap, Quaternion.Euler(0f, cy * 37f, 0f));
+
+            // Cascading Bougainvillea & Ivy Balustrade Vine Garlands across Wharf, Plaza, Bridges, Garden & Observatory!
+            (Vector3 pos, float yaw, bool alt)[] balustradeVines =
+            {
+                (new Vector3(-11.8f, -4.80f, -68.0f),  90f, false), (new Vector3( 11.8f, -4.80f, -68.0f), -90f, true),
+                (new Vector3(-23.0f, -2.40f, -31.1f),   0f, false), (new Vector3(-23.0f, -2.40f, -36.9f), 180f, true),
+                (new Vector3( 23.0f, -2.40f, -31.1f),   0f, true),  (new Vector3( 23.0f, -2.40f, -36.9f), 180f, false),
+                (new Vector3(-36.5f, -2.40f, -47.8f), 180f, false), (new Vector3(-50.5f, -2.40f, -47.8f), 180f, true),
+                (new Vector3(-55.6f, -2.40f, -34.0f),  90f, false), (new Vector3(-43.0f, -2.40f, -20.2f),   0f, true),
+                (new Vector3( 43.0f, -2.40f, -20.6f),   0f, false), (new Vector3( 56.2f, -2.40f, -34.0f), -90f, true),
+                (new Vector3( 43.0f, -2.40f, -47.4f), 180f, false), (new Vector3(-10.0f, -2.40f, -47.4f), 180f, true),
+                (new Vector3( 10.0f, -2.40f, -47.4f), 180f, false), (new Vector3(  0.0f, -4.80f, -74.6f), 180f, true),
+            };
+            for (int bv = 0; bv < balustradeVines.Length; bv++)
+            {
+                var v = balustradeVines[bv];
+                string vineFbx = v.alt ? "Prop_BalustradeVineDrape_B.fbx" : "Prop_BalustradeVineDrape_A.fbx";
+                InstantiateEnvMesh($"{envDir}/{vineFbx}", $"CitadelBalustradeVine_{bv}", propsRoot,
+                    v.pos, Vector3.one, envMatMap, Quaternion.Euler(0f, v.yaw, 0f));
+            }
+
+            // Phase 2 Living-World Ambient VFX (3D Sakura Petals, Fountain Splash & Mist, Lantern Fireflies, Waterfall Plumes!)
+            Mesh petalMesh = LoadVfxMeshAsset($"{envDir}/VFX_SakuraPetal3D.fbx");
+            Vector3[] lanternPositions = new Vector3[lanterns.Length];
+            for (int li = 0; li < lanterns.Length; li++) lanternPositions[li] = lanterns[li].pos;
+            OverworldLivingWorldVfx.BuildLivingWorldVfx(citadelRoot, petalMesh, vfxShader, lanternPositions);
+
+            // Phase 2 Soaring Stylized Sky-Dove Flocks (3 flocks, 18 vertex-flapping celestial doves!)
+            var flocksRoot = new GameObject("Citadel_SkyDoveFlocks").transform;
+            flocksRoot.SetParent(citadelRoot, false);
+            (string flockName, Vector3 center, float rx, float rz, float speed, int count)[] flockSpecs =
+            {
+                ("SkyFlock_PlazaGarden",   new Vector3(-16f, 11.5f, -34f), 26f, 20f,  0.22f, 7),
+                ("SkyFlock_OrrerySanctum", new Vector3( 20f, 13.0f, -18f), 22f, 18f, -0.25f, 6),
+                ("SkyFlock_WharfVista",    new Vector3(  4f,  7.5f, -56f), 18f, 14f,  0.28f, 5),
+            };
+            for (int fl = 0; fl < flockSpecs.Length; fl++)
+            {
+                var fs = flockSpecs[fl];
+                var flockGo = new GameObject(fs.flockName);
+                flockGo.transform.SetParent(flocksRoot, false);
+                var flockCtrl = flockGo.AddComponent<OverworldSkyFlockController>();
+                var birds = new List<Transform>();
+                for (int b = 0; b < fs.count; b++)
+                {
+                    GameObject birdGo = InstantiateEnvMesh($"{envDir}/VFX_SkyDove.fbx", $"{fs.flockName}_Bird_{b}",
+                        flockGo.transform, fs.center, new Vector3(0.85f, 0.85f, 0.85f), envMatMap);
+                    if (birdGo != null) birds.Add(birdGo.transform);
+                }
+                flockCtrl.ConfigureFlock(fs.center, fs.rx, fs.rz, fs.speed, birds);
+            }
 
             // 6. Wire ALL Interactive HSR Overworld Gameplay Objects!
             var allInteractables = new List<OverworldInteractable>();
@@ -918,6 +1149,10 @@ namespace BeyondTheBlue.Editor
             Transform bossTr = actorsGo != null ? actorsGo.transform.Find("OverworldBoss_WardenVeyr") : null;
             if (bossTr != null) bossTr.gameObject.SetActive(true);
             if (puzzle != null) puzzle.SetEditorPreviewSolved(true);
+
+            // Simulate all Phase 2 Living-World ambient particle systems (3D sakura petals, fountain splash/mist, lantern fireflies, waterfall plumes!)
+            var livingVfx = UnityEngine.Object.FindAnyObjectByType<OverworldLivingWorldVfx>();
+            if (livingVfx != null) livingVfx.SimulateAllForCapture(3.5f);
 
             // Bake idle poses on NPCs, Patrols & Boss so ZERO Humanoids T-pose in EditMode batch renders!
             var bakedCleanups = new List<(SkinnedMeshRenderer smr, GameObject bakedGo, Mesh bakedMesh)>();
