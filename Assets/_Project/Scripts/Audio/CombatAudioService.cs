@@ -16,7 +16,10 @@ namespace BeyondTheBlue.Audio
 
         private AudioSource _sfxSource;
         private AudioSource _layerSource;
+        private AudioSource _ambientSource;
         private readonly List<AudioClip> _clips = new List<AudioClip>();
+        private float _baseAmbienceVol = 0.24f;
+        private float _duckTimer;
 
         private AudioClip _clipUiClick;
         private AudioClip _clipTemperT1;
@@ -63,6 +66,15 @@ namespace BeyondTheBlue.Audio
             _layerSource.spatialBlend = 0f;
             _layerSource.volume = 0.78f;
 
+            // Track 4: Warm looping High-Blue Sky Sanctuary Breeze + Distant Pentatonic Wind-Chimes with automatic ducking!
+            _ambientSource = gameObject.AddComponent<AudioSource>();
+            _ambientSource.playOnAwake = false;
+            _ambientSource.loop = true;
+            _ambientSource.spatialBlend = 0f;
+            _ambientSource.volume = _baseAmbienceVol;
+            _ambientSource.clip = BuildSkySanctuaryAmbience();
+            if (Application.isPlaying) _ambientSource.Play();
+
             _clipUiClick = BuildUiClick();
             _clipTemperT1 = BuildTemperChime(tier: 1);
             _clipTemperT2 = BuildTemperChime(tier: 2);
@@ -103,12 +115,65 @@ namespace BeyondTheBlue.Audio
             PlayLayer(heavy ? _clipHitTemper : _clipHitSolid, heavy ? 0.88f : 0.72f, UnityEngine.Random.Range(0.94f, 1.05f));
         }
 
-        public void PlayVeilShatter() => PlayLayer(_clipVeilShatter, 0.92f, 1.0f);
-        public void PlayGuardBreak() => PlayLayer(_clipGuardBreak, 0.96f, 1.0f);
-        public void PlayBurstCutIn() => Play(_clipBurstCutIn, 0.85f, 1.0f);
+        public void PlayVeilShatter() { DuckAmbience(0.85f); PlayLayer(_clipVeilShatter, 0.92f, 1.0f); }
+        public void PlayGuardBreak() { DuckAmbience(1.10f); PlayLayer(_clipGuardBreak, 0.96f, 1.0f); }
+        public void PlayBurstCutIn() { DuckAmbience(1.65f); Play(_clipBurstCutIn, 0.85f, 1.0f); }
         public void PlaySupportChime() => Play(_clipSupportChime, 0.62f, 1.0f);
-        public void PlayPullReveal5Star() => PlayLayer(_clipPullReveal5Star, 0.92f, 1.0f);
-        public void PlayVictoryFanfare() => Play(_clipVictoryFanfare, 0.84f, 1.0f);
+        public void PlayPullReveal5Star() { DuckAmbience(2.00f); PlayLayer(_clipPullReveal5Star, 0.92f, 1.0f); }
+        public void PlayVictoryFanfare() { DuckAmbience(2.20f); Play(_clipVictoryFanfare, 0.84f, 1.0f); }
+
+        public void DuckAmbience(float durationSec)
+        {
+            _duckTimer = Mathf.Max(_duckTimer, durationSec);
+        }
+
+        private void Update()
+        {
+            if (_ambientSource == null) return;
+            float targetVol = _baseAmbienceVol;
+            if (_duckTimer > 0f)
+            {
+                _duckTimer = Mathf.Max(0f, _duckTimer - Time.unscaledDeltaTime);
+                targetVol = _baseAmbienceVol * 0.22f;
+            }
+            _ambientSource.volume = Mathf.MoveTowards(_ambientSource.volume, targetVol, Time.unscaledDeltaTime * 0.65f);
+        }
+
+        private AudioClip BuildSkySanctuaryAmbience()
+        {
+            // 6.0s seamless loop: silky high-altitude breeze + warm radiant fifth pad + occasional crystalline temple chime!
+            var rng = new System.Random(777);
+            float lp1 = 0f;
+            float lp2 = 0f;
+            float[] chimes = { 587.33f, 783.99f, 880.00f, 1174.66f }; // D5, G5, A5, D6 ethereal pentatonic
+            return CreateClip("AMB_HighBlueSanctuary", 6.0f, (t, u) =>
+            {
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float swell = 0.55f + 0.45f * Mathf.Sin(2f * Mathf.PI * u);
+                lp1 += (noise - lp1) * (0.015f + 0.018f * swell);
+                lp2 += (lp1 - lp2) * 0.045f;
+                float breeze = lp2 * 1.15f * swell;
+
+                // Soft harmonic sanctuary chord hum (D3 + A3 + F#4)
+                float pad = (Mathf.Sin(2f * Mathf.PI * 146.83f * t) * 0.14f
+                           + Mathf.Sin(2f * Mathf.PI * 220.00f * t) * 0.10f
+                           + Mathf.Sin(2f * Mathf.PI * 369.99f * t) * 0.05f) * (0.72f + 0.28f * Mathf.Sin(2f * Mathf.PI * u * 2f));
+
+                float bell = 0f;
+                for (int c = 0; c < chimes.Length; c++)
+                {
+                    float start = 0.6f + c * 1.35f;
+                    if (t >= start)
+                    {
+                        float dt = t - start;
+                        bell += Mathf.Sin(2f * Mathf.PI * chimes[c] * dt) * Mathf.Exp(-dt * 2.8f) * 0.065f;
+                    }
+                }
+                // Crossfade envelope edges slightly for click-free seamless looping
+                float loopEnv = Mathf.Min(1f, u * 24f) * Mathf.Min(1f, (1f - u) * 24f);
+                return (breeze + pad + bell) * loopEnv * 0.68f;
+            });
+        }
 
         private void Play(AudioClip clip, float vol, float pitch)
         {

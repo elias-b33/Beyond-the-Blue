@@ -10,6 +10,7 @@ using BeyondTheBlue.Gacha;
 using BeyondTheBlue.Story;
 using BeyondTheBlue.UI;
 using BeyondTheBlue.VFX;
+using TMPro;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
@@ -17,6 +18,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using UnityEngine.TextCore.LowLevel;
 
 namespace BeyondTheBlue.Editor
 {
@@ -1360,13 +1362,17 @@ namespace BeyondTheBlue.Editor
                 LoadVfxMeshAsset($"{vfxMeshDir}/VFX_GroundCrackDisc.fbx"),
                 vfxVoronoi, vfxSlash, vfxCracks, vfxAstrolabe, vfxStreaks);
 
+            // Track 4 AAA UI Theme Assets (OFL GPU SDF Fonts + Celestial Glass / 2.5D Holo Materials + Painted Relic Icons!)
+            UiThemeAssets uiTheme = BuildOrUpdateUiThemeAssets();
+
             Step0BattleHUD hud = battleGo.AddComponent<Step0BattleHUD>();
-            hud.Configure(sm, banner);
+            hud.Configure(sm, banner, uiTheme);
 
             battleGo.AddComponent<PullRitualDirector>();
-            battleGo.AddComponent<StoryDialogueOverlay>();
+            StoryDialogueOverlay storyDlg = battleGo.AddComponent<StoryDialogueOverlay>();
+            storyDlg.ConfigureTheme(uiTheme);
             SkyHubController hub = battleGo.AddComponent<SkyHubController>();
-            hub.Configure(sm, hud, camCtrl, atmoCtrl, banner, allPlayableHeroes, testFruits, allStoryChars);
+            hub.Configure(sm, hud, camCtrl, atmoCtrl, banner, allPlayableHeroes, testFruits, allStoryChars, uiTheme);
 
             // Auto-capture crisp 512x512 URP Toon Bust Portraits when GPU is available (or bind existing committed Sprites)!
             GenerateAndBindCharacterBustPortraits(allStoryChars);
@@ -2480,6 +2486,150 @@ namespace BeyondTheBlue.Editor
                 if (dirty) ti.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+        }
+
+        private static UiThemeAssets BuildOrUpdateUiThemeAssets()
+        {
+            const string fontDir = "Assets/_Project/Art/Fonts";
+            const string uiDir = "Assets/_Project/Art/UI";
+            const string iconDir = uiDir + "/Icons";
+            EnsureFolderPath(fontDir);
+            EnsureFolderPath(uiDir);
+            EnsureFolderPath(iconDir);
+
+            TMP_FontAsset fallbackFont = TMP_Settings.defaultFontAsset != null
+                ? TMP_Settings.defaultFontAsset
+                : Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+
+            TMP_FontAsset displayFont = BuildOrLoadTmpSdfFont($"{fontDir}/CinzelDecorative-Bold.ttf", $"{fontDir}/Font_CinzelDecorative_SDF.asset", fallbackFont);
+            TMP_FontAsset bodyFont    = BuildOrLoadTmpSdfFont($"{fontDir}/Poppins-SemiBold.ttf",      $"{fontDir}/Font_Poppins_SDF.asset",          fallbackFont);
+            TMP_FontAsset numericFont = BuildOrLoadTmpSdfFont($"{fontDir}/Rajdhani-Bold.ttf",         $"{fontDir}/Font_Rajdhani_SDF.asset",         fallbackFont);
+
+            Shader glassShader = Shader.Find("BeyondTheBlue/UI/CelestialGlass");
+            Material glassMat = null;
+            if (glassShader != null)
+            {
+                glassMat = LoadOrCreateMaterial($"{uiDir}/Mat_UI_CelestialGlass.mat", glassShader);
+                glassMat.SetColor("_TopGlassTint", new Color(0.07f, 0.13f, 0.27f, 1f));
+                glassMat.SetColor("_BottomGlassTint", new Color(0.03f, 0.06f, 0.14f, 1f));
+                glassMat.SetColor("_RimGoldColor", new Color(0.99f, 0.85f, 0.44f, 1f));
+                glassMat.SetFloat("_RimIntensity", 0.13f);
+                glassMat.SetFloat("_SheenSpeed", 0.35f);
+                glassMat.SetFloat("_SheenIntensity", 0.09f);
+                EditorUtility.SetDirty(glassMat);
+            }
+
+            Shader holoShader = Shader.Find("BeyondTheBlue/UI/HoloSplashCard");
+            Material holoGoldMat = null;
+            Material holoVioletMat = null;
+            if (holoShader != null)
+            {
+                holoGoldMat = LoadOrCreateMaterial($"{uiDir}/Mat_UI_HoloGoldCard.mat", holoShader);
+                holoGoldMat.SetColor("_FoilColorA", new Color(1.00f, 0.86f, 0.34f, 1f));
+                holoGoldMat.SetColor("_FoilColorB", new Color(0.32f, 0.94f, 1.00f, 1f));
+                holoGoldMat.SetFloat("_FoilStrength", 0.56f);
+                holoGoldMat.SetFloat("_SweepSpeed", 0.90f);
+                holoGoldMat.SetFloat("_SparkleDensity", 0.52f);
+                EditorUtility.SetDirty(holoGoldMat);
+
+                holoVioletMat = LoadOrCreateMaterial($"{uiDir}/Mat_UI_HoloVioletCard.mat", holoShader);
+                holoVioletMat.SetColor("_FoilColorA", new Color(0.84f, 0.56f, 1.00f, 1f));
+                holoVioletMat.SetColor("_FoilColorB", new Color(0.38f, 0.86f, 1.00f, 1f));
+                holoVioletMat.SetFloat("_FoilStrength", 0.42f);
+                holoVioletMat.SetFloat("_SweepSpeed", 0.72f);
+                holoVioletMat.SetFloat("_SparkleDensity", 0.36f);
+                EditorUtility.SetDirty(holoVioletMat);
+            }
+
+            Sprite panelSprite   = ConfigureUiSprite($"{iconDir}/UI_CelestialPanel_9Slice.png", new Vector4(24, 24, 24, 24));
+            Sprite filigreeSprite = ConfigureUiSprite($"{iconDir}/UI_GoldFiligree_9Slice.png",   new Vector4(24, 24, 24, 24));
+            Sprite iconRiftMist  = ConfigureUiSprite($"{iconDir}/Icon_Fruit_RiftMist.png",       Vector4.zero);
+            Sprite iconPrism     = ConfigureUiSprite($"{iconDir}/Icon_Fruit_PrismShatter.png",   Vector4.zero);
+            Sprite iconRaptor    = ConfigureUiSprite($"{iconDir}/Icon_Fruit_ObsidianRaptor.png", Vector4.zero);
+            Sprite iconScroll    = ConfigureUiSprite($"{iconDir}/Icon_Scroll_HorizonMettle.png", Vector4.zero);
+
+            UiThemeAssets theme = LoadOrCreateAsset<UiThemeAssets>($"{DataRoot}/BTB_UiThemeAssets.asset");
+            theme.DisplayFont = displayFont ?? fallbackFont;
+            theme.BodyFont = bodyFont ?? fallbackFont;
+            theme.NumericFont = numericFont ?? fallbackFont;
+            theme.CelestialGlassMat = glassMat;
+            theme.HoloGoldCardMat = holoGoldMat;
+            theme.HoloVioletCardMat = holoVioletMat;
+            theme.CelestialPanelSprite = panelSprite;
+            theme.GoldFiligreeFrameSprite = filigreeSprite;
+            theme.IconRiftMist = iconRiftMist;
+            theme.IconPrismShatter = iconPrism;
+            theme.IconObsidianRaptor = iconRaptor;
+            theme.IconHorizonScroll = iconScroll;
+            EditorUtility.SetDirty(theme);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[BeyondTheBlue] Built Track 4 UiThemeAssets (Display={(theme.DisplayFont != null ? theme.DisplayFont.name : "null")}, Body={(theme.BodyFont != null ? theme.BodyFont.name : "null")}, Numeric={(theme.NumericFont != null ? theme.NumericFont.name : "null")})!");
+            return theme;
+        }
+
+        private static TMP_FontAsset BuildOrLoadTmpSdfFont(string ttfPath, string assetPath, TMP_FontAsset fallback)
+        {
+            if (!File.Exists(ttfPath)) return fallback;
+            var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(assetPath);
+            if (existing != null && existing.material != null && existing.atlasTexture != null)
+            {
+                if (fallback != null && (existing.fallbackFontAssetTable == null || !existing.fallbackFontAssetTable.Contains(fallback)))
+                {
+                    existing.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
+                    EditorUtility.SetDirty(existing);
+                }
+                return existing;
+            }
+
+            Font sourceFont = AssetDatabase.LoadAssetAtPath<Font>(ttfPath);
+            if (sourceFont == null)
+            {
+                AssetDatabase.ImportAsset(ttfPath, ImportAssetOptions.ForceSynchronousImport);
+                sourceFont = AssetDatabase.LoadAssetAtPath<Font>(ttfPath);
+            }
+            if (sourceFont == null) return fallback;
+
+            TMP_FontAsset sdf = TMP_FontAsset.CreateFontAsset(sourceFont, 64, 6, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, true);
+            if (sdf == null) return fallback;
+
+            sdf.name = Path.GetFileNameWithoutExtension(assetPath);
+            if (sdf.atlasTexture != null) sdf.atlasTexture.name = sdf.name + " Atlas";
+            if (sdf.material != null) sdf.material.name = sdf.name + " Material";
+            if (fallback != null) sdf.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
+
+            // Pre-bake full printable ASCII + typographic punctuation into the atlas cleanly!
+            const string preloadChars =
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" +
+                " !@#$%^&*()-_=+[]{}|;:'\",.<>?/`~\\•—–…";
+            sdf.TryAddCharacters(preloadChars, out _);
+
+            if (File.Exists(assetPath)) AssetDatabase.DeleteAsset(assetPath);
+            AssetDatabase.CreateAsset(sdf, assetPath);
+            if (sdf.material != null) AssetDatabase.AddObjectToAsset(sdf.material, sdf);
+            if (sdf.atlasTexture != null) AssetDatabase.AddObjectToAsset(sdf.atlasTexture, sdf);
+            EditorUtility.SetDirty(sdf);
+            AssetDatabase.SaveAssets();
+            return sdf;
+        }
+
+        private static Sprite ConfigureUiSprite(string assetPath, Vector4 border)
+        {
+            if (!File.Exists(assetPath)) return null;
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+            var ti = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (ti != null)
+            {
+                bool dirty = false;
+                if (ti.textureType != TextureImporterType.Sprite) { ti.textureType = TextureImporterType.Sprite; dirty = true; }
+                if (ti.spriteImportMode != SpriteImportMode.Single) { ti.spriteImportMode = SpriteImportMode.Single; dirty = true; }
+                if (ti.mipmapEnabled) { ti.mipmapEnabled = false; dirty = true; }
+                if (!ti.alphaIsTransparency) { ti.alphaIsTransparency = true; dirty = true; }
+                if (ti.wrapMode != TextureWrapMode.Clamp) { ti.wrapMode = TextureWrapMode.Clamp; dirty = true; }
+                if (ti.spriteBorder != border) { ti.spriteBorder = border; dirty = true; }
+                if (ti.textureCompression != TextureImporterCompression.Uncompressed) { ti.textureCompression = TextureImporterCompression.Uncompressed; dirty = true; }
+                if (dirty) ti.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
         }
 
         private static Mesh LoadVfxMeshAsset(string fbxPath)

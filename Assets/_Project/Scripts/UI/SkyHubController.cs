@@ -44,18 +44,19 @@ namespace BeyondTheBlue.UI
         [SerializeField] private BattleCameraController battleCamera;
         [SerializeField] private SkyArenaAtmosphereController atmosphere;
         [SerializeField] private BannerDefinitionSO activeBanner;
+        [SerializeField] private UiThemeAssets uiTheme;
 
         [Header("Catalog")]
         [SerializeField] private List<CharacterDefinitionSO> heroCatalog = new List<CharacterDefinitionSO>();
         [SerializeField] private List<DriftfruitSO> fruitCatalog = new List<DriftfruitSO>();
         [SerializeField] private List<CharacterDefinitionSO> storyCharacterCatalog = new List<CharacterDefinitionSO>();
 
-        // High-Contrast Anime SDF Palette (matches Step0BattleHUD WCAG-AAA standard)
-        private static readonly Color ColBgDark = new Color(0.04f, 0.06f, 0.12f, 0.93f);
-        private static readonly Color ColBgGlass = new Color(0.05f, 0.08f, 0.15f, 0.88f);
-        private static readonly Color ColBgCard = new Color(0.08f, 0.13f, 0.22f, 0.96f);
-        private static readonly Color ColBgCardActive = new Color(0.13f, 0.24f, 0.40f, 0.98f);
-        private static readonly Color ColBgDisabled = new Color(0.05f, 0.07f, 0.12f, 0.78f);
+        // Track 4 Celestial Frosted-Glass Anime Palette (rich sapphire glass with WCAG-AAA contrast over sunlit stone!)
+        private static readonly Color ColBgDark = new Color(0.04f, 0.08f, 0.17f, 0.86f);
+        private static readonly Color ColBgGlass = new Color(0.05f, 0.10f, 0.21f, 0.82f);
+        private static readonly Color ColBgCard = new Color(0.07f, 0.13f, 0.25f, 0.90f);
+        private static readonly Color ColBgCardActive = new Color(0.13f, 0.26f, 0.46f, 0.95f);
+        private static readonly Color ColBgDisabled = new Color(0.05f, 0.08f, 0.15f, 0.76f);
         private static readonly Color ColTextIce = new Color(0.88f, 0.94f, 1.00f, 1f);
         private static readonly Color ColTextSoft = new Color(0.72f, 0.83f, 0.95f, 1f);
         private static readonly Color ColSkyCyan = new Color(0.30f, 0.88f, 1.00f, 1f);
@@ -68,6 +69,8 @@ namespace BeyondTheBlue.UI
 
         private AnimeUiSprites _sprites;
         private TMP_FontAsset _font;
+        private TMP_FontAsset _displayFont;
+        private TMP_FontAsset _numericFont;
         private Canvas _hubCanvas;
         private RectTransform _canvasRect;
 
@@ -168,7 +171,8 @@ namespace BeyondTheBlue.UI
             BannerDefinitionSO banner,
             List<CharacterDefinitionSO> heroes,
             List<DriftfruitSO> fruits,
-            List<CharacterDefinitionSO> storyChars = null)
+            List<CharacterDefinitionSO> storyChars = null,
+            UiThemeAssets theme = null)
         {
             battle = stateMachine;
             battleHud = hud;
@@ -178,6 +182,7 @@ namespace BeyondTheBlue.UI
             heroCatalog = heroes ?? new List<CharacterDefinitionSO>();
             fruitCatalog = fruits ?? new List<DriftfruitSO>();
             storyCharacterCatalog = storyChars ?? new List<CharacterDefinitionSO>(heroCatalog);
+            if (theme != null) uiTheme = theme;
         }
 
         private void Awake()
@@ -789,9 +794,12 @@ namespace BeyondTheBlue.UI
         {
             if (_hubCanvas != null) return;
             _sprites = new AnimeUiSprites();
-            _font = TMP_Settings.defaultFontAsset != null
+            TMP_FontAsset fallbackFont = TMP_Settings.defaultFontAsset != null
                 ? TMP_Settings.defaultFontAsset
                 : Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+            _font = (uiTheme != null && uiTheme.BodyFont != null) ? uiTheme.BodyFont : fallbackFont;
+            _displayFont = (uiTheme != null && uiTheme.DisplayFont != null) ? uiTheme.DisplayFont : _font;
+            _numericFont = (uiTheme != null && uiTheme.NumericFont != null) ? uiTheme.NumericFont : _font;
 
             var canvasGo = new GameObject("BeyondTheBlue_SkyHubCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             _hubCanvas = canvasGo.GetComponent<Canvas>();
@@ -815,19 +823,19 @@ namespace BeyondTheBlue.UI
 
         private void BuildSharedTopResourceBar()
         {
-            RectTransform bar = CreatePanel("HubTopResourceBar", _canvasRect, ColBgDark, new Vector2(560f, 44f));
+            RectTransform bar = CreatePanel("HubTopResourceBar", _canvasRect, ColBgDark, new Vector2(560f, 44f), withGoldFiligree: true);
             SetAnchored(bar, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -12f), new Vector2(560f, 44f));
 
             Image accent = CreateImage("Accent", bar, null, ColGold);
             SetAnchored(accent.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-14f, 3f));
 
-            _resGemsText = CreateTmp("GemsTxt", bar, "GEMS: 16,000", 15f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12f);
+            _resGemsText = CreateTmp("GemsTxt", bar, "GEMS: 16,000", 16.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12f, fontOverride: _numericFont);
             SetAnchored(_resGemsText.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(146f, 28f));
 
-            _resTokensText = CreateTmp("TokensTxt", bar, "TOKENS: 0", 14.5f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11.5f);
+            _resTokensText = CreateTmp("TokensTxt", bar, "TOKENS: 0", 16f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11.5f, fontOverride: _numericFont);
             SetAnchored(_resTokensText.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(164f, 0f), new Vector2(106f, 28f));
 
-            _resPityText = CreateTmp("PityTxt", bar, "5*H: 0/70  |  5*F: 0/80", 14f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f);
+            _resPityText = CreateTmp("PityTxt", bar, "5*H: 0/70  |  5*F: 0/80", 15.5f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f, fontOverride: _numericFont);
             SetAnchored(_resPityText.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(274f, 0f), new Vector2(182f, 28f));
 
             CreateAnchoredButton("BtnTestGems", bar, "+16K GEMS",
@@ -850,17 +858,17 @@ namespace BeyondTheBlue.UI
             StretchFull(root);
             _homeViewRoot = root.gameObject;
 
-            // Top-Left Title Crest
-            RectTransform crest = CreatePanel("TitleCrest", root, ColBgGlass, new Vector2(390f, 76f));
-            SetAnchored(crest, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -12f), new Vector2(390f, 76f));
+            // Top-Left Title Crest (Regal CinzelDecorative engraved title + Gold Filigree!)
+            RectTransform crest = CreatePanel("TitleCrest", root, ColBgGlass, new Vector2(414f, 78f), withGoldFiligree: true);
+            SetAnchored(crest, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -12f), new Vector2(414f, 78f));
 
-            Image crestBar = CreateImage("CrestBar", crest, null, ColSkyCyan);
+            Image crestBar = CreateImage("CrestBar", crest, null, ColGold);
             SetAnchored(crestBar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(6f, 0f), new Vector2(6f, -18f));
 
-            TextMeshProUGUI title = CreateTmp("GameTitle", crest, "BEYOND THE BLUE", 27f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 20f);
-            SetAnchored(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(22f, -10f), new Vector2(-32f, 34f));
+            TextMeshProUGUI title = CreateTmp("GameTitle", crest, "BEYOND THE BLUE", 27f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 19f, fontOverride: _displayFont);
+            SetAnchored(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(22f, -10f), new Vector2(-32f, 36f));
 
-            TextMeshProUGUI sub = CreateTmp("GameSub", crest, "HIGH-BLUE SKY SANCTUARY  //  ACT 0", 13.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f);
+            TextMeshProUGUI sub = CreateTmp("GameSub", crest, "HIGH-BLUE SKY SANCTUARY  //  ACT 0", 13f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 10.5f);
             SetAnchored(sub.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(22f, 10f), new Vector2(-32f, 22f));
 
             // Right-Side Monumental Navigation Column (4 clean cards + Trial Tier toggle, never hides center Kael!)
@@ -955,13 +963,13 @@ namespace BeyondTheBlue.UI
             StretchFull(root);
             _loadoutViewRoot = root.gameObject;
 
-            RectTransform modal = CreatePanel("LoadoutModal", root, new Color(0.04f, 0.06f, 0.12f, 0.95f), new Vector2(1080f, 560f));
+            RectTransform modal = CreatePanel("LoadoutModal", root, new Color(0.04f, 0.08f, 0.17f, 0.84f), new Vector2(1080f, 560f), withGoldFiligree: true);
             SetAnchored(modal, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -18f), new Vector2(1080f, 560f));
 
             Image topRule = CreateImage("TopRule", modal, null, ColSkyCyan);
             SetAnchored(topRule.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-20f, 4f));
 
-            TextMeshProUGUI hdr = CreateTmp("Hdr", modal, "SQUAD & DRIFTFRUIT LOADOUT  //  MODEL-C UNIQUE ARSENAL", 20f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 15f);
+            TextMeshProUGUI hdr = CreateTmp("Hdr", modal, "SQUAD & DRIFTFRUIT LOADOUT", 22f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 16f, fontOverride: _displayFont);
             SetAnchored(hdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(20f, -14f), new Vector2(-360f, 32f));
 
             CreateAnchoredButton("BtnLoadoutDeploy", modal, "DEPLOY SQUAD",
@@ -1020,42 +1028,56 @@ namespace BeyondTheBlue.UI
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -14f), new Vector2(190f, 40f),
                 ColBgDark, Color.white, 15f, () => EnterSanctuaryHome());
 
-            // Left Featured Banner Info Card (leaves middle Meridian Gate visible!)
-            RectTransform infoCard = CreatePanel("BannerInfoCard", root, ColBgGlass, new Vector2(400f, 410f));
-            SetAnchored(infoCard, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(16f, -18f), new Vector2(400f, 410f));
+            // Left Featured Banner Info Card (airy celestial glass leaving middle Meridian Gate visible!)
+            RectTransform infoCard = CreatePanel("BannerInfoCard", root, ColBgGlass, new Vector2(404f, 420f), withGoldFiligree: true);
+            SetAnchored(infoCard, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(16f, -18f), new Vector2(404f, 420f));
 
             Image goldLine = CreateImage("GoldLine", infoCard, null, ColGold);
             SetAnchored(goldLine.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-16f, 4f));
 
-            TextMeshProUGUI bTag = CreateTmp("BannerTag", infoCard, "MODEL-C UNIFIED HORIZON GATE", 13.5f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft);
+            TextMeshProUGUI bTag = CreateTmp("BannerTag", infoCard, "MODEL-C UNIFIED HORIZON GATE", 13f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft);
             SetAnchored(bTag.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(18f, -14f), new Vector2(-36f, 20f));
 
-            TextMeshProUGUI bName = CreateTmp("BannerName", infoCard, "ECHOES OF THE\nMERIDIAN GATE", 26f, FontStyles.Bold, Color.white, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 20f);
+            TextMeshProUGUI bName = CreateTmp("BannerName", infoCard, "ECHOES OF THE\nMERIDIAN GATE", 25f, FontStyles.Bold, Color.white, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 18f, fontOverride: _displayFont);
             SetAnchored(bName.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(18f, -38f), new Vector2(-36f, 64f));
 
-            RectTransform featHero = CreatePanel("FeatHeroBox", infoCard, ColBgCard, new Vector2(364f, 66f));
-            SetAnchored(featHero, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(364f, 66f));
-            CreateTmp("FHTag", featHero, "[5* FEATURED HERO  |  HARD PITY 70]", 12.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft)
-                .rectTransform.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Left, 12f, 340f);
-            SetAnchored(featHero.GetChild(0).GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(12f, -8f), new Vector2(-24f, 18f));
-            TextMeshProUGUI fhName = CreateTmp("FHName", featHero, "Soraia Kael — Unbitten Breaker", 16.5f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 13f);
-            SetAnchored(fhName.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(12f, 10f), new Vector2(-24f, 26f));
+            RectTransform featHero = CreatePanel("FeatHeroBox", infoCard, ColBgCard, new Vector2(368f, 68f), withGoldFiligree: true);
+            SetAnchored(featHero, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(368f, 68f));
+            CharacterDefinitionSO featHeroDef = activeBanner != null && activeBanner.FeaturedFiveStarCharacter != null
+                ? activeBanner.FeaturedFiveStarCharacter
+                : ResolveStoryCharacterById("char_soraia_kael");
+            if (featHeroDef != null && featHeroDef.PortraitSprite != null)
+            {
+                Image fhPort = CreateImage("FHPortrait", featHero, featHeroDef.PortraitSprite, Color.white);
+                fhPort.preserveAspect = true;
+                SetAnchored(fhPort.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(54f, 54f));
+            }
+            TextMeshProUGUI fhTag = CreateTmp("FHTag", featHero, "[5* FEATURED HERO  |  HARD PITY 70]", 12f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 10f);
+            SetAnchored(fhTag.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(70f, -9f), new Vector2(-80f, 18f));
+            TextMeshProUGUI fhName = CreateTmp("FHName", featHero, "Soraia Kael — Unbitten Breaker", 16f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12.5f);
+            SetAnchored(fhName.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(70f, 10f), new Vector2(-80f, 26f));
 
-            RectTransform featFruit = CreatePanel("FeatFruitBox", infoCard, ColBgCard, new Vector2(364f, 66f));
-            SetAnchored(featFruit, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -186f), new Vector2(364f, 66f));
-            TextMeshProUGUI ffTag = CreateTmp("FFTag", featFruit, "[5* NON-DUPE FRUIT  |  HARD PITY 80]", 12.5f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft);
-            SetAnchored(ffTag.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(12f, -8f), new Vector2(-24f, 18f));
-            TextMeshProUGUI ffName = CreateTmp("FFName", featFruit, "Rift-Mist Fruit (Phase Elemental)", 16.5f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 13f);
-            SetAnchored(ffName.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(12f, 10f), new Vector2(-24f, 26f));
+            RectTransform featFruit = CreatePanel("FeatFruitBox", infoCard, ColBgCard, new Vector2(368f, 68f), withGoldFiligree: true);
+            SetAnchored(featFruit, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -188f), new Vector2(368f, 68f));
+            if (uiTheme != null && uiTheme.IconRiftMist != null)
+            {
+                Image ffPort = CreateImage("FFIcon", featFruit, uiTheme.IconRiftMist, Color.white);
+                ffPort.preserveAspect = true;
+                SetAnchored(ffPort.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(54f, 54f));
+            }
+            TextMeshProUGUI ffTag = CreateTmp("FFTag", featFruit, "[5* NON-DUPE FRUIT  |  HARD PITY 80]", 12f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft, autoSizeMin: 10f);
+            SetAnchored(ffTag.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(70f, -9f), new Vector2(-80f, 18f));
+            TextMeshProUGUI ffName = CreateTmp("FFName", featFruit, "Rift-Mist Fruit (Phase Elemental)", 16f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12.5f);
+            SetAnchored(ffName.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(70f, 10f), new Vector2(-80f, 26f));
 
-            _gatePityDetailText = CreateTmp("PityDetail", infoCard, "", 14f, FontStyles.Normal, ColTextIce, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 12f);
+            _gatePityDetailText = CreateTmp("PityDetail", infoCard, "", 13.5f, FontStyles.Normal, ColTextIce, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 11.5f);
             SetAnchored(_gatePityDetailText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(18f, 16f), new Vector2(-36f, 134f));
 
             // Right Summon & Token Exchange Panel
-            RectTransform actionCard = CreatePanel("BannerActionCard", root, ColBgGlass, new Vector2(376f, 410f));
-            SetAnchored(actionCard, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-16f, -18f), new Vector2(376f, 410f));
+            RectTransform actionCard = CreatePanel("BannerActionCard", root, ColBgGlass, new Vector2(376f, 420f), withGoldFiligree: true);
+            SetAnchored(actionCard, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-16f, -18f), new Vector2(376f, 420f));
 
-            TextMeshProUGUI aHdr = CreateTmp("ActHdr", actionCard, "INVOKE THE MERIDIAN GATE", 18f, FontStyles.Bold, ColGold, TextAlignmentOptions.Center);
+            TextMeshProUGUI aHdr = CreateTmp("ActHdr", actionCard, "INVOKE THE MERIDIAN GATE", 18.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, autoSizeMin: 14f, fontOverride: _displayFont);
             SetAnchored(aHdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(-24f, 28f));
 
             _pull10Btn = CreatePanelButton("BtnPull10", actionCard, ColMolten, () => ExecutePullWithRitual(10));
@@ -1110,17 +1132,17 @@ namespace BeyondTheBlue.UI
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-22f, -18f), new Vector2(204f, 42f),
                 new Color(0.05f, 0.08f, 0.16f, 0.88f), Color.white, 14.5f, () => { if (_ritualDirector != null) _ritualDirector.RequestSkip(); });
 
-            RectTransform banner = CreatePanel("RitualBanner", root, new Color(0.03f, 0.05f, 0.11f, 0.94f), new Vector2(540f, 84f));
-            SetAnchored(banner, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(36f, 40f), new Vector2(540f, 84f));
+            RectTransform banner = CreatePanel("RitualBanner", root, new Color(0.04f, 0.07f, 0.16f, 0.86f), new Vector2(560f, 88f), withGoldFiligree: true);
+            SetAnchored(banner, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(36f, 40f), new Vector2(560f, 88f));
 
             _ritualBannerAccent = CreateImage("Acc", banner, null, ColGold);
             SetAnchored(_ritualBannerAccent.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(6f, 0f), new Vector2(7f, -18f));
 
-            _ritualBannerSub = CreateTmp("Sub", banner, "HORIZON GATE  //  AWAKENING", 14.5f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11.5f);
+            _ritualBannerSub = CreateTmp("Sub", banner, "HORIZON GATE  //  AWAKENING", 14f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f);
             SetAnchored(_ritualBannerSub.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(24f, -10f), new Vector2(-36f, 24f));
 
-            _ritualBannerTitle = CreateTmp("Title", banner, "THE MERIDIAN GATE ANSWERS!", 27f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 18f);
-            SetAnchored(_ritualBannerTitle.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(24f, 10f), new Vector2(-36f, 42f));
+            _ritualBannerTitle = CreateTmp("Title", banner, "THE MERIDIAN GATE ANSWERS!", 27f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 18f, fontOverride: _displayFont);
+            SetAnchored(_ritualBannerTitle.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(24f, 10f), new Vector2(-36f, 44f));
 
             _ritualOverlayRoot.SetActive(false);
         }
@@ -1131,17 +1153,17 @@ namespace BeyondTheBlue.UI
             StretchFull(root);
             _resultsViewRoot = root.gameObject;
 
-            RectTransform backdrop = CreatePanel("ResultsShell", root, new Color(0.03f, 0.05f, 0.10f, 0.90f), new Vector2(1160f, 576f));
-            SetAnchored(backdrop, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -14f), new Vector2(1160f, 576f));
+            RectTransform backdrop = CreatePanel("ResultsShell", root, new Color(0.03f, 0.06f, 0.14f, 0.78f), new Vector2(1176f, 592f), withGoldFiligree: true);
+            SetAnchored(backdrop, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -14f), new Vector2(1176f, 592f));
 
-            TextMeshProUGUI hdr = CreateTmp("ResHdr", backdrop, "HORIZON GATE  —  RESONANCE RESULTS", 24f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 18f);
-            SetAnchored(hdr.rectTransform, new Vector2(0f, 1f), new Vector2(0.6f, 1f), new Vector2(0f, 1f), new Vector2(24f, -16f), new Vector2(0f, 34f));
+            TextMeshProUGUI hdr = CreateTmp("ResHdr", backdrop, "HORIZON GATE  —  RESONANCE RESULTS", 24f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 17f, fontOverride: _displayFont);
+            SetAnchored(hdr.rectTransform, new Vector2(0f, 1f), new Vector2(0.62f, 1f), new Vector2(0f, 1f), new Vector2(24f, -14f), new Vector2(0f, 34f));
 
-            _resultsHeaderMeta = CreateTmp("ResMeta", backdrop, "", 14.5f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineRight, autoSizeMin: 12f);
-            SetAnchored(_resultsHeaderMeta.rectTransform, new Vector2(0.45f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -16f), new Vector2(0f, 34f));
+            _resultsHeaderMeta = CreateTmp("ResMeta", backdrop, "", 15.5f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineRight, autoSizeMin: 12f, fontOverride: _numericFont);
+            SetAnchored(_resultsHeaderMeta.rectTransform, new Vector2(0.45f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -14f), new Vector2(0f, 34f));
 
             _resultsGridRoot = CreateRect("ResultsGrid", backdrop);
-            SetAnchored(_resultsGridRoot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(1112f, 404f));
+            SetAnchored(_resultsGridRoot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(1132f, 434f));
 
             // Bottom Action Bar
             _pullAgain10Btn = CreateAnchoredButton("BtnPullAgain10", backdrop, "PULL x10 AGAIN  (1,600 GEMS)",
@@ -1165,13 +1187,13 @@ namespace BeyondTheBlue.UI
             StretchFull(root);
             _chronicleViewRoot = root.gameObject;
 
-            RectTransform modal = CreatePanel("ChronicleModal", root, new Color(0.04f, 0.06f, 0.12f, 0.95f), new Vector2(1080f, 560f));
+            RectTransform modal = CreatePanel("ChronicleModal", root, new Color(0.04f, 0.08f, 0.17f, 0.84f), new Vector2(1080f, 560f), withGoldFiligree: true);
             SetAnchored(modal, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -18f), new Vector2(1080f, 560f));
 
             Image topRule = CreateImage("TopRule", modal, null, ColEmerald);
             SetAnchored(topRule.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-20f, 4f));
 
-            TextMeshProUGUI hdr = CreateTmp("Hdr", modal, "CHRONICLE & HERO DREAM VIGNETTES  //  THE THREE BLUES", 20f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 15f);
+            TextMeshProUGUI hdr = CreateTmp("Hdr", modal, "CHRONICLE & HERO DREAM VIGNETTES", 22f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 16f, fontOverride: _displayFont);
             SetAnchored(hdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(20f, -14f), new Vector2(-220f, 32f));
 
             CreateAnchoredButton("BtnChronBack", modal, "BACK TO HUB",
@@ -1449,7 +1471,8 @@ namespace BeyondTheBlue.UI
                         isOwned: owned,
                         holderName: holder,
                         accent: fruit.Rarity == Rarity.FiveStar ? ColSkyCyan : ColViolet,
-                        onClick: () => EquipFruitOnHero(activeHero.CharacterId, fId));
+                        onClick: () => EquipFruitOnHero(activeHero.CharacterId, fId),
+                        iconSprite: uiTheme != null ? uiTheme.ResolveRelicIcon(fId) : null);
                 }
             }
         }
@@ -1463,7 +1486,8 @@ namespace BeyondTheBlue.UI
             bool isOwned,
             string holderName,
             Color accent,
-            Action onClick)
+            Action onClick,
+            Sprite iconSprite = null)
         {
             Color bg = !isOwned ? ColBgDisabled : (isEquipped ? ColBgCardActive : ColBgDark);
             Button btn = CreatePanelButton($"FruitOpt_{rowIndex}", parent, bg, onClick);
@@ -1474,12 +1498,21 @@ namespace BeyondTheBlue.UI
             Image bar = CreateImage("Bar", rt, null, isOwned ? accent : ColCrimson);
             SetAnchored(bar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(5f, 0f), new Vector2(5f, -16f));
 
-            TextMeshProUGUI tTxt = CreateTmp("T", rt, title, 15.5f, FontStyles.Bold, isOwned ? Color.white : ColTextSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12.5f);
-            SetAnchored(tTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0.76f, 1f), new Vector2(0f, 1f), new Vector2(18f, -8f), new Vector2(-12f, 24f));
+            float textLeft = 18f;
+            if (iconSprite != null)
+            {
+                Image ic = CreateImage("FruitIcon", rt, iconSprite, isOwned ? Color.white : new Color(0.55f, 0.55f, 0.65f, 0.85f));
+                ic.preserveAspect = true;
+                SetAnchored(ic.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(16f, 0f), new Vector2(52f, 52f));
+                textLeft = 76f;
+            }
 
-            TextMeshProUGUI dTxt = CreateTmp("D", rt, desc, 13f, FontStyles.Normal, ColTextIce, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 11f);
+            TextMeshProUGUI tTxt = CreateTmp("T", rt, title, 15f, FontStyles.Bold, isOwned ? Color.white : ColTextSoft, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12f);
+            SetAnchored(tTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0.76f, 1f), new Vector2(0f, 1f), new Vector2(textLeft, -8f), new Vector2(-textLeft + 4f, 24f));
+
+            TextMeshProUGUI dTxt = CreateTmp("D", rt, desc, 12.5f, FontStyles.Normal, ColTextIce, TextAlignmentOptions.TopLeft, wrap: true, autoSizeMin: 10.5f);
             dTxt.maxVisibleLines = 2;
-            SetAnchored(dTxt.rectTransform, new Vector2(0f, 0f), new Vector2(0.76f, 0f), new Vector2(0f, 0f), new Vector2(18f, 6f), new Vector2(-12f, 36f));
+            SetAnchored(dTxt.rectTransform, new Vector2(0f, 0f), new Vector2(0.76f, 0f), new Vector2(0f, 0f), new Vector2(textLeft, 6f), new Vector2(-textLeft + 4f, 36f));
 
             string status = !isOwned
                 ? "LOCKED\n(PULL GATE)"
@@ -1627,10 +1660,10 @@ namespace BeyondTheBlue.UI
             int topCols = rowCount == 1 ? sorted.Count : Mathf.CeilToInt(sorted.Count * 0.5f);
             int botCols = sorted.Count - topCols;
             int maxCols = Mathf.Max(topCols, botCols);
-            float cardW = maxCols >= 6 ? 174f : 210f;
-            float cardH = rowCount == 1 ? 240f : 186f;
+            float cardW = maxCols >= 6 ? 176f : 214f;
+            float cardH = rowCount == 1 ? 268f : 204f;
             float gapX = maxCols >= 6 ? 12f : 14f;
-            float gapY = 16f;
+            float gapY = 14f;
 
             for (int i = 0; i < sorted.Count; i++)
             {
@@ -1647,36 +1680,45 @@ namespace BeyondTheBlue.UI
         {
             Color accent;
             Color bg;
-            string stars;
+            Material holoMat = null;
             if (r.Rarity == Rarity.FiveStar)
             {
                 accent = r.Kind == PullItemKind.Driftfruit ? ColSkyCyan : ColGold;
                 bg = r.Kind == PullItemKind.Driftfruit
-                    ? new Color(0.08f, 0.22f, 0.34f, 0.98f)
-                    : new Color(0.24f, 0.17f, 0.05f, 0.98f);
-                stars = "5-STAR";
+                    ? new Color(0.08f, 0.25f, 0.40f, 0.96f)
+                    : new Color(0.28f, 0.19f, 0.06f, 0.96f);
+                holoMat = uiTheme != null ? uiTheme.HoloGoldCardMat : null;
             }
             else if (r.Rarity == Rarity.FourStar)
             {
                 accent = ColViolet;
-                bg = new Color(0.14f, 0.10f, 0.24f, 0.97f);
-                stars = "4-STAR";
+                bg = new Color(0.16f, 0.11f, 0.30f, 0.94f);
+                holoMat = uiTheme != null ? uiTheme.HoloVioletCardMat : null;
             }
             else
             {
-                accent = new Color(0.45f, 0.72f, 0.95f, 1f);
+                accent = new Color(0.45f, 0.76f, 0.98f, 1f);
                 bg = ColBgCard;
-                stars = "3-STAR";
             }
 
-            RectTransform card = CreatePanel("PullCard", parent, bg, size);
+            RectTransform card = CreatePanel("PullCard", parent, bg, size, withGoldFiligree: r.Rarity >= Rarity.FourStar);
+            card.gameObject.AddComponent<UiHoverPulse>();
             SetAnchored(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), centerPos, size);
 
-            Image topBar = CreateImage("TopBar", card, null, accent);
-            SetAnchored(topBar.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-12f, 6f));
+            // Apply 2.5D Iridescent Holographic Foil Shader onto 5* & 4* Pull Result Splash Cards!
+            if (holoMat != null)
+                card.GetComponent<Image>().material = holoMat;
 
-            TextMeshProUGUI starTxt = CreateTmp("Stars", card, stars, 14.5f, FontStyles.Bold, accent, TextAlignmentOptions.MidlineLeft);
-            SetAnchored(starTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0.55f, 1f), new Vector2(0f, 1f), new Vector2(12f, -14f), new Vector2(0f, 22f));
+            Image topBar = CreateImage("TopBar", card, null, accent);
+            SetAnchored(topBar.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-12f, 5f));
+
+            // Crisp row of Glowing Rarity Star-Gems (5 / 4 / 3 gleaming diamond pips — zero missing Unicode glyphs!)
+            int starCount = r.Rarity == Rarity.FiveStar ? 5 : (r.Rarity == Rarity.FourStar ? 4 : 3);
+            for (int s = 0; s < starCount; s++)
+            {
+                Image gem = CreateImage($"StarGem_{s}", card, _sprites.DiamondPip, accent);
+                SetAnchored(gem.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f + s * 13f, -13f), new Vector2(12f, 12f));
+            }
 
             string kindStr = r.Kind switch
             {
@@ -1685,24 +1727,51 @@ namespace BeyondTheBlue.UI
                 PullItemKind.MythicEssence => "ESSENCE",
                 _ => "SCROLL"
             };
-            TextMeshProUGUI kindTxt = CreateTmp("Kind", card, kindStr, 12.5f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineRight);
-            SetAnchored(kindTxt.rectTransform, new Vector2(0.42f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -14f), new Vector2(0f, 22f));
+            TextMeshProUGUI kindTxt = CreateTmp("Kind", card, kindStr, 11.5f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineRight);
+            SetAnchored(kindTxt.rectTransform, new Vector2(0.38f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -9f), new Vector2(0f, 22f));
 
-            TextMeshProUGUI nameTxt = CreateTmp("ItemName", card, r.DisplayName ?? r.ItemId, 18f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, wrap: true, autoSizeMin: 13f);
-            nameTxt.maxVisibleLines = 3;
-            SetAnchored(nameTxt.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(-20f, 76f));
+            // Center Artwork Medallion: Real Hero Bust Portrait OR Bespoke Painted Driftfruit / Scroll Relic Icon!
+            Sprite artSprite = null;
+            if (r.Kind == PullItemKind.Character)
+            {
+                CharacterDefinitionSO hDef = ResolveStoryCharacterById(r.ItemId);
+                if (hDef != null) artSprite = hDef.PortraitSprite;
+            }
+            if (artSprite == null && uiTheme != null)
+                artSprite = uiTheme.ResolveRelicIcon(r.ItemId);
+
+            float artSz = Mathf.Min(size.x - 42f, size.y * 0.44f);
+            if (artSprite != null)
+            {
+                RectTransform artFrame = CreatePanel("ArtFrame", card, new Color(0.04f, 0.07f, 0.15f, 0.88f), new Vector2(artSz + 6f, artSz + 6f), withGoldFiligree: r.Rarity >= Rarity.FourStar);
+                SetAnchored(artFrame, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -33f), new Vector2(artSz + 6f, artSz + 6f));
+                Image artImg = CreateImage("ArtImg", artFrame, artSprite, Color.white);
+                artImg.preserveAspect = true;
+                SetAnchored(artImg.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-6f, -6f));
+                if (holoMat != null && r.Rarity == Rarity.FiveStar)
+                {
+                    // Ultra-delicate prismatic glaze so 5* portraits stay 100% vivid & razor-crisp!
+                    Image foilOverlay = CreateImage("HoloOverlay", artFrame, null, new Color(1f, 0.96f, 0.85f, 0.06f));
+                    foilOverlay.material = holoMat;
+                    StretchFull(foilOverlay.rectTransform);
+                }
+            }
+
+            TextMeshProUGUI nameTxt = CreateTmp("ItemName", card, r.DisplayName ?? r.ItemId, 15.5f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, wrap: true, autoSizeMin: 11.5f);
+            nameTxt.maxVisibleLines = 2;
+            SetAnchored(nameTxt.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 41f), new Vector2(-16f, 34f));
 
             string badgeText = r.IsDoubleMiracleBonus
                 ? "DOUBLE MIRACLE!!"
                 : (r.IsNew ? "NEW UNLOCK!" : (r.Kind == PullItemKind.Character ? $"+1 IMPRINT (+{r.BonusTokensGranted} TKN)" : "+1 RESONANCE TKN"));
             Color badgeBgCol = r.IsDoubleMiracleBonus
                 ? ColGold
-                : (r.IsNew ? ColEmerald : new Color(0.12f, 0.17f, 0.28f, 0.96f));
+                : (r.IsNew ? ColEmerald : new Color(0.12f, 0.18f, 0.30f, 0.94f));
             Color badgeTxtCol = (r.IsDoubleMiracleBonus || r.IsNew) ? Color.black : ColTextSoft;
 
-            RectTransform badge = CreatePanel("Badge", card, badgeBgCol, new Vector2(size.x - 24f, 28f));
-            SetAnchored(badge, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(size.x - 24f, 28f));
-            TextMeshProUGUI bTxt = CreateTmp("BadgeTxt", badge, badgeText, 12.5f, FontStyles.Bold, badgeTxtCol, TextAlignmentOptions.Center, autoSizeMin: 10f);
+            RectTransform badge = CreatePanel("Badge", card, badgeBgCol, new Vector2(size.x - 20f, 26f));
+            SetAnchored(badge, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(size.x - 20f, 26f));
+            TextMeshProUGUI bTxt = CreateTmp("BadgeTxt", badge, badgeText, 12f, FontStyles.Bold, badgeTxtCol, TextAlignmentOptions.Center, autoSizeMin: 9.5f);
             StretchFull(bTxt.rectTransform);
         }
 
@@ -1729,8 +1798,8 @@ namespace BeyondTheBlue.UI
             TextMeshProUGUI tTxt = CreateTmp("Title", rt, title, 21f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft, autoSizeMin: 16f);
             SetAnchored(tTxt.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(22f, -14f), new Vector2(-34f, 30f));
 
-            subtitleOut = CreateTmp("Sub", rt, subtitle, 13.5f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineLeft, autoSizeMin: 11f);
-            SetAnchored(subtitleOut.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(22f, 14f), new Vector2(-34f, 22f));
+            subtitleOut = CreateTmp("Sub", rt, subtitle, 13f, FontStyles.Bold, ColTextIce, TextAlignmentOptions.MidlineLeft, autoSizeMin: 9.5f);
+            SetAnchored(subtitleOut.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(22f, 14f), new Vector2(-30f, 22f));
 
             return btn;
         }
@@ -1752,16 +1821,30 @@ namespace BeyondTheBlue.UI
             return go.GetComponent<RectTransform>();
         }
 
-        private RectTransform CreatePanel(string name, Transform parent, Color color, Vector2 size)
+        private RectTransform CreatePanel(string name, Transform parent, Color color, Vector2 size, bool withGoldFiligree = false)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
-            img.sprite = _sprites.RoundedPanel;
+            img.sprite = (uiTheme != null && uiTheme.CelestialPanelSprite != null) ? uiTheme.CelestialPanelSprite : _sprites.RoundedPanel;
             img.type = Image.Type.Sliced;
             img.color = color;
+            if (uiTheme != null && uiTheme.CelestialGlassMat != null && color.r < 0.35f && color.g < 0.42f)
+                img.material = uiTheme.CelestialGlassMat;
             var rt = go.GetComponent<RectTransform>();
             rt.sizeDelta = size;
+
+            if (withGoldFiligree && uiTheme != null && uiTheme.GoldFiligreeFrameSprite != null)
+            {
+                var rim = new GameObject("GoldFiligreeRim", typeof(RectTransform), typeof(Image));
+                rim.transform.SetParent(rt, false);
+                var rimImg = rim.GetComponent<Image>();
+                rimImg.sprite = uiTheme.GoldFiligreeFrameSprite;
+                rimImg.type = Image.Type.Sliced;
+                rimImg.color = new Color(1f, 0.96f, 0.85f, 0.85f);
+                rimImg.raycastTarget = false;
+                StretchFull(rim.GetComponent<RectTransform>());
+            }
             return rt;
         }
 
@@ -1785,12 +1868,14 @@ namespace BeyondTheBlue.UI
             Color color,
             TextAlignmentOptions align,
             bool wrap = false,
-            float autoSizeMin = 0f)
+            float autoSizeMin = 0f,
+            TMP_FontAsset fontOverride = null)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
             go.transform.SetParent(parent, false);
             var tmp = go.GetComponent<TextMeshProUGUI>();
-            if (_font != null) tmp.font = _font;
+            TMP_FontAsset chosen = fontOverride != null ? fontOverride : _font;
+            if (chosen != null) tmp.font = chosen;
             tmp.text = content;
             tmp.fontSize = fontSize;
             tmp.fontStyle = style;
@@ -1811,12 +1896,14 @@ namespace BeyondTheBlue.UI
 
         private Button CreatePanelButton(string name, Transform parent, Color bgColor, Action onClick)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(UiHoverPulse));
             go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
-            img.sprite = _sprites.RoundedPanel;
+            img.sprite = (uiTheme != null && uiTheme.CelestialPanelSprite != null) ? uiTheme.CelestialPanelSprite : _sprites.RoundedPanel;
             img.type = Image.Type.Sliced;
             img.color = bgColor;
+            if (uiTheme != null && uiTheme.CelestialGlassMat != null && bgColor.r < 0.35f && bgColor.g < 0.42f)
+                img.material = uiTheme.CelestialGlassMat;
             var btn = go.GetComponent<Button>();
             btn.targetGraphic = img;
             btn.navigation = new Navigation { mode = Navigation.Mode.None };

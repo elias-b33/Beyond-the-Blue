@@ -130,7 +130,7 @@ namespace BeyondTheBlue.Combat
         private void EnsurePostVolumeCached()
         {
             if (globalPostVolume == null)
-                globalPostVolume = FindFirstObjectByType<Volume>();
+                globalPostVolume = FindAnyObjectByType<Volume>();
             if (globalPostVolume == null || globalPostVolume.sharedProfile == null) return;
 
             VolumeProfile prof = globalPostVolume.sharedProfile;

@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7cf62705d52bb0d41b632748fc96ab36, type: 3}
+  m_Name: BTB_UiThemeAssets
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.UI.UiThemeAssets
+  DisplayFont: {fileID: 11400000, guid: c8f2a8bf36269f548bb30c2bd2733f6e, type: 2}
+  BodyFont: {fileID: 11400000, guid: 1f61c93965817b640bee1ec6218ad0b8, type: 2}
+  NumericFont: {fileID: 11400000, guid: 880daddbc3c177248a269ea4e402f970, type: 2}
+  CelestialGlassMat: {fileID: 2100000, guid: eef9754cb18d93e42a51cfe1bcb0bcd2, type: 2}
+  HoloGoldCardMat: {fileID: 2100000, guid: e2fcebb7a28664142a05f79b9f1ae5ab, type: 2}
+  HoloVioletCardMat: {fileID: 2100000, guid: f448e22db8294d245a894fa2568add99, type: 2}
+  CelestialPanelSprite: {fileID: 21300000, guid: 52a3dc7425ffe3843a65f30d29bb6dd8, type: 3}
+  GoldFiligreeFrameSprite: {fileID: 21300000, guid: c34a4faeb945d87478bb1f3111bfaaa4, type: 3}
+  IconRiftMist: {fileID: 21300000, guid: 173c1f068b7311344af81ffef430de65, type: 3}
+  IconPrismShatter: {fileID: 21300000, guid: c37c8cd948825dd498689892a05f2e8b, type: 3}
+  IconObsidianRaptor: {fileID: 21300000, guid: ad712866679ed9e45a4971ef9a7b18bb, type: 3}
+  IconHorizonScroll: {fileID: 21300000, guid: d7bbd504dabccfc408d4e145a411eaa8, type: 3}

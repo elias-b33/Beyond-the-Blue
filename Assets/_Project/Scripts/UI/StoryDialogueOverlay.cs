@@ -21,14 +21,22 @@ namespace BeyondTheBlue.UI
     /// </summary>
     public class StoryDialogueOverlay : MonoBehaviour
     {
-        private static readonly Color ColBgBox = new Color(0.03f, 0.05f, 0.11f, 0.95f);
-        private static readonly Color ColBgFrame = new Color(0.06f, 0.10f, 0.19f, 0.96f);
+        [SerializeField] private UiThemeAssets uiTheme;
+
+        private static readonly Color ColBgBox = new Color(0.04f, 0.08f, 0.17f, 0.84f);
+        private static readonly Color ColBgFrame = new Color(0.06f, 0.11f, 0.22f, 0.88f);
         private static readonly Color ColTextIce = new Color(0.90f, 0.95f, 1.00f, 1f);
         private static readonly Color ColGold = new Color(1.00f, 0.80f, 0.22f, 1f);
         private static readonly Color ColSkyCyan = new Color(0.30f, 0.88f, 1.00f, 1f);
 
         private AnimeUiSprites _sprites;
         private TMP_FontAsset _font;
+        private TMP_FontAsset _displayFont;
+
+        public void ConfigureTheme(UiThemeAssets theme)
+        {
+            if (theme != null) uiTheme = theme;
+        }
         private Canvas _canvas;
         private RectTransform _canvasRect;
 
@@ -301,9 +309,11 @@ namespace BeyondTheBlue.UI
         {
             if (_canvas != null) return;
             _sprites = new AnimeUiSprites();
-            _font = TMP_Settings.defaultFontAsset != null
+            TMP_FontAsset fallbackFont = TMP_Settings.defaultFontAsset != null
                 ? TMP_Settings.defaultFontAsset
                 : Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+            _font = (uiTheme != null && uiTheme.BodyFont != null) ? uiTheme.BodyFont : fallbackFont;
+            _displayFont = (uiTheme != null && uiTheme.DisplayFont != null) ? uiTheme.DisplayFont : _font;
 
             var canvasGo = new GameObject("BeyondTheBlue_StoryCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             _canvas = canvasGo.GetComponent<Canvas>();
@@ -344,15 +354,15 @@ namespace BeyondTheBlue.UI
             (_rightPortraitFrame, _rightPortraitBorder, _rightPortraitImg, _rightFallbackMonogram) =
                 BuildPortraitCard("RightPortrait", rootRt, isLeft: false);
 
-            // Sleek Bottom Visual Novel Dialogue Box (1140 x 186)
-            RectTransform box = CreatePanel("DialogueBox", rootRt, ColBgBox, new Vector2(1140f, 186f));
+            // Sleek Bottom Visual Novel Celestial Glass Dialogue Box (1140 x 186)
+            RectTransform box = CreatePanel("DialogueBox", rootRt, ColBgBox, new Vector2(1140f, 186f), withGoldFiligree: true);
             SetAnchored(box, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(1140f, 186f));
 
             _accentBar = CreateImage("AccentBar", box, null, ColGold);
             SetAnchored(_accentBar.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(-24f, 4f));
 
-            _speakerNameText = CreateTmp("SpeakerName", box, "SORAIA KAEL", 24f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 18f);
-            SetAnchored(_speakerNameText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -14f), new Vector2(360f, 32f));
+            _speakerNameText = CreateTmp("SpeakerName", box, "SORAIA KAEL", 25f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 18f, fontOverride: _displayFont);
+            SetAnchored(_speakerNameText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -14f), new Vector2(360f, 34f));
 
             _speakerTitleText = CreateTmp("SpeakerTitle", box, "Unbitten Breaker", 15f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft, autoSizeMin: 12f);
             SetAnchored(_speakerTitleText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(390f, -17f), new Vector2(360f, 26f));
@@ -374,7 +384,7 @@ namespace BeyondTheBlue.UI
 
         private (RectTransform frame, Image border, Image img, TextMeshProUGUI mono) BuildPortraitCard(string name, RectTransform parent, bool isLeft)
         {
-            RectTransform frame = CreatePanel(name, parent, ColBgFrame, new Vector2(246f, 254f));
+            RectTransform frame = CreatePanel(name, parent, ColBgFrame, new Vector2(246f, 254f), withGoldFiligree: true);
             float xAnchor = isLeft ? 0f : 1f;
             float xOff = isLeft ? 74f : -74f;
             SetAnchored(frame, new Vector2(xAnchor, 0f), new Vector2(xAnchor, 0f), new Vector2(xAnchor, 0f), new Vector2(xOff, 212f), new Vector2(246f, 254f));
@@ -393,16 +403,29 @@ namespace BeyondTheBlue.UI
             return (frame, border, portraitImg, mono);
         }
 
-        private RectTransform CreatePanel(string name, Transform parent, Color color, Vector2 size)
+        private RectTransform CreatePanel(string name, Transform parent, Color color, Vector2 size, bool withGoldFiligree = false)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
-            img.sprite = _sprites.RoundedPanel;
+            img.sprite = (uiTheme != null && uiTheme.CelestialPanelSprite != null) ? uiTheme.CelestialPanelSprite : _sprites.RoundedPanel;
             img.type = Image.Type.Sliced;
             img.color = color;
+            if (uiTheme != null && uiTheme.CelestialGlassMat != null && color.r < 0.35f && color.g < 0.42f)
+                img.material = uiTheme.CelestialGlassMat;
             var rt = go.GetComponent<RectTransform>();
             rt.sizeDelta = size;
+            if (withGoldFiligree && uiTheme != null && uiTheme.GoldFiligreeFrameSprite != null)
+            {
+                var rim = new GameObject("GoldFiligreeRim", typeof(RectTransform), typeof(Image));
+                rim.transform.SetParent(rt, false);
+                var rimImg = rim.GetComponent<Image>();
+                rimImg.sprite = uiTheme.GoldFiligreeFrameSprite;
+                rimImg.type = Image.Type.Sliced;
+                rimImg.color = new Color(1f, 0.96f, 0.85f, 0.86f);
+                rimImg.raycastTarget = false;
+                StretchFull(rim.GetComponent<RectTransform>());
+            }
             return rt;
         }
 
@@ -419,12 +442,14 @@ namespace BeyondTheBlue.UI
 
         private Button CreatePanelButton(string name, Transform parent, Color bg, Action onClick)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(UiHoverPulse));
             go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
-            img.sprite = _sprites.RoundedPanel;
+            img.sprite = (uiTheme != null && uiTheme.CelestialPanelSprite != null) ? uiTheme.CelestialPanelSprite : _sprites.RoundedPanel;
             img.type = Image.Type.Sliced;
             img.color = bg;
+            if (uiTheme != null && uiTheme.CelestialGlassMat != null && bg.r < 0.35f && bg.g < 0.42f)
+                img.material = uiTheme.CelestialGlassMat;
             var btn = go.GetComponent<Button>();
             btn.targetGraphic = img;
             btn.navigation = new Navigation { mode = Navigation.Mode.None };
@@ -441,12 +466,14 @@ namespace BeyondTheBlue.UI
             Color color,
             TextAlignmentOptions align,
             bool wrap = false,
-            float autoSizeMin = 0f)
+            float autoSizeMin = 0f,
+            TMP_FontAsset fontOverride = null)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
             go.transform.SetParent(parent, false);
             var tmp = go.GetComponent<TextMeshProUGUI>();
-            if (_font != null) tmp.font = _font;
+            TMP_FontAsset chosen = fontOverride != null ? fontOverride : _font;
+            if (chosen != null) tmp.font = chosen;
             tmp.text = content;
             tmp.fontSize = fontSize;
             tmp.fontStyle = style;
