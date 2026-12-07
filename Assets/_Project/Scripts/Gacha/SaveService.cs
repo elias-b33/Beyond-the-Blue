@@ -53,8 +53,10 @@ namespace BeyondTheBlue.Gacha
                 string json = JsonUtility.ToJson(Sanitize(data), prettyPrint: true);
                 string tmp = _filePath + ".tmp";
                 File.WriteAllText(tmp, json);
-                if (File.Exists(_filePath)) File.Delete(_filePath);
-                File.Move(tmp, _filePath);
+                if (File.Exists(_filePath))
+                    File.Replace(tmp, _filePath, _filePath + ".bak", ignoreMetadataErrors: true);
+                else
+                    File.Move(tmp, _filePath);
             }
             catch (Exception ex)
             {
@@ -76,14 +78,72 @@ namespace BeyondTheBlue.Gacha
             if (data.OwnedFruitIds == null) data.OwnedFruitIds = new List<string>();
             if (data.ActiveSquadIds == null) data.ActiveSquadIds = new List<string>();
             if (data.UnlockedDreamIds == null) data.UnlockedDreamIds = new List<string>();
+
+            // Clamp negative currency/pity values cleanly
+            data.Gems = Mathf.Max(0, data.Gems);
+            data.MythicEssence = Mathf.Max(0, data.MythicEssence);
+            data.BattlesWon = Mathf.Max(0, data.BattlesWon);
+            data.Pity.FiveStarCharPity = Mathf.Max(0, data.Pity.FiveStarCharPity);
+            data.Pity.FiveStarFruitPity = Mathf.Max(0, data.Pity.FiveStarFruitPity);
+            data.Pity.FourStarPity = Mathf.Max(0, data.Pity.FourStarPity);
+            data.Pity.TotalPulls = Mathf.Max(0, data.Pity.TotalPulls);
+            data.Pity.PermanentResonanceTokens = Mathf.Max(0, data.Pity.PermanentResonanceTokens);
+
             EnsureStarterCollection(data);
+
+            // Deduplicate owned Fruits
+            var uniqueFruits = new HashSet<string>();
+            for (int i = data.OwnedFruitIds.Count - 1; i >= 0; i--)
+            {
+                string fid = data.OwnedFruitIds[i];
+                if (string.IsNullOrEmpty(fid) || !uniqueFruits.Add(fid))
+                    data.OwnedFruitIds.RemoveAt(i);
+            }
+
+            // Deduplicate owned Characters & enforce strict 1-of-1 unique owned EquippedFruitId + Pure Unbitten rule!
+            var seenChars = new HashSet<string>();
+            var usedEquippedFruits = new HashSet<string>();
+            for (int i = data.OwnedCharacters.Count - 1; i >= 0; i--)
+            {
+                CharacterOwnership co = data.OwnedCharacters[i];
+                if (co == null || string.IsNullOrEmpty(co.CharacterId) || !seenChars.Add(co.CharacterId))
+                {
+                    data.OwnedCharacters.RemoveAt(i);
+                    continue;
+                }
+                co.ImprintLevel = Mathf.Clamp(co.ImprintLevel, 0, Core.BattleConstants.MaxCharacterImprints);
+                bool pureUnbitten = co.CharacterId == "char_soraia_kael" || co.CharacterId == "char_caelum_orin";
+                if (pureUnbitten || string.IsNullOrEmpty(co.EquippedFruitId) || !uniqueFruits.Contains(co.EquippedFruitId) || !usedEquippedFruits.Add(co.EquippedFruitId))
+                    co.EquippedFruitId = "";
+            }
+
+            // Deduplicate ActiveSquadIds, ensure all entries are owned, and cap at 3!
+            var uniqueSquad = new List<string>();
+            foreach (string id in data.ActiveSquadIds)
+            {
+                if (!string.IsNullOrEmpty(id) && seenChars.Contains(id) && !uniqueSquad.Contains(id))
+                {
+                    uniqueSquad.Add(id);
+                    if (uniqueSquad.Count >= 3) break;
+                }
+            }
+            string[] defaults = { "char_ren_vance", "char_soraia_kael", "char_caelum_orin" };
+            foreach (string defId in defaults)
+            {
+                if (uniqueSquad.Count >= 3) break;
+                if (seenChars.Contains(defId) && !uniqueSquad.Contains(defId))
+                    uniqueSquad.Add(defId);
+            }
+            data.ActiveSquadIds = uniqueSquad;
+
             return data;
         }
 
         public static void EnsureStarterCollection(PlayerSaveData data)
         {
             if (data == null) return;
-            EnsureOwnedHero(data, "char_ren_vance", "fruit_prism_shatter");
+            bool prismAlreadyEquipped = data.OwnedCharacters.Exists(c => c != null && c.EquippedFruitId == "fruit_prism_shatter");
+            EnsureOwnedHero(data, "char_ren_vance", prismAlreadyEquipped ? "" : "fruit_prism_shatter");
             EnsureOwnedHero(data, "char_soraia_kael", "");
             EnsureOwnedHero(data, "char_caelum_orin", "");
 

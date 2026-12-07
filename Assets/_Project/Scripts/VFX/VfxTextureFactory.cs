@@ -31,7 +31,11 @@ namespace BeyondTheBlue.VFX
         public void Dispose()
         {
             foreach (Texture2D t in _textures)
-                if (t != null) UnityEngine.Object.Destroy(t);
+            {
+                if (t == null) continue;
+                if (Application.isPlaying) UnityEngine.Object.Destroy(t);
+                else UnityEngine.Object.DestroyImmediate(t);
+            }
             _textures.Clear();
         }
 

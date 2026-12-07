@@ -72,7 +72,7 @@ namespace BeyondTheBlue.Combat
         public event Action<string> OnLogMessage;
         public event Action<CombatUnitRuntime, string, Color> OnFloatingText;
         public event Action<bool> OnBattleEnded;
-        public event Action<CombatUnitRuntime> OnBossHalfHpPhaseShift;
+        public Func<CombatUnitRuntime, CancellationToken, Awaitable> BossHalfHpDialogueHandler { get; set; }
 
         private readonly Queue<QueuedBurstRequest> _burstInterruptQueue = new Queue<QueuedBurstRequest>();
         private readonly HashSet<CombatUnitRuntime> _queuedBurstCasters = new HashSet<CombatUnitRuntime>();
@@ -127,6 +127,9 @@ namespace BeyondTheBlue.Combat
             CleanupHubPreviewRigs();
             PlayerUnits.Clear();
             EnemyUnits.Clear();
+            _burstInterruptQueue.Clear();
+            _queuedBurstCasters.Clear();
+            Queue.Initialize(PlayerUnits);
             ActiveUnit = null;
             SelectedEnemyTarget = null;
             CurrentState = BattleState.Init;
@@ -265,8 +268,8 @@ namespace BeyondTheBlue.Combat
         private void CancelCurrentBattle()
         {
             _battleGeneration++;
-            _inputPreemptCts?.Cancel();
-            _inputPreemptCts?.Dispose();
+            // Only Cancel _inputPreemptCts (never Dispose it out from under HandlePlayerTurnWithPreemptAsync's using block!)
+            try { _inputPreemptCts?.Cancel(); } catch (ObjectDisposedException) { }
             _inputPreemptCts = null;
 
             _playerInputTcs?.TrySetCanceled();
@@ -392,7 +395,7 @@ namespace BeyondTheBlue.Combat
 
             if (ActiveUnit.Visuals != null)
                 ActiveUnit.Visuals.SetTemperCoating(PendingTemperTier);
-            _audio?.PlayTemperCharge(PendingTemperTier);
+            if (_audio != null) _audio.PlayTemperCharge(PendingTemperTier);
             OnBattleStateChanged?.Invoke();
         }
 
@@ -413,10 +416,13 @@ namespace BeyondTheBlue.Combat
 
             if (buttonIndex == 4 || chosen.IsBurst)
             {
+                if (!ActiveUnit.CanTriggerBurst) return;
                 int burstTemper = SkillDealsDamage(chosen) ? Mathf.Min(PendingTemperTier, ActiveUnit.CurrentMettle) : 0;
-                PendingTemperTier = 0;
-                if (ActiveUnit.Visuals != null) ActiveUnit.Visuals.SetTemperCoating(0);
-                TryEnqueueBurst(ActiveUnit, burstTemper);
+                if (TryEnqueueBurst(ActiveUnit, burstTemper))
+                {
+                    PendingTemperTier = 0;
+                    if (ActiveUnit.Visuals != null) ActiveUnit.Visuals.SetTemperCoating(0);
+                }
                 return;
             }
 
@@ -502,13 +508,21 @@ namespace BeyondTheBlue.Combat
 
             if (unit.EquippedFruit == fruit) return;
 
-            // Enforce 1-of-1 unique equip across squad
+            // Enforce strict 1-of-1 unique equip across squad (never duplicate a Fruit held by a fallen ally!)
             if (fruit != null)
             {
                 foreach (CombatUnitRuntime ally in PlayerUnits)
                 {
                     if (ally != unit && ally.EquippedFruit == fruit)
-                        ally.TrySwapFruit(null);
+                    {
+                        if (!ally.IsAlive)
+                        {
+                            Log($"Cannot move {fruit.DisplayName} from fallen ally {ally.DisplayName} during battle!");
+                            return;
+                        }
+                        if (!ally.TrySwapFruit(null))
+                            return;
+                    }
                 }
             }
 
@@ -547,7 +561,7 @@ namespace BeyondTheBlue.Combat
 
                 ActiveUnit.TickStatusesOnTurnEnd();
                 Queue.ResetUnitTurnAV(ActiveUnit);
-                CheckBossMidFightPhaseShift();
+                await CheckBossMidFightPhaseShiftAsync(ct);
                 UpdateEnemyTelegraphs();
 
                 await DrainBurstInterruptsAsync(ct);
@@ -575,6 +589,7 @@ namespace BeyondTheBlue.Combat
                 if (unit.Visuals != null) unit.Visuals.SetTemperCoating(0);
                 if (battleCamera != null) battleCamera.FocusOverShoulder(unit, SelectedEnemyTarget);
                 SetState(BattleState.AwaitPlayerInput);
+                battleCt.ThrowIfCancellationRequested();
 
                 var localTcs = new TaskCompletionSource<PlayerActionChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
                 _playerInputTcs = localTcs;
@@ -591,8 +606,8 @@ namespace BeyondTheBlue.Combat
                         }
                         catch (OperationCanceledException)
                         {
-                            _inputPreemptCts = null;
-                            _playerInputTcs = null;
+                            if (_inputPreemptCts == localPreemptCts) _inputPreemptCts = null;
+                            if (_playerInputTcs == localTcs) _playerInputTcs = null;
 
                             // Distinguish genuine Battle Abort from Burst Cut-In Preempt!
                             battleCt.ThrowIfCancellationRequested();
@@ -601,8 +616,9 @@ namespace BeyondTheBlue.Combat
                             continue;
                         }
 
-                        _inputPreemptCts = null;
-                        _playerInputTcs = null;
+                        if (_inputPreemptCts == localPreemptCts) _inputPreemptCts = null;
+                        if (_playerInputTcs == localTcs) _playerInputTcs = null;
+                        battleCt.ThrowIfCancellationRequested();
                         await ExecuteSkillAsync(unit, choice.Skill, choice.PrimaryTarget, choice.TemperTier, isInterruptBurst: false, battleCt);
                         return;
                     }
@@ -621,6 +637,7 @@ namespace BeyondTheBlue.Combat
 
                 CombatUnitRuntime target = ResolveDefaultTarget(req.Caster, req.Caster.BurstSkill);
                 await ExecuteSkillAsync(req.Caster, req.Caster.BurstSkill, target, req.TemperTier, isInterruptBurst: true, ct);
+                await CheckBossMidFightPhaseShiftAsync(ct);
             }
         }
 
@@ -646,6 +663,7 @@ namespace BeyondTheBlue.Combat
             bool isInterruptBurst,
             CancellationToken ct)
         {
+            ct.ThrowIfCancellationRequested();
             if (skill == null || caster == null || !caster.IsAlive) return;
             SetState(isInterruptBurst ? BattleState.ExecutingBurstInterrupt : BattleState.ExecutingSkill);
 
@@ -698,21 +716,21 @@ namespace BeyondTheBlue.Combat
                     SpawnFloatingText = (u, txt, col) => OnFloatingText?.Invoke(u, txt, col),
                     OnHitImpact = (u, tTier, crit, phased) =>
                     {
-                        if (u != null && u.InstanceRoot != null)
-                            _vfx?.SpawnHitFlare(u.InstanceRoot.transform.position, tTier, crit, phased);
-                        _audio?.PlayHitImpact(tTier, crit, phased);
+                        if (u != null && u.InstanceRoot != null && _vfx != null)
+                            _vfx.SpawnHitFlare(u.InstanceRoot.transform.position, tTier, crit, phased);
+                        if (_audio != null) _audio.PlayHitImpact(tTier, crit, phased);
                     },
                     OnVeilShattered = (u) =>
                     {
-                        if (u != null && u.InstanceRoot != null)
-                            _vfx?.SpawnVeilShatter(u.InstanceRoot.transform.position);
-                        _audio?.PlayVeilShatter();
+                        if (u != null && u.InstanceRoot != null && _vfx != null)
+                            _vfx.SpawnVeilShatter(u.InstanceRoot.transform.position);
+                        if (_audio != null) _audio.PlayVeilShatter();
                     },
                     OnGuardBroken = (u) =>
                     {
-                        if (u != null && u.InstanceRoot != null)
-                            _vfx?.SpawnGuardBreak(u.InstanceRoot.transform.position);
-                        _audio?.PlayGuardBreak();
+                        if (u != null && u.InstanceRoot != null && _vfx != null)
+                            _vfx.SpawnGuardBreak(u.InstanceRoot.transform.position);
+                        if (_audio != null) _audio.PlayGuardBreak();
                     }
                 };
 
@@ -740,7 +758,7 @@ namespace BeyondTheBlue.Combat
                         {
                             if (t == null) continue;
                             if (t != caster && t.Faction != caster.Faction && t.IsAlive && t.Visuals != null)
-                                _ = t.Visuals.PlayHitReactAsync(t.IsPhased && validTemper == 0, ct);
+                                _ = TriggerHitReactSafeAsync(t.Visuals, t.IsPhased && validTemper == 0, ct);
                             if (t.Visuals != null) t.Visuals.RefreshStateVisuals(t);
                         }
                     },
@@ -768,12 +786,12 @@ namespace BeyondTheBlue.Combat
             if (!isInterruptBurst && caster.Visuals != null)
             {
                 caster.Visuals.TriggerCastAnimation(skill.CastArchetype);
-                if (dealsDamage) _audio?.PlaySlashWhoosh(heavyMove);
+                if (dealsDamage && _audio != null) _audio.PlaySlashWhoosh(heavyMove);
                 await Awaitable.WaitForSecondsAsync(0.22f, ct);
             }
-            else if (dealsDamage)
+            else if (dealsDamage && _audio != null)
             {
-                _audio?.PlaySlashWhoosh(heavy: true);
+                _audio.PlaySlashWhoosh(heavy: true);
             }
 
             // Spawn Non-Ink Luminous 3D Slash Arc right on the strike frame!
@@ -782,15 +800,15 @@ namespace BeyondTheBlue.Combat
                 ElementType atkElem = skill.SkillElement != ElementType.None
                     ? skill.SkillElement
                     : caster.ResolveAttackElement(skill.IsFruitPower);
-                _vfx?.SpawnSlashArc(caster.InstanceRoot.transform.position, focusTarget.InstanceRoot.transform.position, validTemper, atkElem, heavyMove);
+                if (_vfx != null) _vfx.SpawnSlashArc(caster.InstanceRoot.transform.position, focusTarget.InstanceRoot.transform.position, validTemper, atkElem, heavyMove);
             }
             else if (!dealsDamage)
             {
-                _audio?.PlaySupportChime();
+                if (_audio != null) _audio.PlaySupportChime();
                 Color pulseCol = skill.VfxAccentColor != Color.white ? skill.VfxAccentColor : new Color(0.25f, 0.92f, 0.65f);
                 foreach (CombatUnitRuntime t in resolvedTargets)
-                    if (t != null && t.InstanceRoot != null)
-                        _vfx?.SpawnSupportPulse(t.InstanceRoot.transform.position, pulseCol);
+                    if (t != null && t.InstanceRoot != null && _vfx != null)
+                        _vfx.SpawnSupportPulse(t.InstanceRoot.transform.position, pulseCol);
             }
 
             bool majorImpactHitstop = isInterruptBurst && dealsDamage;
@@ -809,25 +827,25 @@ namespace BeyondTheBlue.Combat
                 SpawnFloatingText = (u, txt, col) => OnFloatingText?.Invoke(u, txt, col),
                 OnHitImpact = (u, tTier, crit, phased) =>
                 {
-                    if (u != null && u.InstanceRoot != null)
-                        _vfx?.SpawnHitFlare(u.InstanceRoot.transform.position, tTier, crit, phased);
-                    _audio?.PlayHitImpact(tTier, crit, phased);
+                    if (u != null && u.InstanceRoot != null && _vfx != null)
+                        _vfx.SpawnHitFlare(u.InstanceRoot.transform.position, tTier, crit, phased);
+                    if (_audio != null) _audio.PlayHitImpact(tTier, crit, phased);
                 },
                 OnVeilShattered = (u) =>
                 {
                     veilShatteredAny = true;
                     majorImpactHitstop = true;
-                    if (u != null && u.InstanceRoot != null)
-                        _vfx?.SpawnVeilShatter(u.InstanceRoot.transform.position);
-                    _audio?.PlayVeilShatter();
+                    if (u != null && u.InstanceRoot != null && _vfx != null)
+                        _vfx.SpawnVeilShatter(u.InstanceRoot.transform.position);
+                    if (_audio != null) _audio.PlayVeilShatter();
                 },
                 OnGuardBroken = (u) =>
                 {
                     guardBrokenAny = true;
                     majorImpactHitstop = true;
-                    if (u != null && u.InstanceRoot != null)
-                        _vfx?.SpawnGuardBreak(u.InstanceRoot.transform.position);
-                    _audio?.PlayGuardBreak();
+                    if (u != null && u.InstanceRoot != null && _vfx != null)
+                        _vfx.SpawnGuardBreak(u.InstanceRoot.transform.position);
+                    if (_audio != null) _audio.PlayGuardBreak();
                 }
             };
 
@@ -850,7 +868,7 @@ namespace BeyondTheBlue.Combat
             {
                 if (t == null) continue;
                 if (t != caster && t.Faction != caster.Faction && t.IsAlive && t.Visuals != null)
-                    _ = t.Visuals.PlayHitReactAsync(t.IsPhased && validTemper == 0, ct);
+                    _ = TriggerHitReactSafeAsync(t.Visuals, t.IsPhased && validTemper == 0, ct);
                 if (t.Visuals != null) t.Visuals.RefreshStateVisuals(t);
             }
 
@@ -915,9 +933,20 @@ namespace BeyondTheBlue.Combat
             return enemy.BasicSkill;
         }
 
-        private void CheckBossMidFightPhaseShift()
+        private static async Awaitable TriggerHitReactSafeAsync(UnitVisualController visuals, bool phased, CancellationToken ct)
         {
-            if (_bossHalfHpTriggered) return;
+            if (visuals == null || ct.IsCancellationRequested) return;
+            try
+            {
+                await visuals.PlayHitReactAsync(phased, ct);
+            }
+            catch (OperationCanceledException) { }
+            catch (ObjectDisposedException) { }
+        }
+
+        private async Awaitable CheckBossMidFightPhaseShiftAsync(CancellationToken ct)
+        {
+            if (_bossHalfHpTriggered || ct.IsCancellationRequested) return;
             foreach (CombatUnitRuntime enemy in EnemyUnits)
             {
                 if (enemy != null && enemy.IsAlive && enemy.CharacterDef != null && enemy.CharacterDef.IsBoss)
@@ -927,13 +956,15 @@ namespace BeyondTheBlue.Combat
                         _bossHalfHpTriggered = true;
                         enemy.RemoveStatus(StatusType.Solidified);
                         enemy.AddPhaseStacks(2, 3);
-                        if (enemy.InstanceRoot != null)
-                            _vfx?.SpawnUltimateCutIn(enemy.InstanceRoot.transform.position, new Color(0.25f, 0.72f, 1.0f));
-                        _audio?.PlayBurstCutIn();
+                        if (enemy.InstanceRoot != null && _vfx != null)
+                            _vfx.SpawnUltimateCutIn(enemy.InstanceRoot.transform.position, new Color(0.25f, 0.72f, 1.0f));
+                        if (_audio != null) _audio.PlayBurstCutIn();
                         Log($"=== SOVEREIGN DECREE: {enemy.DisplayName} surges back into Rift-Mist (+2 Phase Veil)! ===");
                         OnFloatingText?.Invoke(enemy, "SOVEREIGN VEIL +2!", new Color(0.35f, 0.90f, 1.0f));
-                        OnBossHalfHpPhaseShift?.Invoke(enemy);
                         OnBattleStateChanged?.Invoke();
+
+                        if (BossHalfHpDialogueHandler != null)
+                            await BossHalfHpDialogueHandler(enemy, ct);
                         break;
                     }
                 }
@@ -1048,6 +1079,15 @@ namespace BeyondTheBlue.Combat
             }
         }
 
+        private static void StripColliderSafe(GameObject go)
+        {
+            if (go == null) return;
+            Collider col = go.GetComponent<Collider>();
+            if (col == null) return;
+            if (Application.isPlaying) Destroy(col);
+            else DestroyImmediate(col);
+        }
+
         private GameObject CreateProceduralFighterRig(CombatUnitRuntime unit, Vector3 pos, Quaternion rot)
         {
             bool isBoss = unit.CharacterDef.IsBoss;
@@ -1062,7 +1102,7 @@ namespace BeyondTheBlue.Combat
 
             // Body capsule
             GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            Destroy(body.GetComponent<Collider>());
+            StripColliderSafe(body);
             body.name = "Body";
             body.transform.SetParent(root.transform, false);
             body.transform.localPosition = new Vector3(0f, 1.0f * scale, 0f);
@@ -1072,7 +1112,7 @@ namespace BeyondTheBlue.Combat
 
             // Stylized Head
             GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(head.GetComponent<Collider>());
+            StripColliderSafe(head);
             head.name = "HeadSocket";
             head.transform.SetParent(root.transform, false);
             head.transform.localPosition = new Vector3(0f, 2.05f * scale, 0f);
@@ -1081,7 +1121,7 @@ namespace BeyondTheBlue.Combat
 
             // Weapon blade / halberd
             GameObject weapon = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(weapon.GetComponent<Collider>());
+            StripColliderSafe(weapon);
             weapon.name = "Weapon";
             weapon.transform.SetParent(root.transform, false);
             weapon.transform.localPosition = new Vector3(0.62f * scale, 1.15f * scale, 0.45f * scale);
@@ -1091,7 +1131,7 @@ namespace BeyondTheBlue.Combat
 
             // Phase Veil translucent shell (URP 17 properly configured transparent material)
             GameObject phaseShell = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(phaseShell.GetComponent<Collider>());
+            StripColliderSafe(phaseShell);
             phaseShell.name = "PhaseVeilShell";
             phaseShell.transform.SetParent(root.transform, false);
             phaseShell.transform.localPosition = new Vector3(0f, 1.2f * scale, 0f);
@@ -1110,7 +1150,7 @@ namespace BeyondTheBlue.Combat
             for (int side = -1; side <= 1; side += 2)
             {
                 GameObject wing = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(wing.GetComponent<Collider>());
+                StripColliderSafe(wing);
                 wing.transform.SetParent(shiftWings.transform, false);
                 wing.transform.localPosition = new Vector3(side * 0.85f * scale, 0.25f * scale, -0.15f * scale);
                 wing.transform.localRotation = Quaternion.Euler(0f, side * -22f, side * 32f);
@@ -1121,7 +1161,7 @@ namespace BeyondTheBlue.Combat
 
             // Temper molten-gold aura ring
             GameObject temperAura = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Destroy(temperAura.GetComponent<Collider>());
+            StripColliderSafe(temperAura);
             temperAura.name = "TemperAura";
             temperAura.transform.SetParent(root.transform, false);
             temperAura.transform.localPosition = new Vector3(0f, 0.08f, 0f);
@@ -1131,7 +1171,7 @@ namespace BeyondTheBlue.Combat
 
             // Turn highlight ring
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Destroy(ring.GetComponent<Collider>());
+            StripColliderSafe(ring);
             ring.name = "TurnRing";
             ring.transform.SetParent(root.transform, false);
             ring.transform.localPosition = new Vector3(0f, 0.03f, 0f);

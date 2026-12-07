@@ -21,6 +21,8 @@ namespace BeyondTheBlue.VFX
         private static readonly int PropSweepTail = Shader.PropertyToID("_SweepTail");
         private static readonly int PropUseSweep = Shader.PropertyToID("_UseSweep");
 
+        [SerializeField] private Shader luminousVfxShader;
+
         private VfxTextureFactory _tex;
         private Shader _vfxShader;
         private Mesh _arcMesh;
@@ -43,6 +45,15 @@ namespace BeyondTheBlue.VFX
             public Vector3 SpinDegPerSec;
         }
 
+        public void ConfigureShader(Shader vfxShader)
+        {
+            if (vfxShader != null)
+            {
+                luminousVfxShader = vfxShader;
+                _vfxShader = vfxShader;
+            }
+        }
+
         private void Awake()
         {
             EnsureInitialized();
@@ -51,18 +62,25 @@ namespace BeyondTheBlue.VFX
         private void OnDestroy()
         {
             ClearAllActive();
-            if (_arcMesh != null) Destroy(_arcMesh);
-            if (_quadMesh != null) Destroy(_quadMesh);
-            if (_diamondShardMesh != null) Destroy(_diamondShardMesh);
+            DestroySafe(_arcMesh); _arcMesh = null;
+            DestroySafe(_quadMesh); _quadMesh = null;
+            DestroySafe(_diamondShardMesh); _diamondShardMesh = null;
             _tex?.Dispose();
             _tex = null;
+        }
+
+        private static void DestroySafe(UnityEngine.Object obj)
+        {
+            if (obj == null) return;
+            if (Application.isPlaying) Destroy(obj);
+            else DestroyImmediate(obj);
         }
 
         public void EnsureInitialized()
         {
             if (_tex != null) return;
             _tex = new VfxTextureFactory();
-            _vfxShader = Shader.Find("BeyondTheBlue/LuminousVFX");
+            _vfxShader = luminousVfxShader != null ? luminousVfxShader : Shader.Find("BeyondTheBlue/LuminousVFX");
             if (_vfxShader == null)
                 _vfxShader = Shader.Find("Universal Render Pipeline/Unlit");
 
@@ -423,6 +441,7 @@ namespace BeyondTheBlue.VFX
         {
             foreach (ActiveVfxItem item in _active)
             {
+                if (item == null || item.Go == null) continue;
                 item.Go.transform.localScale = Vector3.Lerp(item.StartScale, item.EndScale, 0.58f);
                 if (item.Velocity.sqrMagnitude > 0.01f)
                     item.Go.transform.position += item.Velocity * 0.12f;
@@ -586,6 +605,7 @@ namespace BeyondTheBlue.VFX
             float gravity = 0f,
             Vector3 spin = default)
         {
+            if (_vfxShader == null) return;
             var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.position = pos;
             go.transform.rotation = rot;

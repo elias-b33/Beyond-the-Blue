@@ -34,6 +34,12 @@ namespace BeyondTheBlue.Combat
             Renderer keystoneRenderer,
             List<Transform> floaters)
         {
+            if (gateKeystoneRenderer != keystoneRenderer && _keystoneMatInstance != null)
+            {
+                if (Application.isPlaying) Destroy(_keystoneMatInstance);
+                else DestroyImmediate(_keystoneMatInstance);
+                _keystoneMatInstance = null;
+            }
             mainSunLight = sun;
             skyboxMaterial = skyMat;
             cloudSeaMaterial = cloudMat;
@@ -45,17 +51,23 @@ namespace BeyondTheBlue.Combat
         private void Awake()
         {
             CacheBaseState();
+            SetDecreeDomainDim(0f);
+            ResetKeystoneColor();
         }
 
         private void OnDestroy()
         {
-            // Always restore shared skybox/cloud materials to clean daylight on exit!
+            // Always restore shared skybox/cloud/keystone materials to clean daylight on exit!
             SetDecreeDomainDim(0f);
             if (_keystoneMatInstance != null)
             {
                 if (Application.isPlaying) Destroy(_keystoneMatInstance);
                 else DestroyImmediate(_keystoneMatInstance);
                 _keystoneMatInstance = null;
+            }
+            else
+            {
+                ResetKeystoneColor();
             }
         }
 
@@ -80,6 +92,7 @@ namespace BeyondTheBlue.Combat
 
         private void Update()
         {
+            if (floatingObjects == null) return;
             float t = Time.unscaledTime;
             for (int i = 0; i < floatingObjects.Count && i < _basePositions.Count; i++)
             {

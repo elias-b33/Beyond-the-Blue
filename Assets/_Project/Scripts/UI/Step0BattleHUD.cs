@@ -66,6 +66,8 @@ namespace BeyondTheBlue.UI
         private int _hoveredSkillSlot;
         private float _bossDisplayedHpRatio = 1f;
         private float _bossTrailHpRatio = 1f;
+        private CombatUnitRuntime _lastFocusedBoss;
+        private bool _gameplayHudVisible = true;
 
         // Top Boss Panel
         private TextMeshProUGUI _bossNameText;
@@ -186,7 +188,7 @@ namespace BeyondTheBlue.UI
         public void SetCinematicCutInOverlay(bool active, string heroSubtitle = "", string skillTitle = "", Color? accentColor = null)
         {
             if (_gameplayHudGroup != null)
-                _gameplayHudGroup.SetActive(!active);
+                _gameplayHudGroup.SetActive(!active && _gameplayHudVisible);
             if (_cutInBannerRoot != null)
             {
                 _cutInBannerRoot.SetActive(active && !string.IsNullOrEmpty(skillTitle));
@@ -200,16 +202,39 @@ namespace BeyondTheBlue.UI
             }
         }
 
+        public void HideCutInBannerOnly()
+        {
+            if (_cutInBannerRoot != null)
+                _cutInBannerRoot.SetActive(false);
+        }
+
         public void SetAllGameplayHudVisible(bool visible)
         {
+            _gameplayHudVisible = visible;
             if (_gameplayHudGroup != null)
                 _gameplayHudGroup.SetActive(visible);
             if (!visible)
             {
+                _victoryRewardSummary = "";
+                if (_cutInBannerRoot != null) _cutInBannerRoot.SetActive(false);
                 if (_fruitModal != null) _fruitModal.SetActive(false);
                 if (_gachaModal != null) _gachaModal.SetActive(false);
                 if (_endOverlayRoot != null) _endOverlayRoot.SetActive(false);
+                ClearFloatingPopups();
             }
+        }
+
+        private void ClearFloatingPopups()
+        {
+            for (int i = _popups.Count - 1; i >= 0; i--)
+            {
+                if (_popups[i].Rect != null)
+                {
+                    if (Application.isPlaying) Destroy(_popups[i].Rect.gameObject);
+                    else DestroyImmediate(_popups[i].Rect.gameObject);
+                }
+            }
+            _popups.Clear();
         }
 
         public void SetHubController(SkyHubController hub)
@@ -262,7 +287,8 @@ namespace BeyondTheBlue.UI
 
             if (battle == null)
                 battle = FindAnyObjectByType<CombatStateMachine>();
-            _storyOverlay = GetComponent<StoryDialogueOverlay>() ?? FindAnyObjectByType<StoryDialogueOverlay>();
+            _storyOverlay = GetComponent<StoryDialogueOverlay>();
+            if (_storyOverlay == null) _storyOverlay = FindAnyObjectByType<StoryDialogueOverlay>();
 
             BindBattleEvents(battle);
         }
@@ -282,7 +308,13 @@ namespace BeyondTheBlue.UI
         private void OnDestroy()
         {
             BindBattleEvents(null);
-            if (_canvas != null) Destroy(_canvas.gameObject);
+            ClearFloatingPopups();
+            if (_canvas != null)
+            {
+                if (Application.isPlaying) Destroy(_canvas.gameObject);
+                else DestroyImmediate(_canvas.gameObject);
+                _canvas = null;
+            }
             _sprites?.Dispose();
             _sprites = null;
         }
@@ -367,18 +399,28 @@ namespace BeyondTheBlue.UI
             pressedT = Input.GetKeyDown(KeyCode.T);
 #endif
 
-            if (pressedH && _hubController != null)
+            bool isCinematicBurst = battle.CurrentState == BattleState.ExecutingBurstInterrupt;
+            bool isBattleOver = battle.CurrentState == BattleState.Victory || battle.CurrentState == BattleState.Defeat;
+            if (isCinematicBurst) return;
+
+            if (_storyOverlay != null && _storyOverlay.IsPlaying) return;
+
+            if (!isBattleOver)
             {
-                _hubController.EnterSanctuaryHome();
-                return;
+                if (pressedH && _hubController != null)
+                {
+                    _hubController.EnterSanctuaryHome();
+                    return;
+                }
+                if (pressedF) { ToggleFruitModal(); return; }
+                if (pressedG)
+                {
+                    if (_hubController != null) { _hubController.OpenHorizonGate(); return; }
+                    ToggleGachaModal();
+                    return;
+                }
+                if (pressedL && _logPanel != null) _logPanel.SetActive(!_logPanel.activeSelf);
             }
-            if (pressedF) ToggleFruitModal();
-            if (pressedG)
-            {
-                if (_hubController != null) { _hubController.OpenHorizonGate(); return; }
-                ToggleGachaModal();
-            }
-            if (pressedL && _logPanel != null) _logPanel.SetActive(!_logPanel.activeSelf);
 
             if (IsModalBlockingCombatInput()) return;
 
@@ -594,6 +636,7 @@ namespace BeyondTheBlue.UI
 
         private void BuildHudHierarchy()
         {
+            if (_canvas != null) return;
             _sprites = new AnimeUiSprites();
             _font = TMP_Settings.defaultFontAsset != null
                 ? TMP_Settings.defaultFontAsset
@@ -618,6 +661,7 @@ namespace BeyondTheBlue.UI
             RectTransform gameplayGroup = CreateRect("GameplayHudGroup", _canvasRect);
             StretchFull(gameplayGroup);
             _gameplayHudGroup = gameplayGroup.gameObject;
+            _gameplayHudGroup.SetActive(_gameplayHudVisible);
 
             BuildTopBossPanel(gameplayGroup);
             BuildLeftTurnOrderPanel(gameplayGroup);
@@ -811,6 +855,7 @@ namespace BeyondTheBlue.UI
 
                 Button bBtn = CreateCircleButton("BurstBtn", burstWrap, ColBgCard, () =>
                 {
+                    if (IsModalBlockingCombatInput()) return;
                     if (battle != null && slotIdx < battle.PlayerUnits.Count)
                         battle.TryEnqueueBurst(battle.PlayerUnits[slotIdx]);
                 });
@@ -886,7 +931,11 @@ namespace BeyondTheBlue.UI
             }
 
             // Prominent [SHIFT] TEMPER Power Toggle
-            _temperButton = CreatePanelButton("TemperToggleBtn", cmd, ColBgCardActive, () => { if (battle != null) battle.CycleTemperTier(); });
+            _temperButton = CreatePanelButton("TemperToggleBtn", cmd, ColBgCardActive, () =>
+            {
+                if (IsModalBlockingCombatInput()) return;
+                if (battle != null) battle.CycleTemperTier();
+            });
             SetAnchored(_temperButton.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-10f, -6f), new Vector2(262f, 32f));
             _temperButtonBg = _temperButton.GetComponent<Image>();
             _temperButtonText = CreateTmp("TemperText", _temperButton.GetComponent<RectTransform>(), "[SHIFT] TEMPER: OFF", 14f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, autoSizeMin: 11f);
@@ -897,7 +946,11 @@ namespace BeyondTheBlue.UI
             for (int i = 0; i < 4; i++)
             {
                 int slotNum = i + 1;
-                Button btn = CreatePanelButton($"SkillBtn_{slotNum}", cmd, ColBgCard, () => { if (battle != null) battle.SubmitPlayerSkill(slotNum); });
+                Button btn = CreatePanelButton($"SkillBtn_{slotNum}", cmd, ColBgCard, () =>
+                {
+                    if (IsModalBlockingCombatInput()) return;
+                    if (battle != null) battle.SubmitPlayerSkill(slotNum);
+                });
                 RectTransform brt = btn.GetComponent<RectTransform>();
                 SetAnchored(brt, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(10f + i * 138f, 10f), new Vector2(132f, 84f));
 
@@ -944,10 +997,16 @@ namespace BeyondTheBlue.UI
 
         private void BuildFruitSwapperModal()
         {
-            RectTransform modal = CreatePanel("FruitSwapperModal", _canvasRect, new Color(0.04f, 0.07f, 0.13f, 0.97f), new Vector2(640f, 360f));
+            var scrim = new GameObject("FruitSwapperScrim", typeof(RectTransform), typeof(Image));
+            scrim.transform.SetParent(_canvasRect, false);
+            RectTransform scrimRt = scrim.GetComponent<RectTransform>();
+            StretchFull(scrimRt);
+            scrim.GetComponent<Image>().color = new Color(0.02f, 0.03f, 0.06f, 0.58f);
+
+            RectTransform modal = CreatePanel("FruitSwapperModal", scrimRt, new Color(0.04f, 0.07f, 0.13f, 0.97f), new Vector2(640f, 360f));
             SetAnchored(modal, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(640f, 360f));
 
-            TextMeshProUGUI hdr = CreateTmp("Hdr", modal, "DRIFTFRUIT SWAPPER (Player Turn Only)", 18f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft, autoSizeMin: 14f);
+            TextMeshProUGUI hdr = CreateTmp("Hdr", modal, "DRIFTFRUIT SWAPPER (Player Turn • Owned Fruits)", 18f, FontStyles.Bold, ColSkyCyan, TextAlignmentOptions.MidlineLeft, autoSizeMin: 14f);
             SetAnchored(hdr.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(18f, -12f), new Vector2(-72f, 28f));
 
             CreateActionButton("CloseFruit", modal, "X", new Vector2(292f, 154f), new Vector2(34f, 30f), ColCrimsonBar, () => _fruitModal.SetActive(false), 15f);
@@ -956,13 +1015,19 @@ namespace BeyondTheBlue.UI
             SetAnchored(_fruitModalContent, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), new Vector2(0f, -20f), new Vector2(-28f, -62f));
             _fruitModalContent.gameObject.AddComponent<RectMask2D>();
 
-            _fruitModal = modal.gameObject;
+            _fruitModal = scrim;
             _fruitModal.SetActive(false);
         }
 
         private void BuildGachaModal()
         {
-            RectTransform modal = CreatePanel("GachaModal", _canvasRect, new Color(0.04f, 0.07f, 0.13f, 0.97f), new Vector2(650f, 440f));
+            var scrim = new GameObject("GachaModalScrim", typeof(RectTransform), typeof(Image));
+            scrim.transform.SetParent(_canvasRect, false);
+            RectTransform scrimRt = scrim.GetComponent<RectTransform>();
+            StretchFull(scrimRt);
+            scrim.GetComponent<Image>().color = new Color(0.02f, 0.03f, 0.06f, 0.58f);
+
+            RectTransform modal = CreatePanel("GachaModal", scrimRt, new Color(0.04f, 0.07f, 0.13f, 0.97f), new Vector2(650f, 440f));
             SetAnchored(modal, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(650f, 440f));
 
             TextMeshProUGUI hdr = CreateTmp("Hdr", modal, "HORIZON GATE — MODEL-C GACHA TESTER", 18f, FontStyles.Bold, ColGold, TextAlignmentOptions.MidlineLeft, autoSizeMin: 14f);
@@ -983,7 +1048,7 @@ namespace BeyondTheBlue.UI
             _gachaResultsText = CreateTmp("ResultsTxt", resPanel, "Hit Pull x10 to test independent 5* Hero (70) & non-dupe 5* Fruit (80) pity!", 14.5f, FontStyles.Normal, Color.white, TextAlignmentOptions.TopLeft, wrap: true);
             SetAnchored(_gachaResultsText.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-24f, -18f));
 
-            _gachaModal = modal.gameObject;
+            _gachaModal = scrim;
             _gachaModal.SetActive(false);
         }
 
@@ -1012,6 +1077,7 @@ namespace BeyondTheBlue.UI
 
             Button gateBtn = CreateActionButton("VisitGate", overlay, "HORIZON GATE (PULL)", new Vector2(-204f, -84f), new Vector2(210f, 44f), new Color(0.86f, 0.54f, 0.10f, 0.98f), () =>
             {
+                _victoryRewardSummary = "";
                 _endOverlayRoot.SetActive(false);
                 if (_hubController != null) _hubController.OpenHorizonGate();
             }, 15f);
@@ -1103,13 +1169,16 @@ namespace BeyondTheBlue.UI
                         {
                             if (fruit == null || col >= 4) continue;
                             DriftfruitSO captured = fruit;
+                            bool owned = _hubController == null || (_saveData != null && _saveData.OwnedFruitIds != null && _saveData.OwnedFruitIds.Contains(fruit.FruitId));
                             string shortName = string.IsNullOrEmpty(fruit.DisplayName) ? "Fruit" : fruit.DisplayName.Split(' ')[0];
+                            if (!owned) shortName += " [LOCK]";
                             bool eq = ally.EquippedFruit == fruit;
                             float bx = startX + (col + 1) * (btnW + gap);
                             Button fBtn = CreateLeftAnchoredButton($"BtnF_{col}", row, shortName, bx, btnW, 38f,
-                                eq ? ColSkyCyan : ColBgCardActive, eq ? Color.black : Color.white,
+                                !owned ? ColBgDisabled : (eq ? ColSkyCyan : ColBgCardActive),
+                                !owned ? ColTextSoft : (eq ? Color.black : Color.white),
                                 () => { battle.SwapUnitFruitLive(ally, captured); RebuildFruitSwapperRows(); });
-                            fBtn.interactable = canSwap && ally.IsAlive;
+                            fBtn.interactable = owned && canSwap && ally.IsAlive;
                             col++;
                         }
                     }
@@ -1210,8 +1279,9 @@ namespace BeyondTheBlue.UI
             _bossHpText.text = $"{boss.CurrentHP:N0} / {boss.MaxHP:N0}";
 
             float hpRatio = (float)boss.CurrentHP / Mathf.Max(1, boss.MaxHP);
-            if (!Application.isPlaying)
+            if (!Application.isPlaying || _lastFocusedBoss != boss)
             {
+                _lastFocusedBoss = boss;
                 _bossDisplayedHpRatio = hpRatio;
                 _bossTrailHpRatio = hpRatio;
                 SetBarWidth(_bossHpFill, hpRatio);

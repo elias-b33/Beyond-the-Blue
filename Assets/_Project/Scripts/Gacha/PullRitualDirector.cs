@@ -26,6 +26,7 @@ namespace BeyondTheBlue.Gacha
     public class PullRitualDirector : MonoBehaviour
     {
         private CancellationTokenSource _skipCts;
+        private bool _skipRequested;
         public bool IsPlaying { get; private set; }
 
         public static PullPeakTier ClassifyBatch(IReadOnlyList<PullResult> results)
@@ -93,6 +94,7 @@ namespace BeyondTheBlue.Gacha
 
         public void RequestSkip()
         {
+            _skipRequested = true;
             if (_skipCts != null && !_skipCts.IsCancellationRequested)
                 _skipCts.Cancel();
         }
@@ -100,6 +102,7 @@ namespace BeyondTheBlue.Gacha
         private void OnDestroy()
         {
             Time.timeScale = 1f;
+            _skipRequested = false;
             _skipCts?.Cancel();
             _skipCts?.Dispose();
             _skipCts = null;
@@ -116,13 +119,13 @@ namespace BeyondTheBlue.Gacha
         {
             if (IsPlaying) return;
             IsPlaying = true;
+            _skipRequested = false;
 
             PullPeakTier peak = ClassifyBatch(results);
             GetTierColors(peak, out Color finalPrimary, out Color finalSecondary, out Color finalUiAccent);
             bool isFiveStarFakeOut = peak >= PullPeakTier.FiveStarFruit;
 
             Vector3 gateCenter = atmo != null ? atmo.GetMeridianGateCenter() : new Vector3(0f, 5.4f, 7.2f);
-            // Frame the monumental Meridian Gate Archway + floating Keystone Crystal from the deck looking upward!
             Vector3 camStart = new Vector3(0.0f, 2.2f, -6.2f);
             Vector3 camGlide = new Vector3(0.45f, 2.8f, -3.6f);
             Vector3 camClimax = new Vector3(-0.35f, 3.3f, -2.0f);
@@ -135,30 +138,34 @@ namespace BeyondTheBlue.Gacha
 
             try
             {
-                vfx?.ClearAllActive();
+                if (vfx != null) vfx.ClearAllActive();
                 onRitualBanner?.Invoke("HORIZON GATE // AWAKENING", "RESONATING WITH THE THREE BLUES...", new Color(0.38f, 0.88f, 1.0f));
-                audio?.PlayBurstCutIn();
+                if (audio != null) audio.PlayBurstCutIn();
 
                 // ===== BEAT 1 (0.00s - 1.35s): GATE AWAKENING & DECREE DOMAIN DIM =====
                 Color wakeBlue = new Color(0.35f, 1.85f, 3.25f, 1f);
-                vfx?.SpawnPullGateCharge(gateCenter, wakeBlue, duration: 1.45f);
+                if (vfx != null) vfx.SpawnPullGateCharge(gateCenter, wakeBlue, duration: 1.45f);
 
                 await AnimateIntervalAsync(1.35f, t =>
                 {
                     float e = SmoothStep01(t);
-                    atmo?.SetDecreeDomainDim(Mathf.Lerp(0.05f, 0.92f, e));
-                    atmo?.SetKeystoneColor(Color.Lerp(wakeBlue, wakeBlue * 1.35f, e));
-                    cam?.SetCinematicPose(Vector3.Lerp(camStart, camGlide, e), gateCenter, Mathf.Lerp(50f, 44f, e), Mathf.Lerp(0f, -3.5f, e), 10f);
+                    if (atmo != null)
+                    {
+                        atmo.SetDecreeDomainDim(Mathf.Lerp(0.05f, 0.92f, e));
+                        atmo.SetKeystoneColor(Color.Lerp(wakeBlue, wakeBlue * 1.35f, e));
+                    }
+                    if (cam != null)
+                        cam.SetCinematicPose(Vector3.Lerp(camStart, camGlide, e), gateCenter, Mathf.Lerp(50f, 44f, e), Mathf.Lerp(0f, -3.5f, e), 10f);
                 }, ct);
 
                 // ===== BEAT 2 (1.35s - 2.75s): HORIZON ASCENT BEAM (Violet Fake-Out on 5*!) =====
                 Color beamColor = isFiveStarFakeOut
-                    ? new Color(1.75f, 0.55f, 3.30f, 1f) // Start as 4* Starlight Violet right before Unbitten Slash!
+                    ? new Color(1.75f, 0.55f, 3.30f, 1f)
                     : finalPrimary;
 
-                audio?.PlayTemperCharge(isFiveStarFakeOut || peak == PullPeakTier.FourStar ? 2 : 1);
-                vfx?.SpawnPullSkyBeam(gateCenter, beamColor, duration: 1.50f);
-                atmo?.SetKeystoneColor(beamColor);
+                if (audio != null) audio.PlayTemperCharge(isFiveStarFakeOut || peak == PullPeakTier.FourStar ? 2 : 1);
+                if (vfx != null) vfx.SpawnPullSkyBeam(gateCenter, beamColor, duration: 1.50f);
+                if (atmo != null) atmo.SetKeystoneColor(beamColor);
 
                 string beat2Sub = isFiveStarFakeOut ? "MERIDIAN CONVERGENCE" : (peak == PullPeakTier.FourStar ? "STARLIGHT RESONANCE" : "HORIZON ECHO");
                 onRitualBanner?.Invoke(beat2Sub, "THE MERIDIAN GATE ANSWERS!", isFiveStarFakeOut ? new Color(0.78f, 0.58f, 1.0f) : finalUiAccent);
@@ -166,21 +173,27 @@ namespace BeyondTheBlue.Gacha
                 await AnimateIntervalAsync(1.35f, t =>
                 {
                     float e = SmoothStep01(t);
-                    cam?.SetCinematicPose(Vector3.Lerp(camGlide, camClimax, e), gateCenter, Mathf.Lerp(44f, 37f, e), Mathf.Lerp(-3.5f, -5.5f, e), 11f);
+                    if (cam != null)
+                        cam.SetCinematicPose(Vector3.Lerp(camGlide, camClimax, e), gateCenter, Mathf.Lerp(44f, 37f, e), Mathf.Lerp(-3.5f, -5.5f, e), 11f);
                 }, ct);
 
                 // ===== BEAT 3 (2.75s - 4.15s): UNBITTEN SLASH FAKE-OUT (5*) OR CRYSTAL BURST =====
                 if (isFiveStarFakeOut)
                 {
-                    // Iconic 45ms pre-shatter tension drop before the diagonal Molten-Gold slash rips across the Gate!
                     await WaitRealtimeSafeAsync(0.045f, ct);
 
-                    atmo?.SetKeystoneColor(finalPrimary);
-                    vfx?.SpawnPullUnbittenSlash(gateCenter, finalPrimary, finalSecondary);
-                    audio?.PlayGuardBreak();
-                    audio?.PlayPullReveal5Star();
-                    cam?.SetCinematicPose(camShowcase, gateCenter, 54f, 0f, 18f);
-                    cam?.TriggerShake(0.46f, 0.34f);
+                    if (atmo != null) atmo.SetKeystoneColor(finalPrimary);
+                    if (vfx != null) vfx.SpawnPullUnbittenSlash(gateCenter, finalPrimary, finalSecondary);
+                    if (audio != null)
+                    {
+                        audio.PlayGuardBreak();
+                        audio.PlayPullReveal5Star();
+                    }
+                    if (cam != null)
+                    {
+                        cam.SetCinematicPose(camShowcase, gateCenter, 54f, 0f, 18f);
+                        cam.TriggerShake(0.46f, 0.34f);
+                    }
 
                     string miracleTag = peak switch
                     {
@@ -198,43 +211,52 @@ namespace BeyondTheBlue.Gacha
                 }
                 else
                 {
-                    vfx?.SpawnVeilShatter(gateCenter - Vector3.up * 1.1f);
-                    audio?.PlayVeilShatter();
-                    cam?.SetCinematicPose(camShowcase, gateCenter, 48f, 0f, 12f);
-                    cam?.TriggerShake(0.22f, 0.18f);
+                    if (vfx != null) vfx.SpawnVeilShatter(gateCenter - Vector3.up * 1.1f);
+                    if (audio != null) audio.PlayVeilShatter();
+                    if (cam != null)
+                    {
+                        cam.SetCinematicPose(camShowcase, gateCenter, 48f, 0f, 12f);
+                        cam.TriggerShake(0.22f, 0.18f);
+                    }
                     await WaitRealtimeSafeAsync(0.95f, ct);
                 }
 
                 // ===== BEAT 4 (4.15s - 4.90s): SETTLE INTO STARRY SHOWCASE BACKDROP =====
                 await AnimateIntervalAsync(0.55f, t =>
                 {
-                    atmo?.SetDecreeDomainDim(Mathf.Lerp(0.92f, 0.62f, SmoothStep01(t)));
+                    if (atmo != null) atmo.SetDecreeDomainDim(Mathf.Lerp(0.92f, 0.62f, SmoothStep01(t)));
                 }, ct);
             }
             catch (OperationCanceledException)
             {
-                // If user clicked SKIP (and host isn't destroying), snap straight to peak finale!
-                if (!externalCt.IsCancellationRequested && !destroyCancellationToken.IsCancellationRequested)
+                // ONLY run the user SKIP finale when explicitly requested via RequestSkip() and NOT tearing down!
+                if (_skipRequested && !externalCt.IsCancellationRequested && !destroyCancellationToken.IsCancellationRequested)
                 {
-                    atmo?.SetDecreeDomainDim(0.62f);
-                    atmo?.SetKeystoneColor(finalPrimary);
-                    cam?.SetCinematicPose(camShowcase, gateCenter, 50f, 0f, 16f, snapImmediate: true);
-                    vfx?.ClearAllActive();
+                    if (atmo != null)
+                    {
+                        atmo.SetDecreeDomainDim(0.62f);
+                        atmo.SetKeystoneColor(finalPrimary);
+                    }
+                    if (cam != null) cam.SetCinematicPose(camShowcase, gateCenter, 50f, 0f, 16f, snapImmediate: true);
+                    if (vfx != null) vfx.ClearAllActive();
                     if (isFiveStarFakeOut)
                     {
-                        vfx?.SpawnPullUnbittenSlash(gateCenter, finalPrimary, finalSecondary);
-                        audio?.PlayPullReveal5Star();
+                        if (vfx != null) vfx.SpawnPullUnbittenSlash(gateCenter, finalPrimary, finalSecondary);
+                        if (audio != null) audio.PlayPullReveal5Star();
                     }
                     else
                     {
-                        vfx?.SpawnPullGateCharge(gateCenter, finalPrimary, 0.75f);
-                        audio?.PlaySupportChime();
+                        if (vfx != null) vfx.SpawnPullGateCharge(gateCenter, finalPrimary, 0.75f);
+                        if (audio != null) audio.PlaySupportChime();
                     }
                 }
                 else
                 {
-                    atmo?.SetDecreeDomainDim(0f);
-                    atmo?.ResetKeystoneColor();
+                    if (atmo != null)
+                    {
+                        atmo.SetDecreeDomainDim(0f);
+                        atmo.ResetKeystoneColor();
+                    }
                     throw;
                 }
             }
@@ -242,14 +264,12 @@ namespace BeyondTheBlue.Gacha
             {
                 Time.timeScale = 1f;
                 IsPlaying = false;
+                _skipRequested = false;
                 _skipCts?.Dispose();
                 _skipCts = null;
             }
         }
 
-        /// <summary>
-        /// Sets up a frozen Beat-3 5-Star Unbitten Slash frame across the Meridian Gate for Unity 6 GPU screenshot verification!
-        /// </summary>
         public static void SetupFrozenFiveStarSlashPreview(
             Camera cam,
             SkyArenaAtmosphereController atmo,
@@ -258,11 +278,17 @@ namespace BeyondTheBlue.Gacha
             Vector3 gateCenter = atmo != null ? atmo.GetMeridianGateCenter() : new Vector3(0f, 5.4f, 7.2f);
             GetTierColors(PullPeakTier.DoubleMiracle, out Color goldHdr, out Color cyanHdr, out _);
 
-            atmo?.SetDecreeDomainDim(0.92f);
-            atmo?.SetKeystoneColor(goldHdr);
-            vfx?.ClearAllActive();
-            vfx?.SpawnPullUnbittenSlash(gateCenter, goldHdr, cyanHdr);
-            vfx?.FreezeActiveAtPeakForPreview();
+            if (atmo != null)
+            {
+                atmo.SetDecreeDomainDim(0.92f);
+                atmo.SetKeystoneColor(goldHdr);
+            }
+            if (vfx != null)
+            {
+                vfx.ClearAllActive();
+                vfx.SpawnPullUnbittenSlash(gateCenter, goldHdr, cyanHdr);
+                vfx.FreezeActiveAtPeakForPreview();
+            }
 
             if (cam != null)
             {

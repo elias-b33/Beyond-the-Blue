@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using BeyondTheBlue.Audio;
 using BeyondTheBlue.Combat;
 using BeyondTheBlue.Core;
@@ -234,13 +235,26 @@ namespace BeyondTheBlue.UI
             if (atmosphere == null) atmosphere = FindAnyObjectByType<SkyArenaAtmosphereController>();
 
             if (_vfx == null && battle != null)
-                _vfx = battle.GetComponent<CombatVfxController>() ?? battle.gameObject.AddComponent<CombatVfxController>();
+            {
+                _vfx = battle.GetComponent<CombatVfxController>();
+                if (_vfx == null) _vfx = battle.gameObject.AddComponent<CombatVfxController>();
+            }
             if (_audio == null && battle != null)
-                _audio = battle.GetComponent<CombatAudioService>() ?? battle.gameObject.AddComponent<CombatAudioService>();
+            {
+                _audio = battle.GetComponent<CombatAudioService>();
+                if (_audio == null) _audio = battle.gameObject.AddComponent<CombatAudioService>();
+            }
             if (_ritualDirector == null)
-                _ritualDirector = GetComponent<PullRitualDirector>() ?? gameObject.AddComponent<PullRitualDirector>();
+            {
+                _ritualDirector = GetComponent<PullRitualDirector>();
+                if (_ritualDirector == null) _ritualDirector = gameObject.AddComponent<PullRitualDirector>();
+            }
             if (_storyOverlay == null)
-                _storyOverlay = GetComponent<StoryDialogueOverlay>() ?? FindAnyObjectByType<StoryDialogueOverlay>() ?? gameObject.AddComponent<StoryDialogueOverlay>();
+            {
+                _storyOverlay = GetComponent<StoryDialogueOverlay>();
+                if (_storyOverlay == null) _storyOverlay = FindAnyObjectByType<StoryDialogueOverlay>();
+                if (_storyOverlay == null) _storyOverlay = gameObject.AddComponent<StoryDialogueOverlay>();
+            }
 
             if (_gachaEngine == null) _gachaEngine = new GachaEngine();
             if (_economy == null) _economy = new JsonLocalEconomyService();
@@ -255,20 +269,21 @@ namespace BeyondTheBlue.UI
             if (_subscribedBattle != null)
             {
                 _subscribedBattle.OnBattleEnded -= HandleBattleEnded;
-                _subscribedBattle.OnBossHalfHpPhaseShift -= HandleBossHalfHpDialogue;
+                if (_subscribedBattle.BossHalfHpDialogueHandler == HandleBossHalfHpDialogueAsync)
+                    _subscribedBattle.BossHalfHpDialogueHandler = null;
             }
             _subscribedBattle = target;
             if (_subscribedBattle != null)
             {
                 _subscribedBattle.OnBattleEnded += HandleBattleEnded;
-                _subscribedBattle.OnBossHalfHpPhaseShift += HandleBossHalfHpDialogue;
+                _subscribedBattle.BossHalfHpDialogueHandler = HandleBossHalfHpDialogueAsync;
             }
         }
 
-        private void HandleBossHalfHpDialogue(CombatUnitRuntime boss)
+        private async Awaitable HandleBossHalfHpDialogueAsync(CombatUnitRuntime boss, CancellationToken ct)
         {
             if (_storyOverlay == null || _currentView != SkyHubView.InBattle) return;
-            _storyOverlay.PlaySceneFireAndForget(StoryCatalog.Act0MidBoss, ResolveStoryCharacterById, applySkyDim: false);
+            await _storyOverlay.PlaySceneAsync(StoryCatalog.Act0MidBoss, ResolveStoryCharacterById, applySkyDim: false, ct);
         }
 
         public CharacterDefinitionSO ResolveStoryCharacterById(string charId)
@@ -304,7 +319,7 @@ namespace BeyondTheBlue.UI
             _save.Gems += gemsAwarded;
             _save.Pity.PermanentResonanceTokens += tokensAwarded;
             _economy?.Save(_save);
-            _audio?.PlayVictoryFanfare();
+            if (_audio != null) _audio.PlayVictoryFanfare();
 
             string tag = isFirstClear ? "FIRST CLEAR BONUS!" : "VICTORY BOUNTY";
             string rewardLine = $"{tag}  +{gemsAwarded:N0} GEMS  |  +{tokensAwarded} RESONANCE TOKENS  (Total: {_save.Gems:N0} Gems)";
@@ -323,15 +338,18 @@ namespace BeyondTheBlue.UI
         {
             EnsureCoreServices();
             _currentView = SkyHubView.SanctuaryHome;
-            _vfx?.ClearAllActive();
-            atmosphere?.SetDecreeDomainDim(0f);
-            atmosphere?.ResetKeystoneColor();
+            if (_vfx != null) _vfx.ClearAllActive();
+            if (atmosphere != null)
+            {
+                atmosphere.SetDecreeDomainDim(0f);
+                atmosphere.ResetKeystoneColor();
+            }
 
             if (battleHud != null)
                 battleHud.SetAllGameplayHudVisible(false);
 
             List<CharacterDefinitionSO> squad = ResolveActiveSquadDefs();
-            battle?.EnterHubMode(squad, showSquadRigs: true);
+            if (battle != null) battle.EnterHubMode(squad, showSquadRigs: true);
 
             // Low-hero sunlit sanctuary framing: Kael front-center, Ren & Caelum flanking, full Meridian Gate arch + Keystone rising behind!
             if (battleCamera != null)
@@ -354,14 +372,21 @@ namespace BeyondTheBlue.UI
             EnsureCoreServices();
             if (focusSlot >= 0 && focusSlot < 3) _selectedSquadSlot = focusSlot;
             _currentView = SkyHubView.SquadLoadout;
-            _audio?.PlayUiClick();
-            atmosphere?.SetDecreeDomainDim(0.18f);
+            if (_audio != null) _audio.PlayUiClick();
+            if (_vfx != null) _vfx.ClearAllActive();
+            if (atmosphere != null)
+            {
+                atmosphere.SetDecreeDomainDim(0.18f);
+                atmosphere.ResetKeystoneColor();
+            }
+            if (battleHud != null)
+                battleHud.SetAllGameplayHudVisible(false);
 
             List<CharacterDefinitionSO> squad = ResolveActiveSquadDefs();
             if (battle != null && (!battle.IsInHubMode || battle.HubPreviewRigs.Count == 0))
                 battle.EnterHubMode(squad, showSquadRigs: true);
-            else
-                battle?.SetHubSquadVisible(true);
+            else if (battle != null)
+                battle.SetHubSquadVisible(true);
 
             if (battleCamera != null)
                 battleCamera.SetCinematicPose(new Vector3(0.0f, 1.95f, -4.8f), new Vector3(0f, 1.4f, 1.6f), 46f, 0f, 7f);
@@ -374,18 +399,21 @@ namespace BeyondTheBlue.UI
         {
             EnsureCoreServices();
             _currentView = SkyHubView.HorizonGate;
-            _audio?.PlayUiClick();
-            _vfx?.ClearAllActive();
-            atmosphere?.SetDecreeDomainDim(0.28f);
-            atmosphere?.ResetKeystoneColor();
+            if (_audio != null) _audio.PlayUiClick();
+            if (_vfx != null) _vfx.ClearAllActive();
+            if (atmosphere != null)
+            {
+                atmosphere.SetDecreeDomainDim(0.28f);
+                atmosphere.ResetKeystoneColor();
+            }
 
             if (battleHud != null)
                 battleHud.SetAllGameplayHudVisible(false);
 
             if (battle != null && !battle.IsInHubMode)
                 battle.EnterHubMode(ResolveActiveSquadDefs(), showSquadRigs: false);
-            else
-                battle?.SetHubSquadVisible(false);
+            else if (battle != null)
+                battle.SetHubSquadVisible(false);
 
             Vector3 gateCenter = atmosphere != null ? atmosphere.GetMeridianGateCenter() : new Vector3(0f, 5.4f, 7.2f);
             if (battleCamera != null)
@@ -407,9 +435,16 @@ namespace BeyondTheBlue.UI
         {
             EnsureCoreServices();
             _currentView = SkyHubView.ChronicleDreams;
-            _audio?.PlayUiClick();
-            atmosphere?.SetDecreeDomainDim(0.32f);
-            battle?.SetHubSquadVisible(false);
+            if (_audio != null) _audio.PlayUiClick();
+            if (_vfx != null) _vfx.ClearAllActive();
+            if (atmosphere != null)
+            {
+                atmosphere.SetDecreeDomainDim(0.32f);
+                atmosphere.ResetKeystoneColor();
+            }
+            if (battleHud != null)
+                battleHud.SetAllGameplayHudVisible(false);
+            if (battle != null) battle.SetHubSquadVisible(false);
 
             Vector3 gateCenter = atmosphere != null ? atmosphere.GetMeridianGateCenter() : new Vector3(0f, 5.4f, 7.2f);
             if (battleCamera != null)
@@ -421,15 +456,15 @@ namespace BeyondTheBlue.UI
 
         public void WatchStorySceneFromChronicle(StorySceneDefinition scene)
         {
-            if (scene == null || _storyOverlay == null) return;
-            _audio?.PlayUiClick();
+            if (scene == null || _storyOverlay == null || _storyOverlay.IsPlaying) return;
+            if (_audio != null) _audio.PlayUiClick();
             if (_hubCanvas != null) _hubCanvas.gameObject.SetActive(false);
             _storyOverlay.PlaySceneFireAndForget(scene, ResolveStoryCharacterById, applySkyDim: true, onComplete: () =>
             {
                 if (_currentView == SkyHubView.ChronicleDreams)
                 {
                     if (_hubCanvas != null) _hubCanvas.gameObject.SetActive(true);
-                    atmosphere?.SetDecreeDomainDim(0.32f);
+                    if (atmosphere != null) atmosphere.SetDecreeDomainDim(0.32f);
                 }
             });
         }
@@ -437,7 +472,8 @@ namespace BeyondTheBlue.UI
         public void DeployToBattle()
         {
             EnsureCoreServices();
-            _audio?.PlayTemperCharge(1);
+            if (_storyOverlay != null && _storyOverlay.IsPlaying) return;
+            if (_audio != null) _audio.PlayTemperCharge(1);
 
             if (_save != null && !_save.IntroStorySeen && _storyOverlay != null)
             {
@@ -454,9 +490,12 @@ namespace BeyondTheBlue.UI
         private void BeginBattleImmediate()
         {
             _currentView = SkyHubView.InBattle;
-            _vfx?.ClearAllActive();
-            atmosphere?.SetDecreeDomainDim(0f);
-            atmosphere?.ResetKeystoneColor();
+            if (_vfx != null) _vfx.ClearAllActive();
+            if (atmosphere != null)
+            {
+                atmosphere.SetDecreeDomainDim(0f);
+                atmosphere.ResetKeystoneColor();
+            }
 
             List<CharacterDefinitionSO> squad = ResolveActiveSquadDefs();
             List<DriftfruitSO> fruits = ResolveActiveSquadFruits(squad);
@@ -505,7 +544,7 @@ namespace BeyondTheBlue.UI
             try
             {
                 _currentView = SkyHubView.PullRitual;
-                battle?.SetHubSquadVisible(false);
+                if (battle != null) battle.SetHubSquadVisible(false);
                 SetActiveHubPanel(SkyHubView.PullRitual);
 
                 await _ritualDirector.PlayPullRitualAsync(
@@ -580,9 +619,13 @@ namespace BeyondTheBlue.UI
             {
                 foreach (string id in _save.ActiveSquadIds)
                 {
+                    if (!IsHeroOwned(id)) continue;
                     CharacterDefinitionSO found = FindHeroById(id);
                     if (found != null && !result.Contains(found))
+                    {
                         result.Add(found);
+                        if (result.Count >= 3) break;
+                    }
                 }
             }
 
@@ -658,8 +701,8 @@ namespace BeyondTheBlue.UI
             }
 
             _economy?.Save(_save);
-            _audio?.PlayUiClick();
-            battle?.SpawnHubSquadPreview(ResolveActiveSquadDefs());
+            if (_audio != null) _audio.PlayUiClick();
+            if (battle != null) battle.SpawnHubSquadPreview(ResolveActiveSquadDefs());
             RefreshAllHubWidgets();
         }
 
@@ -689,13 +732,16 @@ namespace BeyondTheBlue.UI
             }
 
             _economy?.Save(_save);
-            _audio?.PlayTemperCharge(string.IsNullOrEmpty(fruitId) ? 2 : 1);
+            if (_audio != null) _audio.PlayTemperCharge(string.IsNullOrEmpty(fruitId) ? 2 : 1);
             RefreshAllHubWidgets();
         }
 
         private void TryExchangeDispenser(bool isCharacter)
         {
             if (_save == null || activeBanner == null) return;
+            if (isCharacter && activeBanner.FeaturedFiveStarCharacter == null) return;
+            if (!isCharacter && activeBanner.FeaturedFiveStarFruit == null) return;
+
             PullResult granted;
             bool ok = isCharacter
                 ? _gachaEngine.TryExchangeDispenserCharacter(_save, activeBanner.FeaturedFiveStarCharacter.CharacterId, activeBanner.FeaturedFiveStarCharacter.DisplayName, out granted)
@@ -704,7 +750,7 @@ namespace BeyondTheBlue.UI
             if (ok && granted != null)
             {
                 _economy?.Save(_save);
-                _audio?.PlayPullReveal5Star();
+                if (_audio != null) _audio.PlayPullReveal5Star();
                 if (_gateStatusToast != null)
                     _gateStatusToast.text = $"EXCHANGED! Granted [5*] {granted.DisplayName} via Permanent Resonance Tokens!";
                 RefreshAllHubWidgets();
@@ -741,6 +787,7 @@ namespace BeyondTheBlue.UI
 
         private void BuildHubCanvas()
         {
+            if (_hubCanvas != null) return;
             _sprites = new AnimeUiSprites();
             _font = TMP_Settings.defaultFontAsset != null
                 ? TMP_Settings.defaultFontAsset
@@ -790,7 +837,7 @@ namespace BeyondTheBlue.UI
                     if (_save == null) return;
                     _save.Gems += 16000;
                     _economy?.Save(_save);
-                    _audio?.PlayUiClick();
+                    if (_audio != null) _audio.PlayUiClick();
                     RefreshAllHubWidgets();
                 });
 
@@ -824,7 +871,7 @@ namespace BeyondTheBlue.UI
             _tier1Btn = CreatePanelButton("BtnTier1", navCol, ColGold, () =>
             {
                 _selectedEncounterTier = 0;
-                _audio?.PlayUiClick();
+                if (_audio != null) _audio.PlayUiClick();
                 RefreshAllHubWidgets();
             });
             SetAnchored(_tier1Btn.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(176f, 34f));
@@ -835,7 +882,7 @@ namespace BeyondTheBlue.UI
             _tier2Btn = CreatePanelButton("BtnTier2", navCol, ColBgCard, () =>
             {
                 _selectedEncounterTier = 1;
-                _audio?.PlayUiClick();
+                if (_audio != null) _audio.PlayUiClick();
                 RefreshAllHubWidgets();
             });
             SetAnchored(_tier2Btn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, 0f), new Vector2(176f, 34f));
@@ -1061,7 +1108,7 @@ namespace BeyondTheBlue.UI
 
             CreateAnchoredButton("BtnSkipRitual", root, "SKIP RITUAL  [SPACE]",
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-22f, -18f), new Vector2(204f, 42f),
-                new Color(0.05f, 0.08f, 0.16f, 0.88f), Color.white, 14.5f, () => _ritualDirector?.RequestSkip());
+                new Color(0.05f, 0.08f, 0.16f, 0.88f), Color.white, 14.5f, () => { if (_ritualDirector != null) _ritualDirector.RequestSkip(); });
 
             RectTransform banner = CreatePanel("RitualBanner", root, new Color(0.03f, 0.05f, 0.11f, 0.94f), new Vector2(540f, 84f));
             SetAnchored(banner, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(36f, 40f), new Vector2(540f, 84f));
@@ -1277,7 +1324,7 @@ namespace BeyondTheBlue.UI
                 Button btn = CreatePanelButton($"SlotBtn_{i}", _loadoutSlotsContainer, sel ? ColBgCardActive : ColBgDark, () =>
                 {
                     _selectedSquadSlot = idx;
-                    _audio?.PlayUiClick();
+                    if (_audio != null) _audio.PlayUiClick();
                     RefreshSquadLoadoutView();
                 });
                 RectTransform brt = btn.GetComponent<RectTransform>();
@@ -1386,7 +1433,10 @@ namespace BeyondTheBlue.UI
                     {
                         var other = _save.OwnedCharacters.FirstOrDefault(o => o != null && o.CharacterId != activeHero.CharacterId && o.EquippedFruitId == fId);
                         if (other != null)
-                            holder = FindHeroById(other.CharacterId)?.DisplayName ?? other.CharacterId;
+                        {
+                            CharacterDefinitionSO otherDef = FindHeroById(other.CharacterId);
+                            holder = otherDef != null ? otherDef.DisplayName : other.CharacterId;
+                        }
                     }
 
                     string rarityTag = fruit.Rarity == Rarity.FiveStar ? "[5*]" : "[4*]";
@@ -1553,15 +1603,18 @@ namespace BeyondTheBlue.UI
             if (_pullAgain10Btn != null)
                 _pullAgain10Btn.interactable = _save != null && _save.Gems >= BattleConstants.GemsPerPull * 10;
 
-            int count = Mathf.Min(10, _lastPulls.Count);
-            if (count == 0) return;
+            if (_lastPulls.Count == 0) return;
 
-            // Sort high rarities first for dramatic visual readability while keeping 10-card 5x2 showcase balanced
-            var sorted = _lastPulls.Take(10)
+            // Sort ALL pulls BEFORE slicing so a 5* Double Miracle Driftfruit at index 10 is NEVER truncated!
+            var sorted = _lastPulls
+                .Where(r => r != null)
                 .OrderByDescending(r => (int)r.Rarity)
                 .ThenByDescending(r => r.IsDoubleMiracleBonus ? 1 : 0)
                 .ThenBy(r => (int)r.Kind)
+                .Take(12)
                 .ToList();
+
+            if (sorted.Count == 0) return;
 
             if (sorted.Count == 1)
             {
@@ -1569,18 +1622,23 @@ namespace BeyondTheBlue.UI
                 return;
             }
 
-            const float cardW = 210f;
-            const float cardH = 186f;
-            const float gapX = 14f;
-            const float gapY = 16f;
-            int cols = 5;
+            // Dynamic centered 1- or 2-row layout (handles 2-card single-pull Double Miracles AND 11-12 card 10-pull Miracles!)
+            int rowCount = sorted.Count <= 5 ? 1 : 2;
+            int topCols = rowCount == 1 ? sorted.Count : Mathf.CeilToInt(sorted.Count * 0.5f);
+            int botCols = sorted.Count - topCols;
+            int maxCols = Mathf.Max(topCols, botCols);
+            float cardW = maxCols >= 6 ? 174f : 210f;
+            float cardH = rowCount == 1 ? 240f : 186f;
+            float gapX = maxCols >= 6 ? 12f : 14f;
+            float gapY = 16f;
 
             for (int i = 0; i < sorted.Count; i++)
             {
-                int row = i / cols;
-                int col = i % cols;
-                float x = (col - 2f) * (cardW + gapX);
-                float y = (row == 0 ? 1f : -1f) * (cardH * 0.5f + gapY * 0.5f);
+                int row = i < topCols ? 0 : 1;
+                int col = row == 0 ? i : (i - topCols);
+                int colsInThisRow = row == 0 ? topCols : botCols;
+                float x = (col - (colsInThisRow - 1) * 0.5f) * (cardW + gapX);
+                float y = rowCount == 1 ? 0f : ((row == 0 ? 1f : -1f) * (cardH * 0.5f + gapY * 0.5f));
                 BuildPullResultCard(_resultsGridRoot, sorted[i], new Vector2(x, y), new Vector2(cardW, cardH));
             }
         }

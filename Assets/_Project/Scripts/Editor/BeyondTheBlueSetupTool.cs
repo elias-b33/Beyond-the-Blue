@@ -1033,6 +1033,10 @@ namespace BeyondTheBlue.Editor
             CombatStateMachine sm = battleGo.AddComponent<CombatStateMachine>();
             sm.ConfigureEncounter(players, startingFruits, enemies, testFruits, pSpawns, eSpawns, camCtrl, autoStartOnPlay: false);
 
+            // Serialize direct Shader reference onto CombatVfxController so standalone Player Builds NEVER strip BTB_LuminousVFX!
+            CombatVfxController vfxCtrl = battleGo.AddComponent<CombatVfxController>();
+            vfxCtrl.ConfigureShader(Shader.Find("BeyondTheBlue/LuminousVFX"));
+
             Step0BattleHUD hud = battleGo.AddComponent<Step0BattleHUD>();
             hud.Configure(sm, banner);
 

@@ -53,6 +53,7 @@ namespace BeyondTheBlue.UI
         private StorySceneDefinition _activeScene;
         private Func<string, CharacterDefinitionSO> _heroResolver;
         private int _lineIndex;
+        private int _sceneGeneration;
         private TaskCompletionSource<bool> _sceneDoneTcs;
         private Action _onCompleteCallback;
         private CombatAudioService _audio;
@@ -64,8 +65,18 @@ namespace BeyondTheBlue.UI
 
         private void Awake()
         {
-            _audio = GetComponent<CombatAudioService>() ?? FindAnyObjectByType<CombatAudioService>();
-            _atmosphere = FindAnyObjectByType<SkyArenaAtmosphereController>();
+            ResolveServices();
+        }
+
+        private void ResolveServices()
+        {
+            if (_audio == null)
+            {
+                _audio = GetComponent<CombatAudioService>();
+                if (_audio == null) _audio = FindAnyObjectByType<CombatAudioService>();
+            }
+            if (_atmosphere == null)
+                _atmosphere = FindAnyObjectByType<SkyArenaAtmosphereController>();
         }
 
         private void OnDestroy()
@@ -111,9 +122,11 @@ namespace BeyondTheBlue.UI
         {
             if (scene == null || scene.Lines == null || scene.Lines.Count == 0) return;
 
+            ResolveServices();
             EnsureBuilt();
             FinishSceneSilent();
 
+            int myGen = ++_sceneGeneration;
             _activeScene = scene;
             _heroResolver = heroResolver;
             _lineIndex = 0;
@@ -135,10 +148,15 @@ namespace BeyondTheBlue.UI
                 }
                 finally
                 {
-                    if (_sceneDoneTcs == tcs) _sceneDoneTcs = null;
-                    if (_rootPanel != null) _rootPanel.SetActive(false);
-                    if (_restoreSkyOnEnd && _atmosphere != null)
-                        _atmosphere.SetDecreeDomainDim(0f);
+                    if (myGen == _sceneGeneration)
+                    {
+                        if (_sceneDoneTcs == tcs) _sceneDoneTcs = null;
+                        _activeScene = null;
+                        _restoreSkyOnEnd = false;
+                        if (_rootPanel != null) _rootPanel.SetActive(false);
+                        if (applySkyDim && _atmosphere != null)
+                            _atmosphere.SetDecreeDomainDim(0f);
+                    }
                 }
             }
         }
@@ -155,9 +173,11 @@ namespace BeyondTheBlue.UI
                 return;
             }
 
+            ResolveServices();
             EnsureBuilt();
             FinishSceneSilent();
 
+            _sceneGeneration++;
             _activeScene = scene;
             _heroResolver = heroResolver;
             _lineIndex = 0;
@@ -189,7 +209,7 @@ namespace BeyondTheBlue.UI
         private void AdvanceLine()
         {
             if (_activeScene == null) { FinishScene(); return; }
-            _audio?.PlayUiClick();
+            if (_audio != null) _audio.PlayUiClick();
             _lineIndex++;
             if (_lineIndex >= _activeScene.Lines.Count)
             {
@@ -201,11 +221,12 @@ namespace BeyondTheBlue.UI
 
         private void FinishScene()
         {
-            _audio?.PlayUiClick();
+            if (_audio != null) _audio.PlayUiClick();
             Action cb = _onCompleteCallback;
             TaskCompletionSource<bool> tcs = _sceneDoneTcs;
             bool restoreSky = _restoreSkyOnEnd;
 
+            _sceneGeneration++;
             _activeScene = null;
             _onCompleteCallback = null;
             _sceneDoneTcs = null;
@@ -220,11 +241,15 @@ namespace BeyondTheBlue.UI
 
         private void FinishSceneSilent()
         {
+            bool restoreSky = _restoreSkyOnEnd;
+            _sceneGeneration++;
             _activeScene = null;
             _onCompleteCallback = null;
+            _restoreSkyOnEnd = false;
             _sceneDoneTcs?.TrySetResult(true);
             _sceneDoneTcs = null;
             if (_rootPanel != null) _rootPanel.SetActive(false);
+            if (restoreSky && _atmosphere != null) _atmosphere.SetDecreeDomainDim(0f);
         }
 
         private void RenderCurrentLine()

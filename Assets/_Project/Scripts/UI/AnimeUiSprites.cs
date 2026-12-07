@@ -34,9 +34,17 @@ namespace BeyondTheBlue.UI
         public void Dispose()
         {
             foreach (Sprite s in _sprites)
-                if (s != null) UnityEngine.Object.Destroy(s);
+            {
+                if (s == null) continue;
+                if (Application.isPlaying) UnityEngine.Object.Destroy(s);
+                else UnityEngine.Object.DestroyImmediate(s);
+            }
             foreach (Texture2D t in _textures)
-                if (t != null) UnityEngine.Object.Destroy(t);
+            {
+                if (t == null) continue;
+                if (Application.isPlaying) UnityEngine.Object.Destroy(t);
+                else UnityEngine.Object.DestroyImmediate(t);
+            }
             _sprites.Clear();
             _textures.Clear();
         }
