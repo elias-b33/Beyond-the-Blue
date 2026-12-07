@@ -24,19 +24,19 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: dc0624f0ef70fc946be8e860b6939e00, type: 3}
+        m_Texture: {fileID: 2800000, guid: 4ee8b46d2473aa944917257b2746bb96, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Cutoff: 0.38
-    - _WindAmplitude: 0.11
+    - _Cutoff: 0.36
+    - _WindAmplitude: 0.09
     - _WindFreq: 0.55
-    - _WindSpeed: 2.1
+    - _WindSpeed: 2.05
     m_Colors:
-    - _BacklitColor: {r: 1, g: 0.94, b: 0.54, a: 1}
-    - _BottomColor: {r: 0.14, g: 0.4, b: 0.3, a: 1}
-    - _HighlightColor: {r: 0.96, g: 0.92, b: 0.52, a: 1}
-    - _TopColor: {r: 0.36, g: 0.76, b: 0.34, a: 1}
+    - _BacklitColor: {r: 1, g: 0.96, b: 0.6, a: 1}
+    - _BottomColor: {r: 0.18, g: 0.54, b: 0.42, a: 1}
+    - _HighlightColor: {r: 0.98, g: 0.96, b: 0.62, a: 1}
+    - _TopColor: {r: 0.56, g: 0.92, b: 0.44, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

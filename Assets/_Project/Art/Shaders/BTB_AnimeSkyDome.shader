@@ -92,21 +92,16 @@ Shader "BeyondTheBlue/AnimeSkyDome"
                 half3 daySky;
                 if (_UseHdriTex > 0.5h)
                 {
-                    // Sample REAL 2K Poly Haven volumetric cumulus sky HDRI!
-                    // Keep UV strictly above the horizon band (v >= 0.52) and blend smoothly BEFORE clamping so ZERO vertical stripes ever appear!
-                    float vSample = clamp(v, 0.525, 0.995);
+                    // Sample our Blender 3D-Sculpted Makoto Shinkai / Genshin Anime Cumulus Sky Panorama across full 360°!
+                    float vSample = clamp(v, 0.005, 0.995);
                     half3 hdri = SAMPLE_TEXTURE2D(_HdriTex, sampler_HdriTex, float2(u, vSample)).rgb * _HdriExposure;
-                    // Soft Reinhard knee on unclamped sun pixels so clouds stay sculpted & colorful under ACES!
-                    hdri = hdri / (1.0h + hdri * 0.22h);
                     hdri *= _SkyTint.rgb;
                     half lum = dot(hdri, half3(0.299h, 0.587h, 0.114h));
-                    hdri = lerp(half3(lum, lum, lum), hdri, 1.28h);
+                    hdri = lerp(half3(lum, lum, lum), hdri, 1.18h);
 
-                    // Seamless horizon & below-horizon cerulean sea blend starting cleanly at y = +0.10 -> -0.18
-                    half horizonFade = smoothstep(0.10h, 0.01h, y);
-                    half belowFade = smoothstep(0.02h, -0.22h, y);
-                    daySky = lerp(hdri, _HorizonColor.rgb * 0.96h, horizonFade * 0.65h);
-                    daySky = lerp(daySky, _BelowHorizonColor.rgb * 0.92h, belowFade);
+                    // Below the horizon, tint the white cloud-sea base softly into dreamy azure mist so looking off the cliff glows!
+                    half belowFade = smoothstep(0.02h, -0.32h, y);
+                    daySky = lerp(hdri, _BelowHorizonColor.rgb * 1.08h, belowFade * 0.68h);
                 }
                 else
                 {

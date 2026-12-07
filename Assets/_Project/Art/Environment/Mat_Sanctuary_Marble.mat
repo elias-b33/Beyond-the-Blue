@@ -38,11 +38,11 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 92e4eaedae488ba4fb9918d5726b1389, type: 3}
+        m_Texture: {fileID: 2800000, guid: 651cb1d71f8827245bc65195454f2274, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: d853c05d315106747b369c592b4ed22b, type: 3}
+        m_Texture: {fileID: 2800000, guid: 2aa9366fa73290f468193ef4aab6feec, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _DetailAlbedoMap:
@@ -66,7 +66,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MaskMap:
-        m_Texture: {fileID: 2800000, guid: bad4d0c5c3786c440a28a947bac16d66, type: 3}
+        m_Texture: {fileID: 2800000, guid: 88fbb9c05392f3e409f79979afe58d36, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
@@ -100,12 +100,12 @@ Material:
     m_Ints: []
     m_Floats:
     - _AddPrecomputedVelocity: 0
-    - _AerialStrength: 0.78
+    - _AerialStrength: 0.65
     - _AlphaClip: 0
     - _AlphaToMask: 0
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
-    - _BumpScale: 1.05
+    - _BumpScale: 0.82
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
     - _Cull: 2
@@ -114,16 +114,16 @@ Material:
     - _DetailNormalMapScale: 1
     - _DstBlend: 0
     - _DstBlendAlpha: 0
-    - _EdgeWearStrength: 0.24
-    - _EnvReflectStrength: 0.88
+    - _EdgeWearStrength: 0.14
+    - _EnvReflectStrength: 0.58
     - _EnvironmentReflections: 1
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
-    - _HeightFogStrength: 0.75
+    - _HeightFogStrength: 0.62
     - _Metallic: 0
-    - _MetallicScale: 0.04
-    - _MossStrength: 0.26
+    - _MetallicScale: 0.02
+    - _MossStrength: 0.06
     - _OcclusionStrength: 1
     - _Parallax: 0.005
     - _QueueOffset: 0
@@ -132,9 +132,9 @@ Material:
     - _RimStrength: 0.32
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
-    - _ShadowFloor: 0.2
+    - _ShadowFloor: 0.28
     - _Smoothness: 0.35
-    - _SmoothnessScale: 0.42
+    - _SmoothnessScale: 0.34
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
     - _SrcBlend: 1
@@ -146,13 +146,13 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.76, g: 0.78, b: 0.83, a: 1}
+    - _BaseColor: {r: 0.9, g: 0.89, b: 0.86, a: 1}
     - _Color: {r: 0.8399999, g: 0.88, b: 0.94, a: 1}
     - _EdgeWearColor: {r: 1, g: 0.96999997, b: 0.88, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _MossColor: {r: 0.33999997, g: 0.6399999, b: 0.39999998, a: 1}
     - _RimColor: {r: 0.85, g: 0.94, b: 1, a: 1}
-    - _ShadowTint: {r: 0.26, g: 0.36, b: 0.6, a: 1}
+    - _ShadowTint: {r: 0.36, g: 0.48, b: 0.78, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

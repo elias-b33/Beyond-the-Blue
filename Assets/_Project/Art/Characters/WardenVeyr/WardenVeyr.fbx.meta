@@ -9,6 +9,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: WardenVeyr_250_mat
     second: {fileID: 2100000, guid: 710dbb7547d85144bbe0af8d4019a4c3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WardenVeyr_RegaliaCrystal
+    second: {fileID: 2100000, guid: 7f2c091a26f56094ebc3d35ee1599ce6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WardenVeyr_RegaliaGold
+    second: {fileID: 2100000, guid: 1682affc78c1803429b7567509957c2b, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -74,6 +74,21 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: RenVance_M00_006_01_Tops_01_CLOTH
     second: {fileID: 2100000, guid: a6512e579aed33b45a6508c5efaa9386, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RenVance_SkyRunnerCoat
+    second: {fileID: 2100000, guid: 4f9b5b67ec2efa949af5ab714e323981, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RenVance_SkyRunnerCrystal
+    second: {fileID: 2100000, guid: 7df9992a2b36f354eba6f29171e9e215, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RenVance_SkyRunnerGold
+    second: {fileID: 2100000, guid: 9d08e378d1d2e8c48b4661d5180d606c, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

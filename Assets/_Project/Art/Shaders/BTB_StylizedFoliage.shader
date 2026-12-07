@@ -112,26 +112,31 @@ Shader "BeyondTheBlue/StylizedFoliage"
                 Light mainLight = GetMainLight(shadowCoord);
                 float3 L = normalize(mainLight.direction);
 
-                // Smooth Ghibli spherical canopy cel shading!
+                // Smooth Ghibli / Genshin spherical canopy cel shading preserving hand-painted leaf & blossom RGB!
                 half NdotL = dot(N, L);
-                half shadowTerm = lerp(0.55h, 1.0h, mainLight.shadowAttenuation);
-                half celBand = smoothstep(-0.12h, 0.32h, NdotL) * shadowTerm;
-                half tipBand = smoothstep(0.52h, 0.84h, NdotL) * shadowTerm;
+                half shadowTerm = lerp(0.62h, 1.0h, mainLight.shadowAttenuation);
+                half celBand = smoothstep(-0.18h, 0.30h, NdotL) * shadowTerm;
+                half tipBand = smoothstep(0.46h, 0.82h, NdotL) * shadowTerm;
 
-                half heightGrad = saturate(IN.color.g * 0.72h + tex.g * 0.28h);
-                half3 baseCol = lerp(_BottomColor.rgb, _TopColor.rgb, heightGrad);
-                // Slight per-cluster warmth variation (VColor.b)
-                baseCol = lerp(baseCol, _HighlightColor.rgb, saturate(IN.color.b * 0.35h + tipBand * 0.32h));
+                half heightGrad = saturate(IN.color.g);
+                // Detect bright white/gold/sky-blue sanctuary blossoms in the hand-painted texture so we NEVER tint flowers green!
+                half blossomMask = smoothstep(0.72h, 0.90h, min(tex.r, min(tex.g, tex.b)) + max(0.0h, tex.r - tex.g) * 0.5h);
+                half3 leafTint = lerp(_BottomColor.rgb * 1.45h, _TopColor.rgb * 1.25h, heightGrad);
+                half3 paintedLeaf = tex.rgb * lerp(leafTint, half3(1.0h, 1.0h, 1.0h), 0.52h);
+                half3 baseCol = lerp(paintedLeaf, tex.rgb * 1.12h, blossomMask);
+                baseCol = lerp(baseCol, _HighlightColor.rgb, saturate(tipBand * 0.26h + IN.color.b * 0.12h) * (1.0h - blossomMask));
 
-                half3 shGI = SampleSH(N) * 0.38h;
-                half3 shadowTint = _BottomColor.rgb * 0.62h + half3(0.10h, 0.16h, 0.30h);
-                half3 col = baseCol * lerp(shadowTint + shGI * 0.4h, mainLight.color * 0.96h + shGI * 0.35h, celBand);
+                half3 shGI = SampleSH(N) * 0.35h;
+                // Luminous turquoise-cerulean anime shadow (Genshin/Ghibli style, zero muddy gray!)
+                half3 shadowTint = half3(0.32h, 0.52h, 0.72h);
+                half3 litColor = mainLight.color * 0.98h + shGI * 0.32h;
+                half3 col = baseCol * lerp(shadowTint + shGI * 0.38h, litColor, celBand);
 
                 // Golden sunlit backlit leaf translucency!
-                half backlit = pow(saturate(dot(V, -L)), 2.8h) * (0.45h + 0.55h * heightGrad);
-                col += _BacklitColor.rgb * backlit * 0.42h * lerp(1.0h, 0.18h, _BTB_DomainDim);
+                half backlit = pow(saturate(dot(V, -L)), 2.6h) * (0.45h + 0.55h * heightGrad);
+                col += _BacklitColor.rgb * backlit * 0.45h * lerp(1.0h, 0.18h, _BTB_DomainDim);
 
-                col = BTB_ApplyAtmosphericPerspective(col, IN.positionWS, V, 0.75h, 0.65h, _BTB_DomainDim);
+                col = BTB_ApplyAtmosphericPerspective(col, IN.positionWS, V, 0.68h, 0.55h, _BTB_DomainDim);
                 return half4(col, 1.0h);
             }
             ENDHLSL

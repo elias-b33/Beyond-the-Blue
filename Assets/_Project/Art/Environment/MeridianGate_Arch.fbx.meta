@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_Sanctuary_Crystal
+    second: {fileID: 2100000, guid: 9932cb39eaee4b040bf62e361a6e035d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_Sanctuary_Gold
     second: {fileID: 2100000, guid: 9f89c62115c91a646b2e1760a5dd932d, type: 2}
   - first:

@@ -3,9 +3,24 @@ guid: bb79cf9e2599a484ab7dd148b6729fd8
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Katana_Blade
+    second: {fileID: 2100000, guid: 9fb2f61e5ef5073488f7abe753d7e7ac, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Katana_Gold
+    second: {fileID: 2100000, guid: c07e879b6e9f79543902f94355962f39, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Katana_Hilt
+    second: {fileID: 2100000, guid: abf976ba454ab884e83b6665101fc10b, type: 2}
   materials:
-    materialImportMode: 0
+    materialImportMode: 1
     materialName: 0
     materialSearch: 1
     materialLocation: 1

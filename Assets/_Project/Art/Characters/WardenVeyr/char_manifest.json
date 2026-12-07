@@ -21,6 +21,42 @@
       "baseColorG": 1.0,
       "baseColorB": 1.0,
       "baseColorA": 1.0
+    },
+    {
+      "name": "WardenVeyr_RegaliaGold",
+      "orig": "WardenVeyr_RegaliaGold",
+      "baseMap": "Assets/_Project/Art/Characters/WardenVeyr/Textures/WardenVeyr_RegaliaGold_BaseMap.png",
+      "alphaClip": false,
+      "cutoff": 0.45,
+      "doubleSided": true,
+      "faceMode": false,
+      "noOutline": false,
+      "isHair": false,
+      "isSkin": false,
+      "isBossSeraph": true,
+      "outlineWidth": 0.0022,
+      "baseColorR": 1.0,
+      "baseColorG": 1.0,
+      "baseColorB": 1.0,
+      "baseColorA": 1.0
+    },
+    {
+      "name": "WardenVeyr_RegaliaCrystal",
+      "orig": "WardenVeyr_RegaliaCrystal",
+      "baseMap": "Assets/_Project/Art/Characters/WardenVeyr/Textures/WardenVeyr_RegaliaCrystal_BaseMap.png",
+      "alphaClip": false,
+      "cutoff": 0.45,
+      "doubleSided": true,
+      "faceMode": false,
+      "noOutline": false,
+      "isHair": false,
+      "isSkin": false,
+      "isBossSeraph": true,
+      "outlineWidth": 0.0022,
+      "baseColorR": 1.0,
+      "baseColorG": 1.0,
+      "baseColorB": 1.0,
+      "baseColorA": 1.0
     }
   ]
 }
