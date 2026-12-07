@@ -10,8 +10,8 @@ namespace BeyondTheBlue.Combat
     public class BattleCameraController : MonoBehaviour
     {
         [Header("Camera Positioning")]
-        [SerializeField] private Vector3 overviewPosition = new Vector3(0.5f, 4.6f, -8.5f);
-        [SerializeField] private Vector3 overviewLookAt = new Vector3(0f, 1.3f, 1.5f);
+        [SerializeField] private Vector3 overviewPosition = new Vector3(0.3f, 3.6f, -9.2f);
+        [SerializeField] private Vector3 overviewLookAt = new Vector3(0f, 1.9f, 2.2f);
         [SerializeField] private float smoothSpeed = 6.5f;
 
         private Vector3 _targetPos;
