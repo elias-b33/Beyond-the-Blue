@@ -101,17 +101,20 @@ namespace BeyondTheBlue.Data
                     col = anyCrit ? new Color(1.0f, 0.82f, 0.25f) : Color.white;
                 }
                 ctx.SpawnFloatingText?.Invoke(target, tag, col);
+                ctx.OnHitImpact?.Invoke(target, ctx.TemperTier, anyCrit, uncoatedPhasedHit);
 
                 if (solidifiedNow)
                 {
                     ctx.SpawnFloatingText?.Invoke(target, "SOLIDIFIED!", new Color(1.0f, 0.55f, 0.15f));
                     ctx.LogEvent?.Invoke($"{ctx.Caster.DisplayName} shattered {target.DisplayName}'s Phase Veil! (+20% DMG taken)");
+                    ctx.OnVeilShattered?.Invoke(target);
                 }
 
                 if (brokeGuardNow)
                 {
                     ctx.SpawnFloatingText?.Invoke(target, "GUARD BROKEN!", new Color(1.0f, 0.30f, 0.25f));
                     ctx.LogEvent?.Invoke($"{target.DisplayName}'s Guard SHATTERED! Delayed +25% AV (+1 MT)");
+                    ctx.OnGuardBroken?.Invoke(target);
                 }
 
                 // Phase contact backlash ONLY on uncoated, non-counter melee hits

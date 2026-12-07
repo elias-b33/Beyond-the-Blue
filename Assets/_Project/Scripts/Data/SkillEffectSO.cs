@@ -15,6 +15,9 @@ namespace BeyondTheBlue.Data
         public ActionQueueManager Queue;
         public System.Action<string> LogEvent;
         public System.Action<CombatUnitRuntime, string, Color> SpawnFloatingText;
+        public System.Action<CombatUnitRuntime, int, bool, bool> OnHitImpact;
+        public System.Action<CombatUnitRuntime> OnVeilShattered;
+        public System.Action<CombatUnitRuntime> OnGuardBroken;
     }
 
     /// <summary>

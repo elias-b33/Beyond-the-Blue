@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using BeyondTheBlue.Audio;
 using BeyondTheBlue.Core;
 using BeyondTheBlue.Data;
+using BeyondTheBlue.VFX;
 using UnityEngine;
 
 namespace BeyondTheBlue.Combat
@@ -73,6 +75,8 @@ namespace BeyondTheBlue.Combat
         private CancellationTokenSource _inputPreemptCts;
         private TaskCompletionSource<PlayerActionChoice> _playerInputTcs;
         private int _battleGeneration;
+        private CombatVfxController _vfx;
+        private CombatAudioService _audio;
 
         public void ConfigureEncounter(
             List<CharacterDefinitionSO> players,
@@ -90,6 +94,25 @@ namespace BeyondTheBlue.Combat
             playerSpawnPoints = pSpawns;
             enemySpawnPoints = eSpawns;
             battleCamera = cam;
+        }
+
+        private void Awake()
+        {
+            EnsurePresentationServices();
+        }
+
+        private void EnsurePresentationServices()
+        {
+            if (_vfx == null)
+            {
+                _vfx = GetComponent<CombatVfxController>();
+                if (_vfx == null) _vfx = gameObject.AddComponent<CombatVfxController>();
+            }
+            if (_audio == null)
+            {
+                _audio = GetComponent<CombatAudioService>();
+                if (_audio == null) _audio = gameObject.AddComponent<CombatAudioService>();
+            }
         }
 
         private async void Start()
@@ -110,6 +133,7 @@ namespace BeyondTheBlue.Combat
 
         private void OnDestroy()
         {
+            Time.timeScale = 1f;
             CancelCurrentBattle();
         }
 
@@ -241,6 +265,7 @@ namespace BeyondTheBlue.Combat
 
             if (ActiveUnit.Visuals != null)
                 ActiveUnit.Visuals.SetTemperCoating(PendingTemperTier);
+            _audio?.PlayTemperCharge(PendingTemperTier);
             OnBattleStateChanged?.Invoke();
         }
 
@@ -525,11 +550,16 @@ namespace BeyondTheBlue.Combat
 
             List<CombatUnitRuntime> resolvedTargets = ResolveTargetList(caster, skill, primaryTarget);
             CombatUnitRuntime focusTarget = primaryTarget ?? resolvedTargets.FirstOrDefault();
+            bool dealsDamage = SkillDealsDamage(skill);
+            bool heavyMove = isInterruptBurst || skill.CastArchetype == CastArchetype.WeaponSweep || skill.CastArchetype == CastArchetype.GroundSlam || validTemper >= 2;
 
             if (isInterruptBurst && battleCamera != null)
             {
                 Log($"*** ULTIMATE CUT-IN: {caster.DisplayName} unleashes {skill.SkillName}! ***");
                 if (caster.Visuals != null) caster.Visuals.TriggerCastAnimation(CastArchetype.UltimatePose);
+                if (caster.InstanceRoot != null)
+                    _vfx?.SpawnUltimateCutIn(caster.InstanceRoot.transform.position, caster.CharacterDef != null ? caster.CharacterDef.SignatureAccentColor : Color.yellow);
+                _audio?.PlayBurstCutIn();
                 await battleCamera.PlayUltimateCutInAsync(caster, focusTarget, ct);
             }
 
@@ -545,8 +575,34 @@ namespace BeyondTheBlue.Combat
             if (!isInterruptBurst && caster.Visuals != null)
             {
                 caster.Visuals.TriggerCastAnimation(skill.CastArchetype);
+                if (dealsDamage) _audio?.PlaySlashWhoosh(heavyMove);
                 await Awaitable.WaitForSecondsAsync(0.22f, ct);
             }
+            else if (dealsDamage)
+            {
+                _audio?.PlaySlashWhoosh(heavy: true);
+            }
+
+            // Spawn Non-Ink Luminous 3D Slash Arc right on the strike frame!
+            if (dealsDamage && caster.InstanceRoot != null && focusTarget != null && focusTarget.InstanceRoot != null)
+            {
+                ElementType atkElem = skill.SkillElement != ElementType.None
+                    ? skill.SkillElement
+                    : caster.ResolveAttackElement(skill.IsFruitPower);
+                _vfx?.SpawnSlashArc(caster.InstanceRoot.transform.position, focusTarget.InstanceRoot.transform.position, validTemper, atkElem, heavyMove);
+            }
+            else if (!dealsDamage)
+            {
+                _audio?.PlaySupportChime();
+                Color pulseCol = skill.VfxAccentColor != Color.white ? skill.VfxAccentColor : new Color(0.25f, 0.92f, 0.65f);
+                foreach (CombatUnitRuntime t in resolvedTargets)
+                    if (t != null && t.InstanceRoot != null)
+                        _vfx?.SpawnSupportPulse(t.InstanceRoot.transform.position, pulseCol);
+            }
+
+            bool majorImpactHitstop = isInterruptBurst && dealsDamage;
+            bool veilShatteredAny = false;
+            bool guardBrokenAny = false;
 
             var ctx = new SkillExecutionContext
             {
@@ -557,7 +613,29 @@ namespace BeyondTheBlue.Combat
                 IsInterruptBurst = isInterruptBurst,
                 Queue = Queue,
                 LogEvent = Log,
-                SpawnFloatingText = (u, txt, col) => OnFloatingText?.Invoke(u, txt, col)
+                SpawnFloatingText = (u, txt, col) => OnFloatingText?.Invoke(u, txt, col),
+                OnHitImpact = (u, tTier, crit, phased) =>
+                {
+                    if (u != null && u.InstanceRoot != null)
+                        _vfx?.SpawnHitFlare(u.InstanceRoot.transform.position, tTier, crit, phased);
+                    _audio?.PlayHitImpact(tTier, crit, phased);
+                },
+                OnVeilShattered = (u) =>
+                {
+                    veilShatteredAny = true;
+                    majorImpactHitstop = true;
+                    if (u != null && u.InstanceRoot != null)
+                        _vfx?.SpawnVeilShatter(u.InstanceRoot.transform.position);
+                    _audio?.PlayVeilShatter();
+                },
+                OnGuardBroken = (u) =>
+                {
+                    guardBrokenAny = true;
+                    majorImpactHitstop = true;
+                    if (u != null && u.InstanceRoot != null)
+                        _vfx?.SpawnGuardBreak(u.InstanceRoot.transform.position);
+                    _audio?.PlayGuardBreak();
+                }
             };
 
             if (skill.Effects != null)
@@ -570,7 +648,10 @@ namespace BeyondTheBlue.Combat
             }
 
             if (battleCamera != null)
-                battleCamera.TriggerShake(isInterruptBurst ? 0.30f : (validTemper > 0 ? 0.16f : 0.08f), 0.16f);
+            {
+                float shakeAmp = (veilShatteredAny || guardBrokenAny || isInterruptBurst) ? 0.34f : (validTemper > 0 ? 0.18f : 0.08f);
+                battleCamera.TriggerShake(shakeAmp, majorImpactHitstop ? 0.24f : 0.16f);
+            }
 
             foreach (CombatUnitRuntime t in resolvedTargets)
             {
@@ -579,6 +660,10 @@ namespace BeyondTheBlue.Combat
                     _ = t.Visuals.PlayHitReactAsync(t.IsPhased && validTemper == 0, ct);
                 if (t.Visuals != null) t.Visuals.RefreshStateVisuals(t);
             }
+
+            // Crisp 48ms real-time Hitstop on Veil Shatter, Guard Break, or Ultimate strike (never stalls or leaks timeScale!)
+            if (majorImpactHitstop)
+                await PlaySafeHitstopAsync(guardBrokenAny ? 0.055f : 0.045f, ct);
 
             await Awaitable.WaitForSecondsAsync(0.28f, ct);
 
@@ -592,6 +677,25 @@ namespace BeyondTheBlue.Combat
 
             if (battleCamera != null) battleCamera.FocusOverview();
             OnBattleStateChanged?.Invoke();
+        }
+
+        private static async Awaitable PlaySafeHitstopAsync(float realtimeSeconds, CancellationToken ct)
+        {
+            float prevScale = Time.timeScale;
+            Time.timeScale = 0.08f;
+            float endTime = Time.realtimeSinceStartup + Mathf.Clamp(realtimeSeconds, 0.015f, 0.08f);
+            try
+            {
+                while (Time.realtimeSinceStartup < endTime)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    await Awaitable.NextFrameAsync(ct);
+                }
+            }
+            finally
+            {
+                Time.timeScale = prevScale > 0.01f ? prevScale : 1f;
+            }
         }
 
         private SkillDefinitionSO ChooseEnemySkill(CombatUnitRuntime enemy)
@@ -868,9 +972,21 @@ namespace BeyondTheBlue.Combat
         private void CleanupSpawnedUnits()
         {
             foreach (CombatUnitRuntime u in PlayerUnits)
-                if (u != null && u.InstanceRoot != null) Destroy(u.InstanceRoot);
+            {
+                if (u != null && u.InstanceRoot != null)
+                {
+                    if (Application.isPlaying) Destroy(u.InstanceRoot);
+                    else DestroyImmediate(u.InstanceRoot);
+                }
+            }
             foreach (CombatUnitRuntime u in EnemyUnits)
-                if (u != null && u.InstanceRoot != null) Destroy(u.InstanceRoot);
+            {
+                if (u != null && u.InstanceRoot != null)
+                {
+                    if (Application.isPlaying) Destroy(u.InstanceRoot);
+                    else DestroyImmediate(u.InstanceRoot);
+                }
+            }
         }
 
         private static bool HasAlive(List<CombatUnitRuntime> list) => list.Any(u => u != null && u.IsAlive);

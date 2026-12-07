@@ -33,11 +33,13 @@ namespace BeyondTheBlue.Combat
         private Vector3 _originalScale = Vector3.one;
         private Material _bodyMatInstance;
         private Material _weaponMatInstance;
+        private Material _weaponCoreMatInstance;
         private Animator _animator;
         private Color _originalBodyColor = Color.white;
         private Color _originalBodyEmission = Color.black;
         private Color _originalWeaponColor = Color.gray;
         private Color _originalWeaponEmission = Color.black;
+        private Color _originalCoreColor = new Color(0.20f, 0.88f, 1.0f, 1f);
         private CancellationTokenSource _hitReactCts;
 
         private void Awake()
@@ -63,6 +65,7 @@ namespace BeyondTheBlue.Combat
             _ownedRuntimeMaterials.Clear();
             _bodyMatInstance = null;
             _weaponMatInstance = null;
+            _weaponCoreMatInstance = null;
         }
 
         public void RegisterOwnedMaterials(IEnumerable<Material> materials)
@@ -164,11 +167,23 @@ namespace BeyondTheBlue.Combat
 
             if (weaponRenderer != null && _weaponMatInstance == null)
             {
-                _weaponMatInstance = weaponRenderer.material;
-                if (!_ownedRuntimeMaterials.Contains(_weaponMatInstance))
-                    _ownedRuntimeMaterials.Add(_weaponMatInstance);
-                _originalWeaponColor = GetMatColor(_weaponMatInstance);
-                _originalWeaponEmission = GetMatEmission(_weaponMatInstance);
+                Material[] mats = weaponRenderer.materials;
+                if (mats != null && mats.Length > 0)
+                {
+                    _weaponMatInstance = mats[0];
+                    if (!_ownedRuntimeMaterials.Contains(_weaponMatInstance))
+                        _ownedRuntimeMaterials.Add(_weaponMatInstance);
+                    _originalWeaponColor = GetMatColor(_weaponMatInstance);
+                    _originalWeaponEmission = GetMatEmission(_weaponMatInstance);
+
+                    if (mats.Length > 1 && mats[1] != null)
+                    {
+                        _weaponCoreMatInstance = mats[1];
+                        if (!_ownedRuntimeMaterials.Contains(_weaponCoreMatInstance))
+                            _ownedRuntimeMaterials.Add(_weaponCoreMatInstance);
+                        _originalCoreColor = GetMatColor(_weaponCoreMatInstance);
+                    }
+                }
             }
         }
 
@@ -210,8 +225,24 @@ namespace BeyondTheBlue.Combat
 
             if (_weaponMatInstance != null)
             {
-                SetMatColor(_weaponMatInstance, active ? moltenGold : _originalWeaponColor);
-                SetMatEmission(_weaponMatInstance, active ? moltenGold * (temperTier >= 2 ? 2.4f : 1.5f) : _originalWeaponEmission);
+                if (_weaponMatInstance.HasProperty("_TemperAmount"))
+                {
+                    _weaponMatInstance.SetFloat("_TemperAmount", temperTier >= 2 ? 0.95f : (temperTier == 1 ? 0.55f : 0f));
+                    if (_weaponMatInstance.HasProperty("_TemperColor"))
+                        _weaponMatInstance.SetColor("_TemperColor", moltenGold * (temperTier >= 2 ? 2.6f : 1.6f));
+                }
+                else
+                {
+                    SetMatColor(_weaponMatInstance, active ? moltenGold : _originalWeaponColor);
+                    SetMatEmission(_weaponMatInstance, active ? moltenGold * (temperTier >= 2 ? 2.4f : 1.5f) : _originalWeaponEmission);
+                }
+            }
+
+            if (_weaponCoreMatInstance != null)
+            {
+                Color coreTint = active ? moltenGold * (temperTier >= 2 ? 3.0f : 2.1f) : _originalCoreColor;
+                SetMatColor(_weaponCoreMatInstance, coreTint);
+                SetMatEmission(_weaponCoreMatInstance, coreTint);
             }
         }
 

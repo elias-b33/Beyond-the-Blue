@@ -8,6 +8,7 @@ using BeyondTheBlue.Core;
 using BeyondTheBlue.Data;
 using BeyondTheBlue.Gacha;
 using BeyondTheBlue.UI;
+using BeyondTheBlue.VFX;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
@@ -103,12 +104,150 @@ namespace BeyondTheBlue.Editor
                 hud.InitializeForPreviewCapture();
                 CaptureCanvasView(cam, hud.HudCanvas, 1024, 458, Path.Combine(outDir, "hud_preview_1024x458_t2.png"));
 
+                // Milestone 1B Verification:
+                // 1) Render Kael's RightHand + Null-Brine Halberd close-ups in REAL Unity Humanoid animated poses!
+                // 2) Render full Sky Arena VFX showcase (Kael wielding Halberd + Temper T2 Slash Arc + Veil Shatter!)
+                CombatUnitRuntime kael = battle.PlayerUnits.Count > 1 ? battle.PlayerUnits[1] : null;
+                CombatUnitRuntime boss = battle.EnemyUnits.Count > 0 ? battle.EnemyUnits[0] : null;
+                if (kael != null && kael.InstanceRoot != null)
+                {
+                    Animator kAnim = kael.InstanceRoot.GetComponentInChildren<Animator>();
+                    Transform rh = kAnim != null && kAnim.isHuman ? kAnim.GetBoneTransform(HumanBodyBones.RightHand) : null;
+
+                    // Hide HUD canvas for crisp 3D hand/weapon close-ups
+                    hud.HudCanvas.gameObject.SetActive(false);
+
+                    Vector3 origCamPos = cam.transform.position;
+                    Quaternion origCamRot = cam.transform.rotation;
+
+                    // Drive the real Humanoid Animator directly (exact same path as Play Mode!) so SkinnedMeshRenderer updates GPU bones!
+                    kAnim.enabled = true;
+                    kAnim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                    kAnim.Rebind();
+
+                    void PoseAndRender(string stateName, float normTime, Action renderFn)
+                    {
+                        kAnim.Play(stateName, 0, normTime);
+                        kAnim.Update(0.0f);
+                        kAnim.Update(0.016f);
+
+                        // In -batchmode outside PlayerLoop, SkinnedMeshRenderer doesn't dispatch GPU skinning;
+                        // BakeMesh computes the exact Play-Mode skinned mesh synchronously so we visually verify real fingers & grip!
+                        var smr = kael.InstanceRoot.GetComponentInChildren<SkinnedMeshRenderer>();
+                        GameObject bakedGo = null;
+                        Mesh bakedMesh = null;
+                        bool prevSmrEnabled = smr != null && smr.enabled;
+                        try
+                        {
+                            if (smr != null)
+                            {
+                                bakedMesh = new Mesh();
+                                smr.BakeMesh(bakedMesh, true);
+                                bakedGo = new GameObject("TempBakedKaelPreview", typeof(MeshFilter), typeof(MeshRenderer));
+                                bakedGo.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
+                                bakedGo.GetComponent<MeshFilter>().sharedMesh = bakedMesh;
+                                bakedGo.GetComponent<MeshRenderer>().sharedMaterials = smr.sharedMaterials;
+                                smr.enabled = false;
+                            }
+                            renderFn();
+                        }
+                        finally
+                        {
+                            if (smr != null) smr.enabled = prevSmrEnabled;
+                            if (bakedGo != null) UnityEngine.Object.DestroyImmediate(bakedGo);
+                            if (bakedMesh != null) UnityEngine.Object.DestroyImmediate(bakedMesh);
+                        }
+                    }
+
+                    if (rh != null)
+                    {
+                        Transform midProx = kAnim.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
+                        Transform midInter = kAnim.GetBoneTransform(HumanBodyBones.RightMiddleIntermediate);
+
+                        PoseAndRender("Idle", 0.20f, () =>
+                        {
+                            Debug.Log($"[BeyondTheBlue] ANIM IDLE CHECK: rhPos={rh.position}, rhRot={rh.eulerAngles}, midProxLocal={midProx?.localEulerAngles}, midInterLocal={midInter?.localEulerAngles}");
+                            Vector3 handPos = rh.position;
+                            Vector3 fwd = kael.InstanceRoot.transform.forward;
+                            Vector3 right = kael.InstanceRoot.transform.right;
+                            cam.transform.position = handPos + fwd * 0.52f + right * 0.26f + Vector3.up * 0.08f;
+                            cam.transform.LookAt(handPos);
+                            CaptureWorldOnly(cam, 720, 720, Path.Combine(outDir, "kael_hand_closeup_idle.png"));
+
+                            Vector3 kPos = kael.InstanceRoot.transform.position;
+                            cam.transform.position = kPos + fwd * 3.1f + right * 0.9f + Vector3.up * 1.35f;
+                            cam.transform.LookAt(kPos + Vector3.up * 1.15f);
+                            CaptureWorldOnly(cam, 720, 720, Path.Combine(outDir, "kael_full_idle_unity.png"));
+                        });
+
+                        PoseAndRender("Cast_WeaponSweep", 0.48f, () =>
+                        {
+                            Vector3 kPos = kael.InstanceRoot.transform.position;
+                            Vector3 fwd = kael.InstanceRoot.transform.forward;
+                            Vector3 right = kael.InstanceRoot.transform.right;
+                            cam.transform.position = kPos + fwd * 2.8f + right * 1.4f + Vector3.up * 1.35f;
+                            cam.transform.LookAt(kPos + Vector3.up * 1.0f);
+                            CaptureWorldOnly(cam, 720, 720, Path.Combine(outDir, "kael_sweep_unity.png"));
+                        });
+
+                        PoseAndRender("Cast_UltimatePose", 0.28f, () =>
+                        {
+                            Vector3 kPos = kael.InstanceRoot.transform.position;
+                            Vector3 fwd = kael.InstanceRoot.transform.forward;
+                            Vector3 right = kael.InstanceRoot.transform.right;
+                            cam.transform.position = kPos + fwd * 3.0f + right * 0.45f + Vector3.up * 1.35f;
+                            cam.transform.LookAt(kPos + Vector3.up * 1.2f);
+                            CaptureWorldOnly(cam, 720, 720, Path.Combine(outDir, "kael_ult_unity.png"));
+                        });
+
+                        PoseAndRender("Idle", 0.20f, () =>
+                        {
+                            cam.transform.position = origCamPos;
+                            cam.transform.rotation = origCamRot;
+                            hud.HudCanvas.gameObject.SetActive(true);
+                            if (boss != null && boss.InstanceRoot != null)
+                            {
+                                var vfx = battle.GetComponent<CombatVfxController>() ?? battle.gameObject.AddComponent<CombatVfxController>();
+                                vfx.SpawnFrozenPreviewShowcase(kael.InstanceRoot.transform.position, boss.InstanceRoot.transform.position);
+                                CaptureCanvasView(cam, hud.HudCanvas, 1280, 720, Path.Combine(outDir, "arena_m1b_vfx_showcase.png"));
+                                vfx.ClearAllActive();
+                            }
+                        });
+                    }
+                }
+
                 Debug.Log("[BeyondTheBlue] HUD PREVIEW SCREENSHOTS CAPTURED SUCCESSFULLY.");
             }
             catch (Exception ex)
             {
                 Debug.LogError($"[BeyondTheBlue] HUD PREVIEW CAPTURE FAILED: {ex}");
                 EditorApplication.Exit(1);
+            }
+        }
+
+        private static void CaptureWorldOnly(Camera cam, int width, int height, string filePath)
+        {
+            var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+            rt.Create();
+            RenderTexture prevActive = RenderTexture.active;
+            RenderTexture prevTarget = cam.targetTexture;
+            try
+            {
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                File.WriteAllBytes(filePath, tex.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(tex);
+            }
+            finally
+            {
+                cam.targetTexture = prevTarget;
+                RenderTexture.active = prevActive;
+                rt.Release();
+                UnityEngine.Object.DestroyImmediate(rt);
             }
         }
 
@@ -420,7 +559,7 @@ namespace BeyondTheBlue.Editor
             island.transform.SetParent(envRoot.transform);
             island.transform.position = new Vector3(0f, -0.5f, 0.5f);
             island.transform.localScale = new Vector3(15f, 0.5f, 15f);
-            ApplySceneMaterial(island, lit, new Color(0.76f, 0.82f, 0.88f), Color.black);
+            ApplySceneMaterial(island, lit, new Color(0.38f, 0.45f, 0.56f), Color.black);
 
             // Meridian Gate Arch Backdrop
             CreateArchPillar(envRoot.transform, lit, new Vector3(-5.2f, 3.8f, 7.6f), new Vector3(1.1f, 7.8f, 1.1f));
@@ -722,12 +861,103 @@ namespace BeyondTheBlue.Editor
             Transform chestBone = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.UpperChest) : tempRoot.transform;
             Transform handBone = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightHand) : tempRoot.transform;
 
-            visuals.ConfigurePrototypeParts(smr, null, null, null, temperAura, turnRing, headBone, chestBone, handBone);
+            // Attach Kael's 3D Null-Brine Halberd cleanly in Unity T-pose world space (eliminates Blender->Unity axis flips!)
+            MeshRenderer halberdRenderer = AttachNullBrineHalberd(tempRoot, anim, toon);
+
+            visuals.ConfigurePrototypeParts(smr, halberdRenderer, null, null, temperAura, turnRing, headBone, chestBone, handBone);
 
             GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(tempRoot, prefabPath);
             UnityEngine.Object.DestroyImmediate(tempRoot);
-            Debug.Log("[BeyondTheBlue] Built Humanoid Prefab_SoraiaKael with BTB_AnimeToon shader & AC_CombatMaster!");
+            Debug.Log("[BeyondTheBlue] Built Humanoid Prefab_SoraiaKael with Null-Brine Halberd, BTB_AnimeToon shader & AC_CombatMaster!");
             return savedPrefab;
+        }
+
+        private static MeshRenderer AttachNullBrineHalberd(GameObject kaelRoot, Animator anim, Shader toonShader)
+        {
+            const string weaponDir = "Assets/_Project/Art/Weapons";
+            const string halberdFbxPath = weaponDir + "/Halberd_NullBrine.fbx";
+            const string halberdTexPath = weaponDir + "/Halberd_BaseMap.png";
+            const string metalMatPath = weaponDir + "/Mat_Halberd_Metal.mat";
+            const string coreMatPath = weaponDir + "/Mat_Halberd_Core.mat";
+
+            if (!File.Exists(halberdFbxPath) || anim == null || !anim.isHuman) return null;
+
+            var imp = AssetImporter.GetAtPath(halberdFbxPath) as ModelImporter;
+            if (imp != null && imp.materialImportMode != ModelImporterMaterialImportMode.None)
+            {
+                imp.materialImportMode = ModelImporterMaterialImportMode.None;
+                imp.SaveAndReimport();
+            }
+
+            // Build Toon Metal material + HDR Glowing Null-Brine Core material
+            Material metalMat = AssetDatabase.LoadAssetAtPath<Material>(metalMatPath);
+            if (metalMat == null)
+            {
+                metalMat = new Material(toonShader);
+                AssetDatabase.CreateAsset(metalMat, metalMatPath);
+            }
+            else metalMat.shader = toonShader;
+
+            Texture2D hTex = AssetDatabase.LoadAssetAtPath<Texture2D>(halberdTexPath);
+            if (hTex != null) metalMat.SetTexture("_BaseMap", hTex);
+            metalMat.SetFloat("_BumpScale", 0.0f);
+            metalMat.SetFloat("_AmbientLift", 0.36f);
+            metalMat.SetFloat("_SpecIntensity", 0.72f);
+            metalMat.SetFloat("_OutlineWidth", 0.0026f);
+            metalMat.SetFloat("_UseBakedSmoothNormals", 1f);
+            metalMat.SetColor("_ShadowColor", new Color(0.76f, 0.74f, 0.84f, 1f));
+            EditorUtility.SetDirty(metalMat);
+
+            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+            Material coreMat = AssetDatabase.LoadAssetAtPath<Material>(coreMatPath);
+            if (coreMat == null)
+            {
+                coreMat = new Material(unlit);
+                AssetDatabase.CreateAsset(coreMat, coreMatPath);
+            }
+            else coreMat.shader = unlit;
+            if (coreMat.HasProperty("_BaseColor")) coreMat.SetColor("_BaseColor", new Color(0.32f, 1.90f, 2.50f, 1f));
+            if (coreMat.HasProperty("_Color")) coreMat.SetColor("_Color", new Color(0.32f, 1.90f, 2.50f, 1f));
+            EditorUtility.SetDirty(coreMat);
+
+            Transform rh = anim.GetBoneTransform(HumanBodyBones.RightHand);
+            if (rh == null) return null;
+            Transform mp = anim.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
+
+            // Compute exact palm center in Unity T-pose world space (+Z forward, +Y up, right hand at +X)
+            // Nestled deep inside the curled fingers so fingers wrap visibly around the crimson grip!
+            Vector3 palmWorld = mp != null
+                ? Vector3.Lerp(rh.position, mp.position, 0.78f) + Vector3.down * 0.022f - Vector3.forward * 0.004f
+                : rh.position + rh.right * 0.06f;
+
+            // Create WeaponSocket_RightHand tilted +26 deg inward in T-pose so Idle holds the halberd
+            // steeply upright-diagonal clear of the HUD while Sweep & Ultimate stay wide and dramatic!
+            var socketGo = new GameObject("WeaponSocket_RightHand");
+            socketGo.transform.position = palmWorld;
+            socketGo.transform.rotation = Quaternion.Euler(0f, 0f, 26f);
+            socketGo.transform.SetParent(rh, worldPositionStays: true);
+
+            GameObject halberdAsset = AssetDatabase.LoadAssetAtPath<GameObject>(halberdFbxPath);
+            if (halberdAsset == null) return null;
+
+            GameObject halberdInst = (GameObject)PrefabUtility.InstantiatePrefab(halberdAsset);
+            halberdInst.name = "Halberd_NullBrine";
+            // CRITICAL: Preserve the FBX prefab's imported localRotation (-90 X from Blender Z-up -> Unity Y-up)!
+            Quaternion fbxRestRot = halberdAsset.transform.localRotation;
+            halberdInst.transform.SetParent(socketGo.transform, false);
+            halberdInst.transform.localPosition = Vector3.zero;
+            halberdInst.transform.localRotation = fbxRestRot;
+            halberdInst.transform.localScale = Vector3.one;
+
+            MeshRenderer mr = halberdInst.GetComponentInChildren<MeshRenderer>();
+            if (mr != null)
+            {
+                mr.sharedMaterials = new[] { metalMat, coreMat };
+                Bounds wb = mr.bounds;
+                Debug.Log($"[BeyondTheBlue] Halberd T-pose world bounds: min={wb.min}, max={wb.max}, size={wb.size}");
+            }
+
+            return mr;
         }
 
         private static AnimatorOverrideController BuildCombatMasterAndKaelAnimator(string kaelFbxPath)
