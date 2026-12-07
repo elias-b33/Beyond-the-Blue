@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0b507ecf30a8f294fa8e4aaa163557f5, type: 3}
+  m_Name: BTB_VfxShaderLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.VFX.VfxShaderLibrarySO
+  AnimeVfxUberShader: {fileID: 4800000, guid: 9786b95a5da5ae248b6f6992808c27e4, type: 3}
+  ParallaxCraterShader: {fileID: 4800000, guid: 77e1d66ea6cb1464c92012e3db3f2e20, type: 3}
+  ShockRefractionShader: {fileID: 4800000, guid: 6bf351d9161c65a45b3c13307b5e6aba, type: 3}
+  ImpactFrameV2Shader: {fileID: 4800000, guid: 332eb1f13010c9647b4b6aec0f48e879, type: 3}
+  ColorRampLut: {fileID: 2800000, guid: 0f095faaf3ffddb4eb2157bc2986ae27, type: 3}
+  CleaveBrush2K: {fileID: 2800000, guid: c1f6cfb073a3b8541b7c78407bc832b1, type: 3}
+  FiberErosionFlow2K: {fileID: 2800000, guid: 23424cea0bc4082458e455c33f96f447, type: 3}
+  AstrolabeMeridian2K: {fileID: 2800000, guid: a9dea3dcfd5f3824e8ffcf53bd4ed227, type: 3}
+  CraterFracture2K: {fileID: 2800000, guid: c8a53dcff6a9da34db44fc91ff8cf510, type: 3}
+  PlasmaPillar4x4: {fileID: 2800000, guid: 927adb9ae81f1f8498c482baec8da03d, type: 3}
+  LightningArc4x2: {fileID: 2800000, guid: 7c0b06e60e9215849b4d9bb323bc9822, type: 3}
+  AnimeSmokeDust4x4: {fileID: 2800000, guid: d8609d75e3cc6cb4e9bb6c0d9e4124d3, type: 3}
+  SparkGlint4x4: {fileID: 2800000, guid: e63564096fc61004d8e51fe69eacfc1e, type: 3}
+  SpeedlinesPolar: {fileID: 2800000, guid: 371ce45d820cdc9418a02077114564e4, type: 3}
+  CleaveDishOuter: {fileID: -7128119676239286879, guid: c0f44ffb07a877c4d88895394ffa40da, type: 3}
+  CleaveDishCore: {fileID: -508322429502682349, guid: af3efa211ba92d84ea9ea69c544e0c09, type: 3}
+  SkyPillarJacket: {fileID: 7289992301559267938, guid: c62ab855dc556b644ac00bec0695a748, type: 3}
+  SkyPillarCore: {fileID: 2011924921783014710, guid: 365dad7bbe1821c4c842b93f7a4cb20a, type: 3}
+  ShockBellCrown: {fileID: -8423759111354341943, guid: 07bd4c71340838449bf2ab536e5be406, type: 3}
+  HelixRibbonDual: {fileID: -4604140299073094992, guid: 6492a8e5cea52334295cba0dd4389970, type: 3}
+  LightningArcCoil: {fileID: -6589628701971468511, guid: 3f2fd8c8810ac3a428ec476db80ff565, type: 3}
+  RefractionDome: {fileID: 315875666295580109, guid: 2081ff6f95201344aa646cb0252f4880, type: 3}
+  CraterDiscHero: {fileID: -5207982489793803886, guid: c34a37e247f0e75418f50e9757fa0059, type: 3}
+  MarbleDebrisA: {fileID: -5374421441893820172, guid: e6f946ee6f48e7f47a67c1cf111f8e28, type: 3}
+  MarbleDebrisB: {fileID: -8228072681119145369, guid: 9c0701027397db44796dce468f0c48f8, type: 3}
+  MarbleDebrisC: {fileID: 8748766451041553493, guid: d6d54c268bde9ac458d583e06d036ec8, type: 3}
+  PlungeSpearCone: {fileID: 5990375255940781862, guid: 55b9cb2441fdda848ab65d13cefa40be, type: 3}

@@ -24,6 +24,7 @@ namespace BeyondTheBlue.Audio
         private readonly List<AudioClip> _clips = new List<AudioClip>();
         private float _baseAmbienceVol = 0.24f;
         private float _duckTimer;
+        private float _vacuumTimer;
 
         private AudioClip _clipUiClick;
         private AudioClip _clipTemperT1;
@@ -51,6 +52,11 @@ namespace BeyondTheBlue.Audio
         private AudioClip _clipFoleyRen;
         private AudioClip _clipFoleyCaelum;
         private AudioClip _clipFoleyNyx;
+
+        // Flagship Gatebreaker 5-Act VFX audio cues (vacuum drop-out, dry metallic cleave snap, +4f delayed sub-bass boom, debris/magma crackle)
+        private AudioClip _clipGatebreakerCleaveClick;
+        private AudioClip _clipGatebreakerSubBoom;
+        private AudioClip _clipGatebreakerDebrisCrackle;
 
         private void Awake()
         {
@@ -123,6 +129,9 @@ namespace BeyondTheBlue.Audio
             _clipFoleyRen = BuildWeaponFoleyRen();
             _clipFoleyCaelum = BuildWeaponFoleyCaelum();
             _clipFoleyNyx = BuildWeaponFoleyNyx();
+            _clipGatebreakerCleaveClick = BuildGatebreakerCleaveClick();
+            _clipGatebreakerSubBoom = BuildGatebreakerSubBoom();
+            _clipGatebreakerDebrisCrackle = BuildGatebreakerDebrisCrackle();
 
             // Ensure 3D Citadel landmark spatial audio emitters are active in Play Mode
             if (Application.isPlaying && FindAnyObjectByType<OverworldSpatialAudioController>() == null)
@@ -231,10 +240,47 @@ namespace BeyondTheBlue.Audio
             _duckTimer = Mathf.Max(_duckTimer, durationSec);
         }
 
+        /// <summary>
+        /// Pro-gacha -28 dB pre-impact audio vacuum drop-out (f84-f95) so the +4f delayed sub-bass detonation hits like thunder!
+        /// </summary>
+        public void TriggerAudioVacuum(float durationSec = 0.18f)
+        {
+            _vacuumTimer = Mathf.Max(_vacuumTimer, durationSec);
+            _duckTimer = Mathf.Max(_duckTimer, durationSec + 0.65f);
+            if (_ambientSource != null)
+                _ambientSource.volume = _baseAmbienceVol * 0.03f;
+        }
+
+        public void PlayGatebreakerCleaveClick()
+        {
+            EnsureInitialized();
+            PlayLayer(_clipGatebreakerCleaveClick, 0.92f, 1.0f);
+        }
+
+        public void PlayGatebreakerSubBoom()
+        {
+            EnsureInitialized();
+            DuckAmbience(2.40f);
+            PlayLayer(_clipGatebreakerSubBoom, 0.98f, 1.0f);
+        }
+
+        public void PlayGatebreakerDebrisCrackle()
+        {
+            EnsureInitialized();
+            PlayLayer(_clipGatebreakerDebrisCrackle, 0.78f, UnityEngine.Random.Range(0.96f, 1.04f));
+        }
+
         private void Update()
         {
             if (_ambientSource == null) return;
             float targetVol = _baseAmbienceVol;
+            if (_vacuumTimer > 0f)
+            {
+                _vacuumTimer = Mathf.Max(0f, _vacuumTimer - Time.unscaledDeltaTime);
+                targetVol = _baseAmbienceVol * 0.035f; // ~ -29 dB silence vacuum
+                _ambientSource.volume = Mathf.MoveTowards(_ambientSource.volume, targetVol, Time.unscaledDeltaTime * 6.0f);
+                return;
+            }
             if (_duckTimer > 0f)
             {
                 _duckTimer = Mathf.Max(0f, _duckTimer - Time.unscaledDeltaTime);
@@ -844,6 +890,73 @@ namespace BeyondTheBlue.Audio
                                 * SmoothRange(0f, 0.04f, t) * Mathf.Exp(-t * 4.5f);
                 return (chime + ethereal) * 0.90f;
             }, reverbMix: 0.36f, shimmerMix: 0.24f);
+        }
+
+        private AudioClip BuildGatebreakerCleaveClick()
+        {
+            // Razor dry metallic halberd cleave transient at exact contact frame (f96) before the +4f sub-bass boom
+            var rng = new System.Random(901);
+            return CreateClip("SFX_GB_CleaveClick", 0.22f, (t, u) =>
+            {
+                float snapEnv = Mathf.Exp(-t * 36f);
+                float ringEnv = SmoothRange(0f, 0.004f, t) * Mathf.Exp(-t * 16f);
+                float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float steel = (Mathf.Sin(2f * Mathf.PI * 2480f * t) * 0.36f
+                             + Mathf.Sin(2f * Mathf.PI * 3920f * t) * 0.26f
+                             + Mathf.Sin(2f * Mathf.PI * 5640f * t) * 0.16f) * ringEnv;
+                float crack = n * snapEnv * 0.65f;
+                return Mathf.Clamp(steel + crack, -1f, 1f) * 0.94f;
+            }, reverbMix: 0.08f, shimmerMix: 0f);
+        }
+
+        private AudioClip BuildGatebreakerSubBoom()
+        {
+            // Massive +4f delayed sky-shatter detonation roar + 38Hz sub-bass drop + 2.2s harmonic ember tail!
+            var rng = new System.Random(902);
+            float lp = 0f;
+            return CreateClip("SFX_GB_SubBoom", 2.35f, (t, u) =>
+            {
+                float punchEnv = SmoothRange(0f, 0.008f, t) * Mathf.Exp(-t * 2.15f);
+                float subFreq = Mathf.Lerp(118f, 36f, Mathf.Pow(Mathf.Clamp01(t / 0.42f), 0.55f));
+                float sub = Mathf.Sin(2f * Mathf.PI * subFreq * t) * punchEnv * 0.78f;
+
+                float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float cut = Mathf.Lerp(0.45f, 0.045f, Mathf.Pow(u, 0.65f));
+                lp += (n - lp) * cut;
+                float roar = lp * SmoothRange(0f, 0.025f, t) * Mathf.Exp(-t * 1.65f) * 0.72f;
+
+                float chimeEnv = SmoothRange(0.06f, 0.18f, t) * Mathf.Exp(-t * 1.25f);
+                float emberHarmonic = (Mathf.Sin(2f * Mathf.PI * 293.66f * t) * 0.14f
+                                     + Mathf.Sin(2f * Mathf.PI * 440.00f * t) * 0.11f
+                                     + Mathf.Sin(2f * Mathf.PI * 880.00f * t) * 0.06f) * chimeEnv;
+                return (float)Math.Tanh((sub + roar + emberHarmonic) * 1.35f) * 0.95f;
+            }, reverbMix: 0.34f, shimmerMix: 0.14f);
+        }
+
+        private AudioClip BuildGatebreakerDebrisCrackle()
+        {
+            // Tinkling fractured marble slab impacts + sizzling magma crackle (f116-f165)
+            var rng = new System.Random(903);
+            float[] hitTimes = { 0.04f, 0.11f, 0.19f, 0.28f, 0.39f, 0.52f, 0.68f };
+            float[] hitFreqs = { 620f, 890f, 480f, 1140f, 540f, 760f, 410f };
+            return CreateClip("SFX_GB_DebrisCrackle", 1.15f, (t, u) =>
+            {
+                float stone = 0f;
+                for (int i = 0; i < hitTimes.Length; i++)
+                {
+                    float dt = t - hitTimes[i];
+                    if (dt > 0f && dt < 0.18f)
+                    {
+                        float env = Mathf.Exp(-dt * 28f);
+                        float clink = Mathf.Sin(2f * Mathf.PI * hitFreqs[i] * dt) * 0.28f
+                                    + Mathf.Sin(2f * Mathf.PI * hitFreqs[i] * 1.63f * dt) * 0.16f;
+                        stone += clink * env;
+                    }
+                }
+                float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float sizzle = (Mathf.Abs(n) > 0.86f ? n : n * 0.18f) * SmoothRange(0f, 0.08f, t) * Mathf.Exp(-t * 2.4f) * 0.32f;
+                return Mathf.Clamp(stone + sizzle, -1f, 1f) * 0.85f;
+            }, reverbMix: 0.22f, shimmerMix: 0f);
         }
     }
 }

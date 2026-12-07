@@ -40,10 +40,11 @@ namespace BeyondTheBlue.Combat
         private Material _keystoneCoreMatInstance;
         private Color _defaultKeystoneColor = new Color(0.32f, 1.95f, 2.75f, 1f);
 
-        // Track 3 Post-Processing Impact Pulse state (Chromatic Aberration + Lens Distortion + Exposure Flash)
+        // Track 3 Post-Processing Impact Pulse state (Chromatic Aberration + Lens Distortion + Exposure Flash + Cinematic Bokeh DoF)
         private ChromaticAberration _chromatic;
         private LensDistortion _lensDistortion;
         private ColorAdjustments _colorAdj;
+        private DepthOfField _depthOfField;
         [SerializeField] private float _basePostExposure = -0.05f;
         private float _pulseElapsed;
         private float _pulseDuration;
@@ -163,6 +164,19 @@ namespace BeyondTheBlue.Combat
             {
                 _basePostExposure = _colorAdj.postExposure.overrideState ? _colorAdj.postExposure.value : -0.05f;
             }
+            if (!prof.TryGet(out _depthOfField) && Application.isPlaying)
+            {
+                _depthOfField = prof.Add<DepthOfField>(false);
+                _depthOfField.mode.overrideState = true;
+                _depthOfField.mode.value = DepthOfFieldMode.Bokeh;
+                _depthOfField.focusDistance.overrideState = true;
+                _depthOfField.focusDistance.value = 10f;
+                _depthOfField.focalLength.overrideState = true;
+                _depthOfField.focalLength.value = 50f;
+                _depthOfField.aperture.overrideState = true;
+                _depthOfField.aperture.value = 5.6f;
+                _depthOfField.active = false;
+            }
         }
 
         private void Update()
@@ -227,6 +241,28 @@ namespace BeyondTheBlue.Combat
             _pulseActive = false;
             _pulseElapsed = 0f;
             ApplyImpactPostProcess(0f, 0f, 0f);
+            SetCinematicBokehDof(false, 10f, 5.6f);
+        }
+
+        /// <summary>
+        /// Drives shallow cinematic Bokeh Depth of Field during Ultimate cut-ins / portraits and restores cleanly to off in Battle Overview.
+        /// </summary>
+        public void SetCinematicBokehDof(bool enabled, float focusDistance = 2.6f, float aperture = 2.8f, float focalLength = 52f)
+        {
+            EnsurePostVolumeCached();
+            if (_depthOfField == null) return;
+            _depthOfField.active = enabled;
+            if (enabled)
+            {
+                _depthOfField.mode.overrideState = true;
+                _depthOfField.mode.value = DepthOfFieldMode.Bokeh;
+                _depthOfField.focusDistance.overrideState = true;
+                _depthOfField.focusDistance.value = Mathf.Clamp(focusDistance, 0.4f, 60f);
+                _depthOfField.aperture.overrideState = true;
+                _depthOfField.aperture.value = Mathf.Clamp(aperture, 1.4f, 22f);
+                _depthOfField.focalLength.overrideState = true;
+                _depthOfField.focalLength.value = Mathf.Clamp(focalLength, 18f, 150f);
+            }
         }
 
         private void ApplyImpactPostProcess(float chromatic, float lens, float exposureOffset)

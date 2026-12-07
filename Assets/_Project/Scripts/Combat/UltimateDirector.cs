@@ -5,22 +5,45 @@ using BeyondTheBlue.Core;
 using BeyondTheBlue.Data;
 using BeyondTheBlue.UI;
 using BeyondTheBlue.VFX;
+using BeyondTheBlue.VFX.Sequencer;
 using UnityEngine;
 
 namespace BeyondTheBlue.Combat
 {
     /// <summary>
-    /// Phase 3 5-Star Gacha Ultimate Cinematic Director (Cancellation-Safe Unity 6 Awaitable Sequencer).
-    /// Orchestrates Soraia Kael's 4-beat "Decree: Gatebreaker" (~3.1s):
-    ///   Beat 1 (0.00-0.85s): Decree Callout + Camera-Backed Halo (never slices Kael's face!) + Forward+ Fiery Rim/Key Light + Domain Dim
-    ///   Beat 2 (0.85-1.58s): Airborne Valkyrie Sky-Leap Apex + Fresnel Vortex Pillar + Electric-Cyan Arcs + Dynamic Fiery Key Light
-    ///   Beat 3 (1.58-2.30s): 40ms tension silence -> Plunge Contact -> 2-Beat Anime Impact Frame (52ms) -> Sky Cleave + 8-Pt Needles + Lingering Embers
-    ///   Beat 4 (2.30-3.05s): Daylight restoration + Dynamic light fade + Heroine landing settle + Overview glide
+    /// Flagship 5-Star Gacha Ultimate Cinematic Director (Cancellation-Safe Unity 6 Awaitable Sequencer).
+    /// Orchestrates Soraia Kael's 5-act, 228-frame (3.80s @ 60fps) "DECREE: GATEBREAKER" via deterministic
+    /// VfxSequencePlayer + VfxShaderLibrarySO (custom Blender 5.3 dual-UV meshes, 2K flipbooks &amp; ACES LUTs,
+    /// RenderGraph 2-beat Sakuga Impact Frame, 10f asymmetric hitstop, 6-step Parallax Molten Crater,
+    /// 3D marble debris, cool-slate dust collar, Bokeh DoF, live WeaponTrailController &amp; -28dB audio vacuum).
     /// Also gracefully drives ally 2-beat Ultimates with guaranteed cleanup on abort/reset.
     /// </summary>
     public class UltimateDirector : MonoBehaviour
     {
         private static readonly Color ColFieryRimKeyLight = new Color(1.00f, 0.549f, 0.180f, 1f); // #FF8C2E
+
+        [Header("Flagship DECREE: GATEBREAKER Sequencer Assets")]
+        [SerializeField] private VfxShaderLibrarySO vfxShaderLibrary;
+        [SerializeField] private VfxSequenceAssetSO gatebreakerSequence;
+
+        private VfxSequencePlayer _sequencePlayer;
+
+        public void ConfigureFlagshipVfx(VfxShaderLibrarySO library, VfxSequenceAssetSO sequence)
+        {
+            if (library != null) vfxShaderLibrary = library;
+            if (sequence != null) gatebreakerSequence = sequence;
+        }
+
+        private VfxSequencePlayer GetOrCreateSequencePlayer()
+        {
+            if (_sequencePlayer == null)
+            {
+                _sequencePlayer = GetComponent<VfxSequencePlayer>();
+                if (_sequencePlayer == null)
+                    _sequencePlayer = gameObject.AddComponent<VfxSequencePlayer>();
+            }
+            return _sequencePlayer;
+        }
 
         public async Awaitable PlayUltimateSequenceAsync(
             CombatUnitRuntime caster,
@@ -73,9 +96,81 @@ namespace BeyondTheBlue.Combat
                     caster.Visuals.SetTemperCoating(2);
                     caster.Visuals.TriggerCastAnimation(CastArchetype.UltimatePose);
                 }
+                foreach (Transform tr in casterTr.GetComponentsInChildren<Transform>(true))
+                    if (tr.name == "TurnRing" || tr.name == "SelectionRing" || tr.name == "TemperAura") tr.gameObject.SetActive(false);
                 if (audio != null) audio.PlayBurstCutIn();
 
-                if (isGatebreaker)
+                if (isGatebreaker && vfxShaderLibrary != null)
+                {
+                    // ===== FLAGSHIP DETERMINISTIC 228-FRAME (3.80s @ 60fps) DECREE: GATEBREAKER SEQUENCER =====
+                    VfxSequenceAssetSO seq = gatebreakerSequence != null
+                        ? gatebreakerSequence
+                        : GatebreakerSequenceFactory.CreateRuntimeOrPopulate();
+                    VfxSequencePlayer player = GetOrCreateSequencePlayer();
+                    WeaponTrailController weaponTrail = caster.InstanceRoot.GetComponentInChildren<WeaponTrailController>(true);
+                    Transform weaponTip = weaponTrail != null ? weaponTrail.WeaponTipSocket : null;
+                    Animator kAnim = caster.InstanceRoot.GetComponentInChildren<Animator>();
+
+                    var ctx = new VfxSequenceContext
+                    {
+                        CasterTransform = casterTr,
+                        CasterHomePosition = homePos,
+                        TargetTransform = focusTarget != null && focusTarget.InstanceRoot != null ? focusTarget.InstanceRoot.transform : null,
+                        TargetPosition = targetPos,
+                        WeaponTipTransform = weaponTip,
+                        WeaponTrail = weaponTrail,
+                        WorldCamera = worldCam,
+                        BattleCamera = cam,
+                        Atmosphere = atmo,
+                        Audio = audio,
+                        DriveCamera = true,
+                        DriveCharacterMotion = true,
+                        DriveAtmosphere = true,
+                        ForceDaylightOverride = false,
+                        ScrubDeterministicMode = false
+                    };
+
+                    player.Bind(seq, vfxShaderLibrary, ctx);
+                    bool bannerHidden = false;
+                    float elapsed = 0f;
+                    float prevAnimSpeed = kAnim != null ? kAnim.speed : 1f;
+
+                    try
+                    {
+                        while (elapsed < seq.DurationSeconds)
+                        {
+                            ct.ThrowIfCancellationRequested();
+                            float frameF = elapsed * seq.ReferenceFps;
+
+                            if (!bannerHidden && frameF >= seq.CutInBannerHideFrame)
+                            {
+                                bannerHidden = true;
+                                if (hud != null) hud.SetCinematicCutInOverlay(true, "", "", accent);
+                            }
+
+                            // Asymmetric Hitstop: freeze Kael's Animator at 0.05x across f100-f110 while VFX & recoil evolve!
+                            if (kAnim != null)
+                                kAnim.speed = (frameF >= seq.HitstopStartFrame && frameF <= seq.HitstopEndFrame) ? 0.05f : prevAnimSpeed;
+
+                            if (!executedEffects && frameF >= seq.PlungeContactFrame)
+                            {
+                                executedEffects = true;
+                                onImpactExecuteEffects?.Invoke();
+                            }
+
+                            player.EvaluateAtTime(elapsed, fireAudio: true, driveWorldState: true);
+                            await Awaitable.NextFrameAsync(ct);
+                            elapsed += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+                        }
+                        player.EvaluateAtTime(seq.DurationSeconds, fireAudio: true, driveWorldState: true);
+                    }
+                    finally
+                    {
+                        if (kAnim != null) kAnim.speed = prevAnimSpeed;
+                        player.Cleanup();
+                    }
+                }
+                else if (isGatebreaker)
                 {
                     // ===== BEAT 1: DECREE CALLOUT (0.00s - 0.85s) =====
                     // Camera-backed golden-crimson + electric-cyan halo (never slices Kael's face!) — no obstructing pillar over Kael's close-up!
@@ -240,6 +335,8 @@ namespace BeyondTheBlue.Combat
             {
                 // Always restore timeScale, impact frame, fiery dynamic light, caster rig state, and cut-in banner!
                 Time.timeScale = 1f;
+                if (_sequencePlayer != null) _sequencePlayer.Cleanup();
+                AnimeImpactFrameFeature.ClearImpactState();
                 if (impactFrame != null) impactFrame.ClearImpactFrame();
                 if (vfx != null) vfx.ClearDynamicVfxLight();
 

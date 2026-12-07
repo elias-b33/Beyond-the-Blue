@@ -87829,6 +87829,7 @@ GameObject:
   - component: {fileID: 2120170473}
   - component: {fileID: 2120170472}
   - component: {fileID: 2120170471}
+  - component: {fileID: 2120170480}
   m_Layer: 0
   m_Name: BattleSystem
   m_TagString: Untagged
@@ -88024,6 +88025,20 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2120170480
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2120170470}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86537ca8248bd80449e4747952b1d385, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Combat.UltimateDirector
+  vfxShaderLibrary: {fileID: 11400000, guid: b5da3e2de84f7be4991aca34d3154653, type: 2}
+  gatebreakerSequence: {fileID: 11400000, guid: e567e17c0d2ca564fa9b5e05f6a3e08b, type: 2}
 --- !u!1001 &2129135882
 PrefabInstance:
   m_ObjectHideFlags: 0
