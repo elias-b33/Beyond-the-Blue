@@ -244,14 +244,6 @@ PrefabInstance:
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: 6211433668354755297, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 5cac3dfe6afe6374cb310f8a4069f63a, type: 2}
-    - target: {fileID: 6211433668354755297, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
-      propertyPath: 'm_Materials.Array.data[1]'
-      value: 
-      objectReference: {fileID: 2100000, guid: f10b4a478cbc0424c8a1f064b6a423f2, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
@@ -266,14 +258,14 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 5227390170522051112}
   m_SourcePrefab: {fileID: 100100000, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
---- !u!4 &186937292190973788 stripped
+--- !u!4 &75786537423406371 stripped
 Transform:
-  m_CorrespondingSourceObject: {fileID: -555356394328086962, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
+  m_CorrespondingSourceObject: {fileID: -297264774999909327, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
   m_PrefabInstance: {fileID: 8850373949813807378}
   m_PrefabAsset: {fileID: 0}
---- !u!4 &1253005922195961609 stripped
+--- !u!4 &2405339683266953466 stripped
 Transform:
-  m_CorrespondingSourceObject: {fileID: -1463307005464236517, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
+  m_CorrespondingSourceObject: {fileID: 6607804874090535400, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
   m_PrefabInstance: {fileID: 8850373949813807378}
   m_PrefabAsset: {fileID: 0}
 --- !u!137 &3234053149155791859 stripped
@@ -281,9 +273,9 @@ SkinnedMeshRenderer:
   m_CorrespondingSourceObject: {fileID: 6211433668354755297, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
   m_PrefabInstance: {fileID: 8850373949813807378}
   m_PrefabAsset: {fileID: 0}
---- !u!4 &4383205077355071504 stripped
+--- !u!4 &5930169314235603966 stripped
 Transform:
-  m_CorrespondingSourceObject: {fileID: -4177477897651105534, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
+  m_CorrespondingSourceObject: {fileID: -6296338333183606036, guid: c8f962e46c18b39419bc2b33272c9ce5, type: 3}
   m_PrefabInstance: {fileID: 8850373949813807378}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &8508339725454074947 stripped
@@ -303,11 +295,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9c3112f189b9e0a47bbad1174945f0e3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Combat.UnitVisualController
-  rightHandSocket: {fileID: 4383205077355071504}
+  rightHandSocket: {fileID: 75786537423406371}
   leftHandSocket: {fileID: 0}
-  weaponTipSocket: {fileID: 4383205077355071504}
-  chestCoreSocket: {fileID: 1253005922195961609}
-  headAuraSocket: {fileID: 186937292190973788}
+  weaponTipSocket: {fileID: 75786537423406371}
+  chestCoreSocket: {fileID: 5930169314235603966}
+  headAuraSocket: {fileID: 2405339683266953466}
   feetGroundSocket: {fileID: 9032076023930863353}
   bodyRenderer: {fileID: 3234053149155791859}
   weaponRenderer: {fileID: 0}

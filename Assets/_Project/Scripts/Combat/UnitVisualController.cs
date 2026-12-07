@@ -27,6 +27,9 @@ namespace BeyondTheBlue.Combat
         [SerializeField] private GameObject temperAuraObject;
         [SerializeField] private GameObject selectionRingObject;
 
+        private static readonly int PropHitEffectBlend = Shader.PropertyToID("_HitEffectBlend");
+        private static readonly int PropHitEffectColor = Shader.PropertyToID("_HitEffectColor");
+
         private readonly List<Material> _ownedRuntimeMaterials = new List<Material>();
         private Vector3 _homePosition;
         private Quaternion _homeRotation;
@@ -309,8 +312,17 @@ namespace BeyondTheBlue.Combat
                 Vector3 offset = -transform.forward * (wasPhased ? 0.15f : 0.45f);
                 if (_bodyMatInstance != null)
                 {
-                    Color flash = wasPhased ? new Color(0.30f, 0.78f, 1.0f) : Color.white;
-                    SetMatEmission(_bodyMatInstance, flash * 1.6f);
+                    Color flash = wasPhased ? new Color(0.32f, 0.85f, 1.0f) : new Color(1.0f, 0.96f, 0.86f);
+                    if (_bodyMatInstance.HasProperty(PropHitEffectBlend))
+                    {
+                        _bodyMatInstance.SetFloat(PropHitEffectBlend, 0.88f);
+                        if (_bodyMatInstance.HasProperty(PropHitEffectColor))
+                            _bodyMatInstance.SetColor(PropHitEffectColor, flash * 2.2f);
+                    }
+                    else
+                    {
+                        SetMatEmission(_bodyMatInstance, flash * 1.6f);
+                    }
                 }
 
                 await LerpPositionAsync(_homePosition, _homePosition + offset, 0.08f, ct);
@@ -323,7 +335,11 @@ namespace BeyondTheBlue.Combat
             finally
             {
                 if (_bodyMatInstance != null)
+                {
+                    if (_bodyMatInstance.HasProperty(PropHitEffectBlend))
+                        _bodyMatInstance.SetFloat(PropHitEffectBlend, 0f);
                     SetMatEmission(_bodyMatInstance, _originalBodyEmission);
+                }
             }
         }
 

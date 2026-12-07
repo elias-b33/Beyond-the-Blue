@@ -207,8 +207,8 @@ Transform:
   m_GameObject: {fileID: 6735438303419024578}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.28, z: 0}
-  m_LocalScale: {x: 2.15, y: 2.68, z: 2.15}
+  m_LocalPosition: {x: 0, y: 1.38, z: 0}
+  m_LocalScale: {x: 2.35, y: 2.85, z: 2.35}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 6595651538543021736}
@@ -322,14 +322,6 @@ PrefabInstance:
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: -4245704756857950876, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 4b5963533b48e8a4c83c6d0cd2bdbc96, type: 2}
-    - target: {fileID: -4245704756857950876, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
-      propertyPath: 'm_Materials.Array.data[1]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 9b351861aa3e06b40a4273bb3e9cdad9, type: 2}
     - target: {fileID: 919132149155446097, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
       propertyPath: m_Name
       value: Prefab_WardenVeyr
@@ -359,19 +351,19 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 997679852767786716}
   m_SourcePrefab: {fileID: 100100000, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
+--- !u!4 &554343910804172971 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6607804874090535400, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
+  m_PrefabInstance: {fileID: 6630089597493766467}
+  m_PrefabAsset: {fileID: 0}
 --- !u!137 &1807902062062289959 stripped
 SkinnedMeshRenderer:
   m_CorrespondingSourceObject: {fileID: -4245704756857950876, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
   m_PrefabInstance: {fileID: 6630089597493766467}
   m_PrefabAsset: {fileID: 0}
---- !u!4 &3490450223669238169 stripped
+--- !u!4 &2872496252791305586 stripped
 Transform:
-  m_CorrespondingSourceObject: {fileID: -1408959691045981990, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
-  m_PrefabInstance: {fileID: 6630089597493766467}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &4002450503722620276 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 7748795941311265847, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
+  m_CorrespondingSourceObject: {fileID: -297264774999909327, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
   m_PrefabInstance: {fileID: 6630089597493766467}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &5819678270491055122 stripped
@@ -391,11 +383,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9c3112f189b9e0a47bbad1174945f0e3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BeyondTheBlue.Combat.UnitVisualController
-  rightHandSocket: {fileID: 8620717998847934053}
+  rightHandSocket: {fileID: 2872496252791305586}
   leftHandSocket: {fileID: 0}
-  weaponTipSocket: {fileID: 8620717998847934053}
-  chestCoreSocket: {fileID: 4002450503722620276}
-  headAuraSocket: {fileID: 3490450223669238169}
+  weaponTipSocket: {fileID: 2872496252791305586}
+  chestCoreSocket: {fileID: 8402633856985492399}
+  headAuraSocket: {fileID: 554343910804172971}
   feetGroundSocket: {fileID: 6595651538543021736}
   bodyRenderer: {fileID: 1807902062062289959}
   weaponRenderer: {fileID: 0}
@@ -408,8 +400,8 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
   m_PrefabInstance: {fileID: 6630089597493766467}
   m_PrefabAsset: {fileID: 0}
---- !u!4 &8620717998847934053 stripped
+--- !u!4 &8402633856985492399 stripped
 Transform:
-  m_CorrespondingSourceObject: {fileID: 3143580727233566502, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
+  m_CorrespondingSourceObject: {fileID: -6296338333183606036, guid: 00ff92634db6c7f409c8b4ef547ac5e5, type: 3}
   m_PrefabInstance: {fileID: 6630089597493766467}
   m_PrefabAsset: {fileID: 0}

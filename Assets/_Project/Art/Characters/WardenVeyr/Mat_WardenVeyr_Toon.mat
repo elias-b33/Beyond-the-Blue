@@ -28,32 +28,61 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 6b0ee322180701c4e821860d310d107c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EmissionMap:
+        m_Texture: {fileID: 2800000, guid: dbbab1e1e73503d4aa0c8f7c610321bb, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ILMMap:
+        m_Texture: {fileID: 2800000, guid: 63b3754927f435046b67049023a20f1b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MetalMatCapTex:
+        m_Texture: {fileID: 2800000, guid: 084e1fecd83828546bfb042725963cd2, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _ORMMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _RampTex:
+        m_Texture: {fileID: 2800000, guid: 7707ddaea4d6f324dbc0a9aa003d5b38, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _AmbientLift: 0.36
-    - _BumpScale: 0
-    - _OutlineWidth: 0.0038
+    - _AmbientLift: 0.24
+    - _BumpScale: 0.36
+    - _DepthRimIntensity: 0.92
+    - _DepthRimThreshold: 0.12
+    - _DepthRimWidth: 2
+    - _HairRingStrength: 0
+    - _HitEffectBlend: 0
+    - _MatCapIntensity: 1.15
+    - _OutlineAlbedoTint: 0.68
+    - _OutlineWidth: 0.0036
+    - _RampRow: 0.25
     - _RimIntensity: 0.65
     - _RimThreshold: 0.68
     - _ShadowFeather: 0.045
     - _ShadowThreshold: 0.02
-    - _SpecIntensity: 0.62
+    - _SpecIntensity: 0.82
     - _SpecThreshold: 0.88
     - _TemperAmount: 0
     - _UseBakedSmoothNormals: 1
+    - _UseILMMap: 1
+    - _UseRampTex: 1
+    - _UseUV7SmoothNormals: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _EmissionMapColor: {r: 0.276, g: 2.185, b: 3.1625, a: 1.15}
+    - _HitEffectColor: {r: 2.4, g: 2.2, b: 1.9, a: 1}
     - _OutlineColor: {r: 0.15999997, g: 0.089999996, b: 0.13999996, a: 1}
     - _RimColor: {r: 0.78, g: 0.9, b: 1, a: 1}
-    - _ShadowColor: {r: 0.76, g: 0.74, b: 0.84, a: 1}
+    - _ShadowColor: {r: 0.74, g: 0.72, b: 0.86, a: 1}
     - _SpecColor: {r: 1, g: 0.94, b: 0.82, a: 1}
     - _TemperColor: {r: 1.5, g: 0.75, b: 0.15, a: 1}
   m_BuildTextureStacks: []
